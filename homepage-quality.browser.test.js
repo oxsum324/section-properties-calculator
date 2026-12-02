@@ -210,6 +210,25 @@ async function runInteractions(baseUrl, pagesFixture, out, summary) {
       && JSON.stringify(families.visibleCategoryLists) === JSON.stringify(['#categoryOverview']) && families.activeOverview.length === 1 && families.activeOverview[0].includes('全部')
       && families.statusLinkVisible;
     check(checks, 'family-grouped-default-view', familiesOk, families);
+    const firstScreen = await page.evaluate(() => {
+      const search = document.getElementById('toolSearch').getBoundingClientRect();
+      return { searchTop: search.top, searchBottom: search.bottom, height: innerHeight };
+    });
+    check(checks, 'mobile-search-in-first-screen', firstScreen.searchTop >= 0 && firstScreen.searchBottom <= firstScreen.height, firstScreen);
+    const fieldShortcut = page.locator('.home-task-links details').filter({ hasText: '現場與案件' });
+    const surveyLink = fieldShortcut.getByRole('link', { name: '現況鑑定紀錄' });
+    const initiallyClosed = !(await surveyLink.isVisible());
+    await fieldShortcut.locator('summary').press('Enter');
+    const opened = await surveyLink.isVisible();
+    await fieldShortcut.locator('summary').press('Enter');
+    check(checks, 'task-shortcuts-expand-by-keyboard', initiallyClosed && opened && !(await surveyLink.isVisible()), { initiallyClosed, opened });
+    const beamGroup = page.locator('#toolGrid .tool-component[aria-label="RC 梁相關工具"]');
+    const beamRoutes = await beamGroup.locator('a.tool-card').evaluateAll(nodes => nodes.map(node => node.dataset.routeHref));
+    check(checks, 'related-beam-tools-share-a-card', JSON.stringify(beamRoutes) === JSON.stringify(['/rc-beam', '/rc-deep-beam-stm']), beamRoutes);
+    await page.locator('#toolSearch').fill('ＲＣ梁');
+    const firstResult = await page.locator('#toolGrid a.tool-card').first().getAttribute('data-route-href');
+    check(checks, 'exact-tool-name-first', firstResult === '/rc-beam', { firstResult });
+    await page.locator('#clearToolSearch').click();
     await page.locator('#toolGrid .tool-family[data-family="rc"] .tool-family__more').click();
     const expanded = await page.evaluate(() => {
       const section = document.querySelector('#toolGrid .tool-family[data-family="rc"]');

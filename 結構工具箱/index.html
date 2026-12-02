@@ -6,9 +6,9 @@
 <title>結構工具箱</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="assets/hy/colors_and_type.css?v=20261004">
-<link rel="stylesheet" href="assets/home/home.css?v=20261120">
+<link rel="stylesheet" href="assets/home/home.css?v=20261202">
 <link rel="preload" as="image" href="assets/home/hero-art.webp?v=20261004" type="image/webp" fetchpriority="high">
-<script src="assets/home/home.js?v=20261023" defer></script>
+<script src="assets/home/home.js?v=20261202" defer></script>
 </head>
 <body class="home-page">
   <header class="home-header home-header--compact">
@@ -30,25 +30,39 @@
   </header>
 
   <main class="home-shell" data-home-app>
+    <div class="tool-search" role="search" aria-label="搜尋工具">
+      <label for="toolSearch">搜尋工具名稱或別名</label>
+      <div class="tool-search__controls">
+        <input id="toolSearch" type="search" enterkeyhint="search" aria-controls="toolGrid" placeholder="例如：鋼索、剪力板、Shear Tab" autocomplete="off">
+        <button id="clearToolSearch" type="button">清除搜尋</button>
+      </div>
+    </div>
+    <div id="personalTools" hidden></div>
     <section class="home-task-links" aria-labelledby="taskLinksTitle">
       <h2 id="taskLinksTitle">依工作找工具</h2>
       <div class="home-task-links__groups">
-        <div>
-          <h3>構件核算</h3>
-          <a href="tools/rc/column-cover-deviation.html?workflow=batch">柱保護層批次檢核</a>
-          <a href="../連續梁分析.html#stationTransfer">連續梁分析與鋼梁交接</a>
-        </div>
-        <div>
-          <h3 id="fieldLinksTitle">現場與案件</h3>
-          <a href="../field-survey/recorder.html">現況鑑定紀錄</a>
-          <a href="https://oxsum324.github.io/level-survey-recorder/">水準測量紀錄</a>
-          <a href="https://oxsum324.github.io/tilt-survey-recorder/">傾斜測量紀錄</a>
-        </div>
-        <div>
-          <h3>覆核與舊案</h3>
-          <a href="platform-status.html">查看驗算與成品紀錄</a>
-          <a href="tools/鋼構/steel-beam.html">鋼梁舊案延續頁</a>
-        </div>
+        <details>
+          <summary>構件核算</summary>
+          <div class="home-task-links__items">
+            <a href="tools/rc/column-cover-deviation.html?workflow=batch">柱保護層批次檢核</a>
+            <a href="../連續梁分析.html#stationTransfer">連續梁分析與鋼梁交接</a>
+          </div>
+        </details>
+        <details>
+          <summary>現場與案件</summary>
+          <div class="home-task-links__items">
+            <a href="../field-survey/recorder.html">現況鑑定紀錄</a>
+            <a href="https://oxsum324.github.io/level-survey-recorder/">水準測量紀錄</a>
+            <a href="https://oxsum324.github.io/tilt-survey-recorder/">傾斜測量紀錄</a>
+          </div>
+        </details>
+        <details>
+          <summary>覆核與舊案</summary>
+          <div class="home-task-links__items">
+            <a href="platform-status.html">查看驗算與成品紀錄</a>
+            <a href="tools/鋼構/steel-beam.html">鋼梁舊案延續頁</a>
+          </div>
+        </details>
       </div>
     </section>
     <section class="category-strip" aria-labelledby="categoryTitle">
@@ -81,13 +95,6 @@
             <label class="tool-detail-toggle"><input id="toolDetailToggle" type="checkbox"> 展開卡片詳情</label>
             <p id="resultCount" class="result-count" role="status">讀取中</p>
             <a class="tool-panel__status-link" href="#platformStatusSection">平台狀態與治理 ↓</a>
-          </div>
-        </div>
-        <div class="tool-search" role="search" aria-label="搜尋工具">
-          <label for="toolSearch">搜尋工具名稱或別名</label>
-          <div class="tool-search__controls">
-            <input id="toolSearch" type="search" placeholder="例如：鋼索、剪力板、Shear Tab" autocomplete="off">
-            <button id="clearToolSearch" type="button">清除搜尋</button>
           </div>
         </div>
         <div id="memberSystemPanel" class="member-system-panel" hidden>

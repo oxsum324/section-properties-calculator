@@ -1153,6 +1153,7 @@
   const isFileMode = window.location.protocol === 'file:';
   const elements = {
     categoryOverview: document.getElementById('categoryOverview'),
+    personal: document.getElementById('personalTools'),
     memberSystemPanel: document.getElementById('memberSystemPanel'),
     memberSystemTabs: document.getElementById('memberSystemTabs'),
     memberSystemHint: document.getElementById('memberSystemHint'),
@@ -1229,7 +1230,9 @@
   }
 
   function renderPersonalTools() {
-    document.querySelector('.home-personal')?.remove();
+    if (!elements.personal) return;
+    elements.personal.replaceChildren();
+    elements.personal.hidden = true;
     const ordered = [...personal.pinned, ...personal.recent.map(item => item.href).filter(href => !personal.pinned.includes(href))];
     if (state.query.trim() || !ordered.length) return;
     const section = document.createElement('section');
@@ -1251,7 +1254,8 @@
       grid.appendChild(card);
     });
     section.append(title, notice, grid);
-    elements.categoryOverview.closest('section').before(section);
+    elements.personal.appendChild(section);
+    elements.personal.hidden = false;
   }
 
   function countByCategory(categoryId) {
@@ -1303,13 +1307,22 @@
     return `${href}?ts=${Date.now()}`;
   }
 
-  function matchesState(tool) {
-    const normalize = value => String(value || '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
-    const query = normalize(state.query);
-    const categoriesText = (tool.categories || []).flatMap(categoryId => [categoryId, categoryMap.get(categoryId)?.label || '']);
-    const text = normalize([tool.title, ...(tool.aliases || []), ...categoriesText, tool.summary, tool.fit, tool.output,
+  function normalizeSearch(value) {
+    return String(value || '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+  }
+
+  function searchRank(tool, query, terms) {
+    const title = normalizeSearch(tool.title);
+    const aliases = (tool.aliases || []).map(normalizeSearch);
+    const compactQuery = query.replace(/ /g, '');
+    if (title.replace(/ /g, '') === compactQuery) return 0;
+    if (aliases.some(alias => alias.replace(/ /g, '') === compactQuery)) return 1;
+    if (title.replace(/ /g, '').startsWith(compactQuery)) return 2;
+    if (terms.every(term => title.includes(term))) return 3;
+    const categoriesText = tool.categories.flatMap(id => [id, categoryMap.get(id)?.label || '']);
+    const text = normalizeSearch([title, ...aliases, ...categoriesText, tool.summary, tool.fit, tool.output,
       ...(tool.capabilities || [])].join(' '));
-    return matchesCategoryAndMember(tool) && (!query || query.split(' ').every(term => text.includes(term)));
+    return terms.every(term => text.includes(term)) ? 4 : Infinity;
   }
 
   function tag(text, modifier) {
@@ -1563,6 +1576,37 @@
     return shell;
   }
 
+  // Only group related routes in the public catalog. Each entry keeps its own scope and output.
+  const componentGroups = new Map([
+    ['/rc-beam', 'RC 梁'],
+    ['/rc-deep-beam-stm', 'RC 梁'],
+    ['/rc-foundation', 'RC 基礎'],
+    ['/rc-foundation-deep-beam-stm', 'RC 基礎']
+  ]);
+
+  function renderToolCards(visibleTools) {
+    const groups = new Map();
+    for (const tool of visibleTools) {
+      const component = componentGroups.get(tool.href);
+      const key = component || tool.href;
+      if (!groups.has(key)) groups.set(key, { component, entries: [] });
+      groups.get(key).entries.push(tool);
+    }
+    return Array.from(groups.values(), ({ component, entries }) => {
+      const cards = entries.map(renderToolCard);
+      if (cards.length === 1) return cards[0];
+      const wrapper = document.createElement('div');
+      wrapper.className = 'tool-component';
+      wrapper.setAttribute('role', 'group');
+      wrapper.setAttribute('aria-label', `${component}相關工具`);
+      const label = document.createElement('p');
+      label.className = 'tool-component__label';
+      label.textContent = `${component}相關工具`;
+      wrapper.append(label, ...cards);
+      return wrapper;
+    });
+  }
+
   function renderToolGroup(system, groupTools) {
     const group = document.createElement('section');
     group.className = 'tool-group';
@@ -1577,7 +1621,7 @@
     head.append(title, summary, count);
     const grid = document.createElement('div');
     grid.className = 'tool-group__grid';
-    grid.replaceChildren(...groupTools.map(renderToolCard));
+    grid.replaceChildren(...renderToolCards(groupTools));
     group.append(head, grid);
     return group;
   }
@@ -1626,11 +1670,10 @@
     const grid = document.createElement('div');
     grid.className = 'tool-family__grid';
     grid.id = `tool-family-grid-${family.id}`;
-    familyTools.forEach((tool, index) => {
-      const shell = renderToolCard(tool);
-      if (index >= HOME_FAMILY_PREVIEW_COUNT) shell.classList.add('tool-card-shell--overflow');
-      grid.appendChild(shell);
-    });
+    grid.append(...renderToolCards(familyTools.slice(0, HOME_FAMILY_PREVIEW_COUNT)));
+    const overflow = renderToolCards(familyTools.slice(HOME_FAMILY_PREVIEW_COUNT));
+    overflow.forEach(card => card.classList.add('tool-card-shell--overflow'));
+    grid.append(...overflow);
     section.append(head, grid);
     if (familyTools.length > HOME_FAMILY_PREVIEW_COUNT) {
       const more = document.createElement('button');
@@ -1672,14 +1715,22 @@
 
   function renderTools() {
     renderPersonalTools();
-    const filtered = tools.filter(matchesState);
-    // 「全部」且未搜尋時依家族分段；選定分類或搜尋時顯示該範圍全部卡片。
-    const familyView = state.category === 'all' && !state.query.trim();
-    elements.grid.classList.toggle('tool-grid--grouped', state.category === 'member');
+    const query = normalizeSearch(state.query);
+    elements.grid.closest('[data-home-app]').classList.toggle('is-searching', !!query);
+    const terms = query.split(' ');
+    const scopedTools = tools.filter(matchesCategoryAndMember);
+    const filtered = query ? scopedTools.map(tool => ({ tool, rank: searchRank(tool, query, terms) }))
+      .filter(result => Number.isFinite(result.rank))
+      .sort((a, b) => a.rank - b.rank)
+      .map(result => result.tool) : scopedTools;
+    // 搜尋時集中顯示符合目前篩選的工具，依名稱相符程度排序。
+    const familyView = state.category === 'all' && !query;
+    const memberView = state.category === 'member' && !query;
+    elements.grid.classList.toggle('tool-grid--grouped', memberView);
     elements.grid.classList.toggle('tool-grid--families', familyView);
     if (familyView) {
       elements.grid.replaceChildren(...renderFamilySections(filtered));
-    } else if (state.category === 'member') {
+    } else if (memberView) {
       const visibleSystems = memberSystems
         .filter(system => system.id !== 'all')
         .filter(system => state.memberSystem === 'all' || state.memberSystem === system.id)
@@ -1690,7 +1741,7 @@
         .filter(group => group.tools.length > 0);
       elements.grid.replaceChildren(...visibleSystems.map(group => renderToolGroup(group.system, group.tools)));
     } else {
-      elements.grid.replaceChildren(...filtered.map(renderToolCard));
+      elements.grid.replaceChildren(...renderToolCards(filtered));
     }
     elements.count.textContent = `${filtered.length} / ${tools.length} 項工具`;
     if (filtered.length !== 0) {
