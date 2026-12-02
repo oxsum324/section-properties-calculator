@@ -1672,7 +1672,7 @@
     grid.id = `tool-family-grid-${family.id}`;
     grid.append(...renderToolCards(familyTools.slice(0, HOME_FAMILY_PREVIEW_COUNT)));
     const overflow = renderToolCards(familyTools.slice(HOME_FAMILY_PREVIEW_COUNT));
-    overflow.forEach(card => card.classList.add('tool-card-shell--overflow'));
+    overflow.forEach(shell => shell.classList.add('tool-card-shell--overflow'));
     grid.append(...overflow);
     section.append(head, grid);
     if (familyTools.length > HOME_FAMILY_PREVIEW_COUNT) {
