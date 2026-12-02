@@ -3443,7 +3443,7 @@ async function main() {
         assert.equal(searchResults.cleared, true, `${label} clear search`);
         assert.equal(searchResults.existingInventoryCount, 52, `${label} clear preserves existing inventory including the survey workflow`);
         assert.equal(searchResults.restoredCount, 53, `${label} clear restores inventory including NDT`);
-        assert.deepEqual(searchResults.ndtAlias, ['鋼構正式規範工具', '混凝土強度非破壞檢測推估'], `${label} NDT search preserves the existing EndTab substring match and finds NDT`);
+        assert.deepEqual(searchResults.ndtAlias, ['混凝土強度非破壞檢測推估', '鋼構正式規範工具'], `${label} the exact NDT alias ranks before the EndTab substring match`);
         assert.deepEqual(searchResults.reboundAlias, ['混凝土強度非破壞檢測推估'], `${label} rebound-hammer alias search`);
         assert.equal(searchResults.overflow, false, `${label} search controls fit viewport`);
       }
