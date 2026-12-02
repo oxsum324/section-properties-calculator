@@ -175,7 +175,7 @@
   // tracked preflight snapshot。禁止以單一 fallback 日期覆蓋所有卡片。
   const HOME_TOOL_UPDATES = {
     version: 2,
-    generatedAt: '2026-11-27',
+    generatedAt: '2026-12-02',
     releaseVerifiedAt: null,
     source: 'routeFileMap target and shared dependency Git history + current worktree changes + tracked preflight release snapshot',
     routes: {
@@ -230,7 +230,7 @@
       '/floor-slab-westergaard': '2026-11-27',
       '/concrete-strength-ndt': '2026-11-27',
       '/cable-tension-frequency': '2026-11-27',
-      '/decking': '2026-11-27',
+      '/decking': '2026-12-02',
       '/excavation-support': '2026-11-27'
     }
   };

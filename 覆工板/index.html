@@ -12,69 +12,88 @@
 <link rel="stylesheet" href="../結構工具箱/core/report-readiness.css">
 <style>
   :root {
-    --c-bg: #f5f6f8;
-    --c-card: #ffffff;
-    --c-border: #d4d8de;
-    --c-primary: #1a4480;
-    --c-accent: #2a6fc4;
-    --c-ok: #1e7e34;
-    --c-ng: #c0392b;
-    --c-warn: #d68910;
-    --c-input: #fff8d6;
-    --c-output: #e8f4ff;
-    --c-step: #f7f7f7;
+    --c-bg: var(--bg-page, #f7f8fa);
+    --c-card: var(--bg-surface, #ffffff);
+    --c-border: var(--border-default, #e6e8ec);
+    --c-border-strong: var(--border-strong, #d4d7dc);
+    --c-primary: var(--hy-navy, #002060);
+    --c-accent: var(--hy-navy-500, #2e4c94);
+    --c-ok: var(--hy-success, #1f7a4d);
+    --c-ng: var(--hy-danger, #e00000);
+    --c-warn: var(--hy-warning, #b8860b);
+    --c-warn-ink: var(--hy-warning-ink, #7a5700);
+    --c-input: var(--bg-surface, #ffffff);
+    --c-output: var(--hy-navy-50, #f3f5fa);
+    --c-step: var(--bg-page, #f7f8fa);
   }
   * { box-sizing: border-box; }
   body {
-    font-family: "Microsoft JhengHei", "微軟正黑體", "Segoe UI", system-ui, sans-serif;
+    font-family: var(--font-sans, "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif);
     background: var(--c-bg);
-    color: #222;
+    color: var(--fg-1, #111316);
     margin: 0;
     padding: 0;
     font-size: 14px;
-    line-height: 1.5;
+    line-height: 1.55;
   }
   header {
-    background: linear-gradient(135deg, var(--c-primary), var(--c-accent));
-    color: #fff;
+    background: var(--hy-navy, #002060);
+    color: var(--fg-on-navy, #ffffff);
+    border-left: 4px solid var(--hy-navy-300, #9aa9cb);
     padding: 14px 24px;
-    box-shadow: 0 2px 6px rgba(0,0,0,.15);
+    box-shadow: var(--shadow-sm);
   }
-  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
-  header .sub { font-size: 12px; opacity: .85; margin-top: 2px; }
+  header h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+  header .sub {
+    font-size: 12px;
+    color: var(--fg-on-navy-muted, rgba(255,255,255,0.78));
+    margin-top: 4px;
+  }
   header .home-link {
-    color: rgba(255,255,255,.85);
+    color: var(--fg-on-navy, #ffffff);
     text-decoration: none;
     font-size: 12px;
+    opacity: 0.9;
     display: inline-block;
     margin-bottom: 4px;
   }
-  header .home-link:hover { color: #fff; text-decoration: underline; }
+  header .home-link:hover { opacity: 1; text-decoration: underline; }
 
   nav.tabs {
     display: flex;
-    background: #fff;
-    border-bottom: 2px solid var(--c-border);
-    padding: 0 16px;
+    gap: 4px;
+    background: var(--c-card);
+    border-bottom: 1px solid var(--c-border-strong);
+    padding: 0 18px;
     overflow-x: auto;
+    align-items: stretch;
   }
-  nav.tabs button {
+  nav.tabs button[data-tab] {
     background: none;
     border: none;
-    padding: 12px 18px;
-    font-size: 14px;
+    padding: 11px 15px;
+    font-size: 13.5px;
+    font-weight: 600;
     cursor: pointer;
-    color: #555;
+    color: var(--fg-2, #3f4653);
     border-bottom: 3px solid transparent;
     font-family: inherit;
     white-space: nowrap;
+    transition: background var(--dur-fast, 120ms), color var(--dur-fast, 120ms);
   }
-  nav.tabs button:hover { background: #f0f4fa; }
-  nav.tabs button.active {
+  nav.tabs button[data-tab]:hover { background: var(--hy-navy-50, #f3f5fa); color: var(--c-primary); }
+  nav.tabs button[data-tab].active {
     color: var(--c-primary);
     border-bottom-color: var(--c-primary);
-    font-weight: 600;
+    font-weight: 800;
+    background: var(--hy-navy-50, #f3f5fa);
   }
+  nav.tabs .btn { margin: 6px 2px; }
 
   main { padding: 18px 24px 60px; max-width: 1400px; margin: 0 auto; }
   section.tab-panel { display: none; }
@@ -83,74 +102,92 @@
   .card {
     background: var(--c-card);
     border: 1px solid var(--c-border);
-    border-radius: 6px;
-    padding: 16px 20px;
+    border-radius: var(--radius-lg, 6px);
+    padding: 18px 20px;
     margin-bottom: 16px;
-    box-shadow: 0 1px 2px rgba(0,0,0,.04);
+    box-shadow: var(--shadow-sm);
   }
   .card h2 {
-    margin: 0 0 12px;
-    font-size: 16px;
+    margin: 0 0 14px;
+    font-size: 15.5px;
+    font-weight: 800;
     color: var(--c-primary);
     border-left: 4px solid var(--c-primary);
-    padding-left: 10px;
+    border-bottom: 1px solid var(--c-border-strong);
+    padding: 2px 0 8px 10px;
+    letter-spacing: 0.02em;
   }
   .card h3 {
     margin: 14px 0 8px;
     font-size: 14px;
-    color: #444;
+    font-weight: 700;
+    color: var(--c-primary);
   }
 
   .grid {
     display: grid;
-    gap: 10px 14px;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px 14px;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
   }
   .field { display: flex; flex-direction: column; }
   .field label {
     font-size: 12px;
-    color: #555;
-    margin-bottom: 3px;
+    font-weight: 700;
+    color: var(--fg-2, #3f4653);
+    margin-bottom: 4px;
   }
   .field input, .field select {
-    padding: 6px 8px;
-    border: 1px solid var(--c-border);
-    border-radius: 4px;
-    font-family: inherit;
-    font-size: 14px;
+    padding: 7px 9px;
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--radius-md, 4px);
+    font-family: var(--font-mono-tc, Consolas, "Microsoft JhengHei", monospace);
+    font-variant-numeric: tabular-nums;
+    font-size: 13.5px;
     background: var(--c-input);
+    color: var(--fg-1, #111316);
+    outline: none;
+    transition: border-color var(--dur-fast, 120ms), box-shadow var(--dur-fast, 120ms);
+  }
+  .field select { font-family: inherit; }
+  .field input:focus, .field select:focus {
+    border-color: var(--c-primary);
+    box-shadow: var(--shadow-focus);
   }
   .field input:read-only, .field input.readonly {
     background: var(--c-output);
-    color: #1a4480;
-    font-weight: 500;
+    color: var(--c-primary);
+    font-weight: 700;
   }
   .field .unit {
     font-size: 11px;
-    color: #888;
-    margin-top: 2px;
+    color: var(--fg-3, #6b7280);
+    margin-top: 3px;
   }
 
   table.calc {
     width: 100%;
     border-collapse: collapse;
-    margin: 8px 0;
+    margin: 10px 0;
     font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    background: var(--c-card);
   }
   table.calc th, table.calc td {
-    border: 1px solid var(--c-border);
-    padding: 6px 8px;
+    border: 1px solid var(--c-border-strong);
+    padding: 6px 9px;
     text-align: center;
   }
   table.calc th {
-    background: #eef3fa;
-    font-weight: 600;
+    background: var(--hy-navy-50, #f3f5fa);
+    font-weight: 800;
     color: var(--c-primary);
+    border-bottom: 1.5px solid var(--c-primary);
   }
-  table.calc td.label { text-align: left; background: #fafbfc; font-weight: 500; }
-  table.calc td.formula { text-align: left; font-family: Consolas, monospace; font-size: 12px; color: #555; }
-  table.calc td.value { font-family: Consolas, monospace; font-weight: 600; }
-  table.calc td.max { background: #fff3cd; }
+  table.calc tbody tr:nth-child(even) td { background: var(--bg-page, #f7f8fa); }
+  table.calc td.label { text-align: left; background: var(--bg-page, #f7f8fa); font-weight: 700; color: var(--fg-2, #3f4653); }
+  table.calc td.formula { text-align: left; font-family: var(--font-mono-tc); font-size: 12px; color: var(--fg-2, #3f4653); }
+  table.calc td.value { font-family: var(--font-mono-tc); font-weight: 700; color: var(--fg-1, #111316); }
+  table.calc td.max { background: var(--hy-warning-100, #fbf2db) !important; color: var(--c-warn-ink); font-weight: 800; }
 
   #report-output {
     max-width: 100%;
@@ -162,118 +199,149 @@
   }
 
   .check {
-    padding: 4px 10px;
-    border-radius: 4px;
-    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm, 2px);
+    font-family: var(--font-mono, Consolas, monospace);
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
     display: inline-block;
   }
-  .check.ok { background: #d4edda; color: var(--c-ok); }
-  .check.ng { background: #f8d7da; color: var(--c-ng); }
+  .check.ok { background: var(--hy-success-100, #e3f1ea); color: var(--c-ok); border: 1px solid color-mix(in srgb, var(--c-ok) 38%, var(--c-card)); }
+  .check.ng { background: var(--hy-danger-100, #fce5e5); color: var(--c-ng); border: 1px solid color-mix(in srgb, var(--c-ng) 38%, var(--c-card)); }
 
   .summary {
-    background: #f0f8ff;
-    border: 1px solid #b8d4f0;
-    border-radius: 6px;
+    background: var(--hy-navy-50, #f3f5fa);
+    border: 1px solid var(--hy-navy-100, #e6eaf3);
+    border-left: 4px solid var(--c-primary);
+    border-radius: var(--radius-md, 4px);
     padding: 12px 16px;
     margin: 12px 0;
   }
-  .summary h3 { margin: 0 0 8px; color: var(--c-primary); font-size: 14px; }
+  .summary h3 { margin: 0 0 8px; color: var(--c-primary); font-size: 14px; font-weight: 800; }
   .summary .row {
     display: flex;
     justify-content: space-between;
-    padding: 3px 0;
-    border-bottom: 1px dashed #cde;
+    gap: 12px;
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--hy-navy-300, #9aa9cb);
   }
   .summary .row:last-child { border: none; }
-  .summary .row .name { color: #555; }
-  .summary .row .val { font-family: Consolas, monospace; font-weight: 600; }
+  .summary .row .name { color: var(--fg-2, #3f4653); font-weight: 600; }
+  .summary .row .val { font-family: var(--font-mono-tc); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fg-1, #111316); }
 
   details.steps {
     background: var(--c-step);
-    border: 1px solid var(--c-border);
-    border-radius: 4px;
+    border: 1px solid var(--c-border-strong);
+    border-left: 3px solid var(--c-accent);
+    border-radius: var(--radius-md, 4px);
     padding: 8px 12px;
     margin: 10px 0;
     font-size: 12px;
   }
   details.steps summary {
     cursor: pointer;
-    font-weight: 600;
-    color: var(--c-accent);
+    font-weight: 700;
+    color: var(--c-primary);
   }
   details.steps pre {
     margin: 8px 0 0;
-    font-family: Consolas, monospace;
+    padding: 8px 10px;
+    background: var(--c-card);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-sm, 2px);
+    font-family: var(--font-mono-tc);
+    font-variant-numeric: tabular-nums;
     white-space: pre-wrap;
-    color: #333;
+    color: var(--fg-1, #111316);
+    line-height: 1.6;
   }
 
-  .row-flex { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row-flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .btn {
-    background: var(--c-accent);
-    color: #fff;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 4px;
+    background: var(--btn-primary-bg, var(--c-primary));
+    color: var(--btn-primary-fg, #ffffff);
+    border: 1px solid var(--btn-primary-bg, var(--c-primary));
+    padding: 6px 13px;
+    border-radius: var(--radius-md, 4px);
     cursor: pointer;
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12.5px;
+    font-weight: 700;
+    transition: background var(--dur-fast, 120ms), box-shadow var(--dur-fast, 120ms);
   }
-  .btn:hover { background: var(--c-primary); }
+  .btn:hover { background: var(--btn-primary-bg-hover, #0a2d7a); }
+  .btn:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
   .btn-ghost {
-    background: #fff;
-    color: var(--c-primary);
-    border: 1px solid var(--c-accent);
+    background: var(--btn-secondary-bg, #ffffff);
+    color: var(--btn-secondary-fg, var(--c-primary));
+    border: 1px solid var(--c-border-strong);
+  }
+  .btn-ghost:hover {
+    background: var(--btn-secondary-bg-hover, #f3f5fa);
+    border-color: var(--c-primary);
   }
   .note {
     font-size: 12px;
-    color: #666;
-    background: #fffbe6;
-    border-left: 3px solid var(--c-warn);
-    padding: 6px 10px;
-    margin: 8px 0;
+    color: var(--c-warn-ink);
+    background: var(--hy-warning-100, #fbf2db);
+    border: 1px solid color-mix(in srgb, var(--c-warn) 40%, var(--c-card));
+    border-left: 4px solid var(--c-warn);
+    border-radius: var(--radius-sm, 2px);
+    padding: 8px 11px;
+    margin: 10px 0;
+    line-height: 1.6;
   }
   .badge {
     display: inline-block;
-    padding: 2px 8px;
-    border-radius: 10px;
+    padding: 2px 7px;
+    border-radius: var(--radius-sm, 2px);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 700;
     margin-left: 6px;
   }
-  .badge.compact { background: #d4edda; color: var(--c-ok); }
-  .badge.noncompact { background: #fff3cd; color: var(--c-warn); }
-  .badge.slender { background: #f8d7da; color: var(--c-ng); }
+  .badge.compact { background: var(--hy-success-100, #e3f1ea); color: var(--c-ok); }
+  .badge.noncompact { background: var(--hy-warning-100, #fbf2db); color: var(--c-warn-ink); }
+  .badge.slender { background: var(--hy-danger-100, #fce5e5); color: var(--c-ng); }
 
   /* 狀態列 */
   .statusbar {
     position: sticky;
     top: 0;
     z-index: 100;
-    background: #fff;
-    border-bottom: 1px solid var(--c-border);
-    padding: 6px 24px;
+    background: var(--c-card);
+    border-bottom: 1px solid var(--c-border-strong);
+    padding: 7px 24px;
     display: flex;
-    gap: 8px 16px;
+    gap: 8px 14px;
     flex-wrap: wrap;
     font-size: 12px;
-    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    box-shadow: var(--shadow-sm);
   }
-  .statusbar .group { display: flex; gap: 4px; align-items: center; }
-  .statusbar .group b { color: #555; margin-right: 4px; font-weight: 600; }
+  .statusbar .group {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    padding-right: 12px;
+    border-right: 1px solid var(--c-border);
+  }
+  .statusbar .group:last-child { border-right: none; padding-right: 0; }
+  .statusbar .group b { color: var(--c-primary); margin-right: 2px; font-weight: 800; font-size: 11.5px; letter-spacing: 0.02em; }
   .statusbar .pill {
-    padding: 2px 8px;
-    border-radius: 10px;
-    font-weight: 600;
-    font-family: Consolas, monospace;
+    padding: 2px 7px;
+    border-radius: var(--radius-sm, 2px);
+    font-weight: 700;
+    font-family: var(--font-mono-tc);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
+    border: 1px solid transparent;
   }
-  .statusbar .pill.ok    { background: #d4edda; color: var(--c-ok); }    /* <70% */
-  .statusbar .pill.warn1 { background: #fff3cd; color: #856404; }       /* 70~90% */
-  .statusbar .pill.warn2 { background: #ffe5b4; color: #b35900; }       /* 90~100% */
-  .statusbar .pill.ng    { background: #f8d7da; color: var(--c-ng); }   /* >100% */
-  .statusbar .pill.na    { background: #e9ecef; color: #888; }
-  .statusbar .pill.info  { background: #d6e9f7; color: #0a558c; }
+  .statusbar .pill.ok    { background: var(--hy-success-100, #e3f1ea); color: var(--c-ok); border-color: color-mix(in srgb, var(--c-ok) 30%, var(--c-card)); }
+  .statusbar .pill.warn1 { background: var(--hy-warning-100, #fbf2db); color: var(--c-warn-ink); border-color: color-mix(in srgb, var(--c-warn) 35%, var(--c-card)); }
+  .statusbar .pill.warn2 { background: var(--hy-warning-100, #fbf2db); color: var(--c-warn-ink); border-color: var(--c-warn); }
+  .statusbar .pill.ng    { background: var(--hy-danger-100, #fce5e5); color: var(--c-ng); border-color: color-mix(in srgb, var(--c-ng) 38%, var(--c-card)); }
+  .statusbar .pill.na    { background: var(--bg-subtle, #f1f2f5); color: var(--fg-3, #6b7280); }
+  .statusbar .pill.info  { background: var(--hy-navy-50, #f3f5fa); color: var(--c-primary); border-color: var(--hy-navy-300, #9aa9cb); }
 
   /* 案件抬頭 */
   .project-head {
@@ -281,16 +349,16 @@
     grid-template-columns: 2fr 1fr 1fr;
     gap: 10px;
     padding: 10px 14px;
-    background: #f8fafd;
+    background: var(--bg-page, #f7f8fa);
     border: 1px solid var(--c-border);
-    border-radius: 6px;
+    border-radius: var(--radius-md, 4px);
     margin-bottom: 12px;
   }
   .project-head input {
-    border: 1px solid var(--c-border);
-    border-radius: 4px;
-    padding: 5px 8px;
-    background: #fff;
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--radius-md, 4px);
+    padding: 6px 8px;
+    background: var(--c-card);
     font-family: inherit;
     font-size: 13px;
   }
@@ -301,58 +369,239 @@
     gap: 8px;
     flex-wrap: wrap;
     padding: 10px 14px;
-    background: linear-gradient(90deg, #fffbe6, #fff8d6);
-    border: 1px solid #ffe082;
-    border-radius: 6px;
-    margin-bottom: 12px;
+    background: var(--hy-navy-50, #f3f5fa);
+    border: 1px solid var(--hy-navy-100, #e6eaf3);
+    border-left: 4px solid var(--c-primary);
+    border-radius: var(--radius-md, 4px);
+    margin-bottom: 14px;
     align-items: center;
   }
-  .preset-bar b { color: var(--c-primary); font-size: 13px; }
+  .preset-bar b { color: var(--c-primary); font-size: 13px; font-weight: 800; }
   .action-status {
     display: none;
-    margin: 8px 24px 0;
-    padding: 8px 12px;
-    border-radius: 6px;
-    font-size: 12px;
+    margin: 10px 24px 0;
+    padding: 9px 13px;
+    border-radius: var(--radius-md, 4px);
+    font-size: 12.5px;
+    font-weight: 600;
     line-height: 1.5;
+    border-left: 4px solid var(--c-primary);
   }
-  .action-status.ok { display: block; background: #d4edda; color: var(--c-ok); }
-  .action-status.warn { display: block; background: #fff3cd; color: #856404; }
-  .action-status.error { display: block; background: #f8d7da; color: var(--c-ng); }
+  .action-status.ok { display: block; background: var(--hy-success-100, #e3f1ea); color: var(--c-ok); border-left-color: var(--c-ok); }
+  .action-status.warn { display: block; background: var(--hy-warning-100, #fbf2db); color: var(--c-warn-ink); border-left-color: var(--c-warn); }
+  .action-status.error { display: block; background: var(--hy-danger-100, #fce5e5); color: var(--c-ng); border-left-color: var(--c-ng); }
   .action-status .inline-action {
     margin-left: 8px;
     border: 1px solid currentColor;
-    border-radius: 4px;
-    background: rgba(255,255,255,.65);
+    border-radius: var(--radius-sm, 2px);
+    background: rgba(255,255,255,.72);
     color: inherit;
     cursor: pointer;
     font-size: 12px;
-    padding: 3px 8px;
+    font-weight: 700;
+    padding: 3px 9px;
   }
   .action-status .inline-action.danger {
-    background: #8f1d1d;
-    border-color: #8f1d1d;
+    background: var(--hy-red-deep, #b30000);
+    border-color: var(--hy-red-deep, #b30000);
     color: #fff;
   }
   /* 自動連動標示 */
   .field input.linked {
     border-left: 3px solid var(--c-accent);
-    background: #f0f8ff;
+    background: var(--hy-navy-50, #f3f5fa);
   }
   .auto-link-toggle {
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     font-size: 12px;
-    color: #555;
+    font-weight: 600;
+    color: var(--fg-2, #3f4653);
   }
 
+  /* ── 彙整計算書（正式工程排版） ── */
+  .decking-paper {
+    max-width: 920px;
+    margin: 10px auto 0;
+    background: var(--c-card);
+    border: 1px solid var(--c-border-strong);
+    padding: 26px 32px 30px;
+    box-shadow: var(--shadow-md);
+  }
+  .decking-masthead {
+    border-top: 4px solid var(--c-primary);
+    border-bottom: 1.5px solid var(--c-primary);
+    padding: 12px 0 10px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .decking-masthead h1 {
+    font-family: var(--font-serif, "Noto Serif TC", "PMingLiU", serif);
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--c-primary);
+    margin: 0;
+    letter-spacing: 0.04em;
+  }
+  .decking-masthead__sub {
+    font-size: 12px;
+    color: var(--fg-2, #3f4653);
+    font-weight: 600;
+  }
+  .decking-case-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 16px;
+    padding: 8px 12px;
+    margin-bottom: 14px;
+    background: var(--bg-page, #f7f8fa);
+    border: 1px solid var(--c-border-strong);
+    border-left: 4px solid var(--c-primary);
+    font-family: var(--font-mono-tc);
+    font-size: 12px;
+    color: var(--fg-2, #3f4653);
+    font-variant-numeric: tabular-nums;
+  }
+  .summary.report-verdict {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 16px;
+    border-radius: var(--radius-md, 4px);
+    margin: 12px 0 16px;
+  }
+  .summary.report-verdict.is-ok {
+    background: var(--hy-success-100, #e3f1ea);
+    border: 1.5px solid var(--c-ok);
+    border-left: 5px solid var(--c-ok);
+  }
+  .summary.report-verdict.is-ng {
+    background: var(--hy-danger-100, #fce5e5);
+    border: 1.5px solid var(--c-ng);
+    border-left: 5px solid var(--c-ng);
+  }
+  .report-verdict__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 !important;
+    font-size: 15px !important;
+  }
+  .report-verdict__stamp {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: var(--radius-sm, 2px);
+    font-family: var(--font-mono, Consolas, monospace);
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+  }
+  .report-verdict.is-ok .report-verdict__stamp { background: var(--c-ok); color: #fff; }
+  .report-verdict.is-ng .report-verdict__stamp { background: var(--c-ng); color: #fff; }
+  .report-verdict__meta {
+    font-family: var(--font-mono-tc);
+    font-size: 12px;
+    color: var(--fg-2, #3f4653);
+    font-variant-numeric: tabular-nums;
+    padding-top: 6px;
+    border-top: 1px dashed var(--c-border-strong);
+  }
+  .decking-diagram-plate {
+    margin: 12px 0 16px;
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--radius-md, 4px);
+    padding: 10px 10px 8px;
+    background: var(--c-card);
+  }
+  .decking-diagram-plate svg { display: block; width: 100%; height: auto; }
+  .decking-diagram-plate figcaption {
+    margin-top: 6px;
+    text-align: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--fg-2, #3f4653);
+  }
   #tab-report h2, #tab-report h3 { color: var(--hy-navy); line-height: 1.35; }
+  .decking-paper h3 {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--c-primary);
+    border-left: 4px solid var(--c-primary);
+    border-bottom: 1px solid var(--hy-navy-300, #9aa9cb);
+    padding: 2px 0 5px 10px;
+    margin: 20px 0 10px;
+    letter-spacing: 0.02em;
+  }
+  .decking-paper h4 {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--c-accent);
+    margin: 14px 0 6px;
+  }
+  .decking-method-box {
+    padding: 10px 14px;
+    background: var(--bg-page, #f7f8fa);
+    border: 1px solid var(--c-border);
+    border-left: 3px solid var(--c-accent);
+    border-radius: var(--radius-sm, 2px);
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--fg-2, #3f4653);
+  }
+  .decking-method-box p { margin: 4px 0; }
+  .decking-report-footer {
+    margin-top: 22px;
+    padding-top: 10px;
+    border-top: 1.5px solid var(--c-primary);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-family: var(--font-mono-tc);
+    font-size: 11px;
+    color: var(--fg-3, #6b7280);
+  }
   #tab-report table { font-variant-numeric: tabular-nums; }
-  #tab-report table.calc th { background: var(--bg-subtle); color: var(--hy-navy); }
+  #tab-report table.calc th { background: var(--hy-navy-50, #f3f5fa); color: var(--hy-navy); }
+  #tab-report table.calc td.num { text-align: right; font-family: var(--font-mono-tc); }
+  #tab-report table.calc td.left { text-align: left; }
+  .decking-approval-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 0;
+    padding: 10px 14px;
+    border: 1px solid var(--c-border-strong);
+    border-left: 4px solid var(--c-primary);
+    border-radius: var(--radius-md, 4px);
+    background: var(--c-card);
+    cursor: pointer;
+  }
+  .decking-word-box {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    background: var(--hy-navy-50, #f3f5fa);
+    border: 1px solid var(--hy-navy-100, #e6eaf3);
+    border-left: 4px solid var(--c-accent);
+    border-radius: var(--radius-md, 4px);
+  }
+
+  @media (max-width: 768px) {
+    .project-head { grid-template-columns: 1fr; }
+    .decking-paper { padding: 16px 14px; }
+    .statusbar { padding: 6px 12px; }
+    main { padding: 12px 12px 48px; }
+  }
 
   @media print {
+    @page { size: A4 portrait; margin: 13mm 12mm 15mm 12mm; }
     body.formal-tool-output-page.decking-report-print-mode > .formal-direct-print-boundary { display: none !important; }
     body.formal-tool-output-page.decking-report-print-mode > main {
       display: block !important;
@@ -366,15 +615,16 @@
     }
     nav.tabs, .btn, .statusbar, .preset-bar, .action-status, .auto-link-toggle,
     .page-only-report-status, .page-only-tool-actions, .decking-report-page-only, header { display: none !important; }
-    body { background: #fff; font-size: 11px; }
+    body { background: #fff; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     #tab-report > .card { border: 0; box-shadow: none; padding: 0; page-break-inside: auto; }
+    .decking-paper { max-width: none; border: 0; box-shadow: none; padding: 0; margin: 0; }
     #tab-report h1, #tab-report h2, #tab-report h3, #tab-report h4 { break-after: avoid-page; page-break-after: avoid; }
     #tab-report table { break-inside: auto; }
     #report-output { max-width: none; overflow: visible; }
     #tab-report thead { display: table-header-group; }
-    #tab-report tr, #tab-report figure { break-inside: avoid-page; page-break-inside: avoid; }
-    #tab-report .ok, #tab-report .ng, #tab-report .pass, #tab-report .fail { color: #111; font-weight: 800; }
-    .summary, table.calc th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #tab-report tr, #tab-report figure, .summary.report-verdict, .decking-method-box { break-inside: avoid-page; page-break-inside: avoid; }
+    #tab-report .ok, #tab-report .ng, #tab-report .pass, #tab-report .fail { font-weight: 800; }
+    .summary, table.calc th, .check, .report-verdict__stamp { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 </style>
 </head>
@@ -789,15 +1039,15 @@
     <h2 class="decking-report-page-only">📑 覆工板系統結構計算書（彙整版）</h2>
     <div class="note decking-report-page-only">此頁整合 Tab②~⑤ 所有檢核結果；請使用「🖨 列印彙整計算書」輸出 PDF，瀏覽器直接列印操作頁只會顯示邊界通知。</div>
 
-    <label class="decking-report-page-only" style="display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border:1px solid #94a3b8;border-radius:6px;background:#fff;cursor:pointer;">
+    <label class="decking-report-page-only decking-approval-box">
       <input type="checkbox" id="deckingAttachmentApproved" style="width:17px;height:17px;">
-      <span><b>本計算內容已完成審閱，核可作為正式附件</b><br><small style="color:#64748b;">未勾選仍可列印，文件狀態為「內部審閱」。</small></span>
+      <span><b>本計算內容已完成審閱，核可作為正式附件</b><br><small style="color:var(--fg-3);">未勾選仍可列印，文件狀態為「內部審閱」。</small></span>
     </label>
 
-    <div class="row-flex decking-report-page-only" style="margin-bottom:12px; padding:10px; background:#e8f4ff; border:1px solid #b8d4f0; border-radius:6px;">
-      <b style="color:#1a4480;">📄 產出正式 Word 計算書：</b>
+    <div class="row-flex decking-report-page-only decking-word-box">
+      <b style="color:var(--c-primary);">產出正式 Word 計算書：</b>
       <button class="btn" onclick="exportJSON()">步驟 1：下載 JSON 參數檔</button>
-      <span style="font-size:12px; color:#555;">→ 雙擊本資料夾內「<b>產生計算書.bat</b>」→ 生成 Word 檔</span>
+      <span style="font-size:12px; color:var(--fg-2);">→ 雙擊本資料夾內「<b>產生計算書.bat</b>」→ 生成 Word 檔</span>
     </div>
 
     <details class="collapsible-details page-only-report-status" id="deckingReadinessDetails">
@@ -1976,38 +2226,152 @@ function buildReport() {
       <tr><td>承載 Qa &gt; P</td><td>${fmt(R.pile.Qa,2)} &gt; ${R.pile.P} tf ${chk(R.pile.ok)}</td></tr>
     </tbody></table>` : '';
 
+  const deckOk = R.deck ? (R.deck.ok_fb && R.deck.ok_fv && R.deck.ok_d) : null;
+  const strOk  = R.stringer ? (R.stringer.ok_fb && R.stringer.ok_fv && R.stringer.ok_d) : null;
+  const girOk  = R.girder ? (R.girder.ok_fb && R.girder.ok_fv && R.girder.ok_d) : null;
+  const colOk  = R.column ? R.column.ok : null;
+  const subOk  = (R.bond && R.pile) ? (R.bond.ok && R.pile.ok) : (R.bond ? R.bond.ok : (R.pile ? R.pile.ok : null));
+  const stCol = ok => ok === true ? '#1f7a4d' : (ok === false ? '#e00000' : '#6b7280');
+  const stBg  = ok => ok === true ? '#e3f1ea' : (ok === false ? '#fce5e5' : '#f1f2f5');
+  const stTxt = ok => ok === true ? 'OK' : (ok === false ? 'NG' : '—');
+  const loadPathSvg = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 228" role="img" aria-label="覆工板系統傳力路徑與檢核示意圖">
+  <defs>
+    <marker id="dkArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#002060" />
+    </marker>
+    <marker id="dkArrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#e00000" />
+    </marker>
+  </defs>
+  <rect x="6" y="6" width="748" height="216" rx="4" fill="#ffffff" stroke="#002060" stroke-width="1.3" />
+  <rect x="6" y="6" width="748" height="26" rx="4" fill="#f3f5fa" stroke="#002060" stroke-width="1.3" />
+  <line x1="6" y1="32" x2="754" y2="32" stroke="#002060" stroke-width="1" />
+  <text x="18" y="23" fill="#002060" font-size="12" font-weight="800">覆工板系統傳力路徑與構件檢核總覽</text>
+  <text x="742" y="23" text-anchor="end" fill="#6b7280" font-size="10" font-family="Consolas,monospace">HS20-44 / PC400 / 吊車載重 ｜ ASD 檢核</text>
+
+  <line x1="88" y1="44" x2="88" y2="62" stroke="#e00000" stroke-width="1.8" marker-end="url(#dkArrRed)" />
+  <text x="88" y="42" text-anchor="middle" fill="#e00000" font-size="9.5" font-weight="700">活載 / 車輛 / 吊車</text>
+
+  <rect x="20" y="66" width="136" height="122" rx="3" fill="#fafbfd" stroke="${stCol(deckOk)}" stroke-width="1.5" />
+  <rect x="20" y="66" width="136" height="22" rx="3" fill="#002060" />
+  <text x="30" y="81" fill="#ffffff" font-size="11" font-weight="700">1. 覆工版面</text>
+  <rect x="118" y="69" width="32" height="16" rx="2" fill="${stBg(deckOk)}" />
+  <text x="134" y="81" text-anchor="middle" fill="${stCol(deckOk)}" font-size="10" font-weight="800" font-family="Consolas,monospace">${stTxt(deckOk)}</text>
+  <text x="28" y="106" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.deck ? `${R.deck.n}片 ｜ M=${fmt(R.deck.Mmax,2)}` : '—'}</text>
+  <text x="28" y="124" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.deck ? `fb/Fb=${pct(R.deck.fb,R.deck.Fb)}` : ''}</text>
+  <text x="28" y="142" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.deck ? `fv/Fv=${pct(R.deck.fv,R.deck.Fv)}` : ''}</text>
+  <text x="28" y="160" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.deck ? `δ/δa=${pct(R.deck.def3.dmax,R.deck.def_allow)}` : ''}</text>
+  <text x="28" y="178" fill="#6b7280" font-size="9.5">傳遞面載至小梁</text>
+
+  <line x1="156" y1="126" x2="174" y2="126" stroke="#002060" stroke-width="1.8" marker-end="url(#dkArr)" />
+
+  <rect x="176" y="66" width="136" height="122" rx="3" fill="#fafbfd" stroke="${stCol(strOk)}" stroke-width="1.5" />
+  <rect x="176" y="66" width="136" height="22" rx="3" fill="#002060" />
+  <text x="186" y="81" fill="#ffffff" font-size="11" font-weight="700">2. 覆工小梁</text>
+  <rect x="274" y="69" width="32" height="16" rx="2" fill="${stBg(strOk)}" />
+  <text x="290" y="81" text-anchor="middle" fill="${stCol(strOk)}" font-size="10" font-weight="800" font-family="Consolas,monospace">${stTxt(strOk)}</text>
+  <text x="184" y="106" fill="#002060" font-size="9.5" font-weight="700" font-family="Consolas,monospace">${R.stringer ? `${R.stringer.sec.name}×${R.stringer.n}` : '—'}</text>
+  <text x="184" y="124" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.stringer ? `fb/Fb=${pct(R.stringer.fb,R.stringer.Fb)}` : ''}</text>
+  <text x="184" y="142" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.stringer ? `fv/Fv=${pct(R.stringer.fv,R.stringer.Fv)}` : ''}</text>
+  <text x="184" y="160" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.stringer ? `δ/δa=${pct(R.stringer.def3.dmax,R.stringer.def_allow)}` : ''}</text>
+  <text x="184" y="178" fill="#6b7280" font-size="9.5">支承於覆工大梁</text>
+
+  <line x1="312" y1="126" x2="330" y2="126" stroke="#002060" stroke-width="1.8" marker-end="url(#dkArr)" />
+
+  <rect x="332" y="66" width="136" height="122" rx="3" fill="#fafbfd" stroke="${stCol(girOk)}" stroke-width="1.5" />
+  <rect x="332" y="66" width="136" height="22" rx="3" fill="#002060" />
+  <text x="342" y="81" fill="#ffffff" font-size="11" font-weight="700">3. 覆工大梁</text>
+  <rect x="430" y="69" width="32" height="16" rx="2" fill="${stBg(girOk)}" />
+  <text x="446" y="81" text-anchor="middle" fill="${stCol(girOk)}" font-size="10" font-weight="800" font-family="Consolas,monospace">${stTxt(girOk)}</text>
+  <text x="340" y="106" fill="#002060" font-size="9.5" font-weight="700" font-family="Consolas,monospace">${R.girder ? `${R.girder.sec.name}×${R.girder.n}` : '—'}</text>
+  <text x="340" y="124" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.girder ? `fb/Fb=${pct(R.girder.fb,R.girder.Fb)}` : ''}</text>
+  <text x="340" y="142" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.girder ? `fv/Fv=${pct(R.girder.fv,R.girder.Fv)}` : ''}</text>
+  <text x="340" y="160" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.girder ? `PuMax=${fmt(R.girder.PuMax,1)} tf` : ''}</text>
+  <text x="340" y="178" fill="#6b7280" font-size="9.5">柱頂反力傳至共構柱</text>
+
+  <line x1="468" y1="126" x2="486" y2="126" stroke="#002060" stroke-width="1.8" marker-end="url(#dkArr)" />
+
+  <rect x="488" y="66" width="122" height="122" rx="3" fill="#fafbfd" stroke="${stCol(colOk)}" stroke-width="1.5" />
+  <rect x="488" y="66" width="122" height="22" rx="3" fill="#002060" />
+  <text x="496" y="81" fill="#ffffff" font-size="11" font-weight="700">4. 共構柱</text>
+  <rect x="574" y="69" width="30" height="16" rx="2" fill="${stBg(colOk)}" />
+  <text x="589" y="81" text-anchor="middle" fill="${stCol(colOk)}" font-size="10" font-weight="800" font-family="Consolas,monospace">${stTxt(colOk)}</text>
+  <text x="496" y="106" fill="#002060" font-size="9.5" font-weight="700" font-family="Consolas,monospace">${R.column ? R.column.sec.name : '—'}</text>
+  <text x="496" y="124" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.column ? `N=${fmt(R.column.N,1)} tf` : ''}</text>
+  <text x="496" y="142" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.column ? `交互①=${fmt(R.column.chk1,2)}` : ''}</text>
+  <text x="496" y="160" fill="#3f4653" font-size="10" font-family="Consolas,monospace">${R.column ? `交互②=${fmt(R.column.chk2,2)}` : ''}</text>
+  <text x="496" y="178" fill="#6b7280" font-size="9.5">AISC 軸壓雙彎</text>
+
+  <line x1="610" y1="126" x2="624" y2="126" stroke="#002060" stroke-width="1.8" marker-end="url(#dkArr)" />
+
+  <rect x="626" y="66" width="116" height="122" rx="3" fill="#fafbfd" stroke="${stCol(subOk)}" stroke-width="1.5" />
+  <rect x="626" y="66" width="116" height="22" rx="3" fill="#002060" />
+  <text x="633" y="81" fill="#ffffff" font-size="10.5" font-weight="700">5. 握裹/樁基</text>
+  <rect x="708" y="69" width="28" height="16" rx="2" fill="${stBg(subOk)}" />
+  <text x="722" y="81" text-anchor="middle" fill="${stCol(subOk)}" font-size="10" font-weight="800" font-family="Consolas,monospace">${stTxt(subOk)}</text>
+  <text x="634" y="106" fill="#3f4653" font-size="9.5" font-family="Consolas,monospace">${R.bond ? `壓入=${fmt(R.bond.Nc,1)} tf` : '—'}</text>
+  <text x="634" y="124" fill="#3f4653" font-size="9.5" font-family="Consolas,monospace">${R.bond ? `L=${R.bond.L} cm` : ''}</text>
+  <text x="634" y="142" fill="#3f4653" font-size="9.5" font-family="Consolas,monospace">${R.pile ? `Qa=${fmt(R.pile.Qa,1)} tf` : ''}</text>
+  <text x="634" y="160" fill="#3f4653" font-size="9.5" font-family="Consolas,monospace">${R.pile ? `D=${R.pile.D}cm` : ''}</text>
+  <text x="634" y="178" fill="#6b7280" font-size="9.5">傳入地層承載</text>
+
+  <text x="20" y="210" fill="#6b7280" font-size="9.5" font-family="Consolas,monospace">控制參數：Fy=${g.Fy} kgf/cm² ｜ β=${g.beta} ｜ i=${g.imp} ｜ 容許撓度 L/${g.defl}</text>
+</svg>`;
+
   const html = `
-    <div style="text-align:center; margin-bottom:16px;">
-      <h1 style="margin:4px 0; font-size:22px;">覆工板系統結構計算書</h1>
-      ${(name || no || date) ? `<div style="color:#666; font-size:13px;">${name ? `案名：${name}` : ''}${name && no ? '　　' : ''}${no ? `案件編號：${no}` : ''}${(name || no) && date ? '　　' : ''}${date ? `日期：${date}` : ''}</div>` : ''}
+  <div class="decking-paper">
+    <div class="decking-masthead">
+      <h1>覆工板系統結構計算書</h1>
+      <div class="decking-masthead__sub">覆工版面 → 覆工小梁 → 覆工大梁 → 共構柱與樁基 ｜ 單位：m, cm, tf, kgf/cm²</div>
     </div>
 
-    <div class="summary" style="text-align:center; font-size:16px; background:${overallOk?'#d4edda':'#f8d7da'}; border-color:${overallOk?'#b7e1c2':'#e9a4a4'}">
-      <h3 style="color:${overallOk?'#1e7e34':'#c0392b'}">整體結論：${overallOk ? '✅ 覆工板系統整體檢核「通過」' : '❌ 部分項目不通過（NG）— 請於下表確認'}</h3>
+    <div class="decking-case-head">
+      ${name ? `<span>案名：${name}</span>` : ''}
+      ${no ? `<span>案件編號：${no}</span>` : ''}
+      ${date ? `<span>日期：${date}</span>` : ''}
+      <span>產出工具：${DECKING_TOOL_METADATA.name}</span>
+      <span>工具版本：${DECKING_TOOL_METADATA.version}</span>
+      <span>計算指紋：${calculationFingerprint}</span>
     </div>
+
+    <div class="summary report-verdict ${overallOk ? 'is-ok' : 'is-ng'}">
+      <h3 class="report-verdict__head" style="color:${overallOk ? '#1f7a4d' : '#b30000'}">
+        <span class="report-verdict__stamp">${overallOk ? 'PASS' : 'NG'}</span>
+        <span>整體結論：${overallOk ? '覆工板系統整體檢核「通過」' : '部分項目不通過（NG）— 請於下表確認'}</span>
+      </h3>
+      <div class="report-verdict__meta">
+        覆工版：${stTxt(deckOk)} ｜ 小梁：${stTxt(strOk)} ｜ 大梁：${stTxt(girOk)}${R.girder ? `（PuMax = ${fmt(R.girder.PuMax, 2)} tf）` : ''} ｜ 共構柱：${stTxt(colOk)} ｜ 握裹與樁基：${stTxt(subOk)}
+      </div>
+    </div>
+
+    <figure class="decking-diagram-plate">
+      ${loadPathSvg}
+      <figcaption>圖 1　覆工板系統垂直傳力路徑與各構件檢核狀態示意圖</figcaption>
+    </figure>
 
     <h3>1. 設計條件</h3>
-    <table class="calc"><thead><tr><th>項</th><th>值</th></tr></thead><tbody>
-      <tr><td>鋼料</td><td>Fy = ${g.Fy} kgf/cm²　E = ${g.E.toExponential(2)} kgf/cm²</td></tr>
-      <tr><td>短期放大係數 β</td><td>${g.beta}</td></tr>
-      <tr><td>衝擊係數 i</td><td>${g.imp}</td></tr>
-      <tr><td>覆工板自重 Wp</td><td>${g.Wp} kgf/m²</td></tr>
-      <tr><td>活載重 Wl</td><td>${g.Wl} kgf/m²</td></tr>
-      <tr><td>容許撓度</td><td>L / ${g.defl}</td></tr>
+    <table class="calc"><thead><tr><th style="width:28%">項</th><th>值</th></tr></thead><tbody>
+      <tr><td class="label">鋼料</td><td class="left">Fy = ${g.Fy} kgf/cm²　E = ${g.E.toExponential(2)} kgf/cm²</td></tr>
+      <tr><td class="label">短期放大係數 β</td><td class="left">${g.beta}</td></tr>
+      <tr><td class="label">衝擊係數 i</td><td class="left">${g.imp}</td></tr>
+      <tr><td class="label">覆工板自重 Wp</td><td class="left">${g.Wp} kgf/m²</td></tr>
+      <tr><td class="label">活載重 Wl</td><td class="left">${g.Wl} kgf/m²</td></tr>
+      <tr><td class="label">容許撓度</td><td class="left">L / ${g.defl}</td></tr>
     </tbody></table>
 
-    <h3>側撐假設與採用值</h3>
+    <h4>側撐假設與採用值</h4>
     <table class="calc"><thead><tr><th>構件</th><th>未支撐長度 Lt</th><th>採用條件</th></tr></thead><tbody>
-      ${[['覆工小梁', R.stringer], ['覆工大梁', R.girder]].filter(([, member]) => member).map(([name, member]) =>
-        `<tr><td>${name}</td><td>${fmt(member.Lt, 2)} cm</td><td>${member.Lt === 0 ? '假設壓翼板充分側撐，須以實際側撐與連接配置確認。' : '依輸入 Lt 與該斷面 Lc、Lu 判定側撐等級。'}</td></tr>`).join('')}
+      ${[['覆工小梁', R.stringer], ['覆工大梁', R.girder]].filter(([, member]) => member).map(([memberName, member]) =>
+        `<tr><td class="label">${memberName}</td><td class="num">${fmt(member.Lt, 2)} cm</td><td class="left">${member.Lt === 0 ? '假設壓翼板充分側撐，須以實際側撐與連接配置確認。' : '依輸入 Lt 與該斷面 Lc、Lu 判定側撐等級。'}</td></tr>`).join('')}
     </tbody></table>
-    <p>未充分側撐的容許彎曲應力計算固定採 Cb = 1.0。</p>
+    <p style="font-size:12px;color:var(--fg-2);margin:6px 0 0;">未充分側撐的容許彎曲應力計算固定採 Cb = 1.0。</p>
 
     <h3>2. 設計載重</h3>
-    <table class="calc"><thead><tr><th>類型</th><th>原始載重</th><th>含衝擊</th></tr></thead><tbody>
-      <tr><td>HS 20-44 卡車</td><td>P = 7.3 tf/輪</td><td>${fmt(7.3*(1+g.imp),2)} tf</td></tr>
-      <tr><td>PC400 履帶車</td><td>Wc = 8.244 tf/m (履帶長 4.35 m)</td><td>${fmt(8.244*(1+g.imp),3)} tf/m</td></tr>
-      <tr><td>吊車 (案例)</td><td>覆工版 P = ${R.deck?R.deck.Pc:'—'} tf　小梁 P = ${R.stringer?R.stringer.Pc:'—'} tf　大梁 P = ${R.girder?R.girder.Pc:'—'} tf</td><td>不衝擊（固定吊裝）</td></tr>
+    <table class="calc"><thead><tr><th style="width:24%">類型</th><th>原始載重</th><th style="width:24%">含衝擊</th></tr></thead><tbody>
+      <tr><td class="label">HS 20-44 卡車</td><td class="left">P = 7.3 tf/輪</td><td class="num">${fmt(7.3*(1+g.imp),2)} tf</td></tr>
+      <tr><td class="label">PC400 履帶車</td><td class="left">Wc = 8.244 tf/m (履帶長 4.35 m)</td><td class="num">${fmt(8.244*(1+g.imp),3)} tf/m</td></tr>
+      <tr><td class="label">吊車 (案例)</td><td class="left">覆工版 P = ${R.deck?R.deck.Pc:'—'} tf　小梁 P = ${R.stringer?R.stringer.Pc:'—'} tf　大梁 P = ${R.girder?R.girder.Pc:'—'} tf</td><td>不衝擊（固定吊裝）</td></tr>
     </tbody></table>
 
     <h3>3. 構件檢核彙整表</h3>
@@ -2022,11 +2386,11 @@ function buildReport() {
 
     ${R.girder ? `
     <h4>大梁柱頂軸力 Pu（傳給共構柱）</h4>
-    <table class="calc"><thead><tr><th>情境</th><th>公式</th><th>Pu (tf)</th></tr></thead><tbody>
-      <tr><td>① PC400 支座位於柱上</td><td>Vmax</td><td>${fmt(R.girder.Pu1,2)}</td></tr>
-      <tr><td>② 吊車支座距柱 0.5 m</td><td>½·WT₂·L + P·(L−0.5)/L</td><td>${fmt(R.girder.Pu2,2)}</td></tr>
-      <tr><td>③ 吊車支座於相鄰跨間</td><td>½·WT₂·L + 2P·(L−4)/L</td><td>${fmt(R.girder.Pu3,2)}</td></tr>
-      <tr><td class="max"><b>控制 PuMax</b></td><td class="max">max</td><td class="max"><b>${fmt(R.girder.PuMax,2)}</b></td></tr>
+    <table class="calc"><thead><tr><th>情境</th><th>公式</th><th style="width:18%">Pu (tf)</th></tr></thead><tbody>
+      <tr><td class="label">① PC400 支座位於柱上</td><td class="formula">Vmax</td><td class="num">${fmt(R.girder.Pu1,2)}</td></tr>
+      <tr><td class="label">② 吊車支座距柱 0.5 m</td><td class="formula">½·WT₂·L + P·(L−0.5)/L</td><td class="num">${fmt(R.girder.Pu2,2)}</td></tr>
+      <tr><td class="label">③ 吊車支座於相鄰跨間</td><td class="formula">½·WT₂·L + 2P·(L−4)/L</td><td class="num">${fmt(R.girder.Pu3,2)}</td></tr>
+      <tr><td class="max left"><b>控制 PuMax</b></td><td class="max">max</td><td class="max num"><b>${fmt(R.girder.PuMax,2)}</b></td></tr>
     </tbody></table>` : ''}
 
     ${colBlock}
@@ -2034,7 +2398,7 @@ function buildReport() {
     ${pileBlock}
 
     <h3>7. 檢核方法說明</h3>
-    <div style="font-size:12px; line-height:1.7; color:#333;">
+    <div class="decking-method-box">
       <p><b>(1) 載重組合：</b>對覆工板面、覆工小梁、覆工大梁各分三組工況（HS20 集中＋衝擊；PC400 履帶分佈＋衝擊；吊車集中不衝擊），取 M、V、δ 之最大值控制設計。</p>
       <p><b>(2) 容許應力法：</b>Fb = 0.6·Fy·β（充分側撐+結實斷面取 0.66·Fy·β；充分側撐+半結實取 Fy[0.79−0.002(b/2tf)√Fy]（ksi 式換算）；未充分側撐取 AISC F1-6/F1-7/F1-8 之大值且 ≤ 0.6·Fy，Cb=1.0）；Fv = 0.4·Fy·β。β 為短期應力放大係數（一般載重 1.33、吊車工況 1.25）。</p>
       <p><b>(3) 撓度嚴謹解：</b>全跨均佈 δ = 5wL⁴/(384EI)；集中載重於中央 δ = PL³/(48EI)；對稱部分均佈長度 c 於中央 δ = wc(8L³−4c²L+c³)/(384EI)。三工況各別疊加，取最大為控制撓度。允許值 L/${g.defl}。</p>
@@ -2046,10 +2410,11 @@ function buildReport() {
       <p><b>(8) 側撐：</b>Lc = min(L1, L2)，其中 L1 = 640·B/√Fy、L2 = 1.4×10⁶·Af/(H·Fy)。Lt ≤ Lc → 充分側撐。</p>
     </div>
 
-    <div style="margin-top:24px; text-align:right; color:#666; font-size:10px;">
-      <div style="font-weight:700;color:${approved ? '#14532d' : '#4b5563'};">${approved ? `文件狀態：正式附件｜核可時間：${approval.dataset.approvedAt}` : '文件狀態：內部審閱'}｜計算指紋：${calculationFingerprint}</div>
-      報告產出時間：${new Date().toLocaleString('zh-TW')}｜${DECKING_TOOL_METADATA.name} ${DECKING_TOOL_METADATA.version}
+    <div class="decking-report-footer">
+      <div style="font-weight:800;color:${approved ? '#1f7a4d' : '#3f4653'};">${approved ? `文件狀態：正式附件｜核可時間：${approval.dataset.approvedAt}` : '文件狀態：內部審閱'}｜計算指紋：${calculationFingerprint}</div>
+      <div>報告產出時間：${new Date().toLocaleString('zh-TW')}｜${DECKING_TOOL_METADATA.name} ${DECKING_TOOL_METADATA.version}</div>
     </div>
+  </div>
   `;
   document.getElementById('report-output').innerHTML = html;
 }
