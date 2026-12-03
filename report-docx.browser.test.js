@@ -10,12 +10,13 @@ const MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 const MAX_BYTES = 2000000;
 const BOUNDARY = ['文件類別：文字備查', '正式附件資格：否', '文件用途：文字備查版（不作為正式附件）'];
 const RC_PROJECT = { projectName: '臺灣地區公共設施耐震補強與鋼筋混凝土梁構件詳細設計暨施工品質整合審查示範工程', projectNo: 'DOCX-QA', designer: 'QA' };
-// T9 四案固定由實際工具頁產生；不以 selector 猜測或任意更換計算入口。
+// 固定由實際工具頁產生；不以 selector 猜測或任意更換計算入口。
 const CASES = [
   { key: 'rc-beam', file: '鋼筋混凝土/tools/beam.html', calculate: 'applyPanel', argument: 'summary', report: '#btnReport', paper: '.rep-paper' },
   { key: 'steel-beam-formal', file: '鋼構工具/steel-beam-formal.html', sourceFiles: ['鋼構工具/steel-beam-formal.js'], button: '#runCheckBtn', report: '#btnReport', paper: '.rep-paper, .paper' },
   { key: 'wind-force', file: '結構工具箱/tools/風力/wind-force.html', button: '#btnCalc', report: '.btn-print', paper: '.rep-paper, .paper' },
   { key: 'earth-pressure', file: '結構工具箱/tools/earth/earth-pressure.html', button: '#btnCalc', report: '#btnPrint', paper: '.paper' },
+  { key: 'concrete-strength-ndt', file: '結構工具箱/tools/concrete-ndt/concrete-strength-ndt.html', button: '#btnCalc', report: '#btnPrint', paper: '.paper' },
 ];
 const RUNTIME = '石材固定/vendor/package/dist/index.iife.js';
 const SOURCES = ['結構工具箱/core/ui/report-docx.js', '結構工具箱/core/ui/report.js', '鋼筋混凝土/shared/report.js', '鋼構工具/core/ui/report.js', RUNTIME, ...CASES.flatMap(item => [item.file, ...(item.sourceFiles || [])])];
@@ -252,20 +253,15 @@ async function prepareCalculationSource(page, tool, projectMetadata = RC_PROJECT
   return snapshot;
 }
 
-// RC document.open/write 的 popup 可被 Chromium 回報為 opener URL；Playwright 的
-// Frame 對照可能漏發 request/route callback。其 Network 在 popup target，
-// document.write 繼承的 Fetch loader 則在 opener；兩個 session 必須分開。
-async function createCdpReportNetworkProbe(context, report, record, requestOwner = report) {
+// RC 計算書以 Blob URL 載入，請求與故障注入都屬於報告視窗。
+async function createCdpReportNetworkProbe(context, report, record) {
   const session = await context.newCDPSession(report);
-  let fetchSession = session;
-  try { if (requestOwner !== report) fetchSession = await context.newCDPSession(requestOwner); }
-  catch (error) { await session.detach(); throw error; }
   const requests = new Map(), pending = [], active = new Set(), listeners = [];
   const events = record.runtimeNetworkEvents = [];
   const runtimeUrl = url => decodeURIComponent(new URL(url).pathname).endsWith('/' + RUNTIME);
   const observedUrl = url => runtimeUrl(url) || new URL(url).pathname.endsWith('/__docx_qa_missing__.png');
   const note = (kind, data = {}) => events.push({ kind, at: new Date().toISOString(), ...data });
-  note('probe-targets', { networkTarget: 'report-popup', fetchTarget: requestOwner === report ? 'report-popup' : 'report-opener' });
+  note('probe-targets', { networkTarget: 'report-popup', fetchTarget: 'report-popup' });
   function listen(name, callback) { session.on(name, callback); listeners.push([name, callback]); }
   listen('Network.requestWillBeSent', event => {
     if (!observedUrl(event.request.url)) return;
@@ -288,8 +284,7 @@ async function createCdpReportNetworkProbe(context, report, record, requestOwner
   });
   try { await session.send('Network.enable'); }
   catch (error) {
-    try { if (fetchSession !== session) await fetchSession.detach(); }
-    finally { await session.detach(); }
+    await session.detach();
     throw error;
   }
   return {
@@ -301,7 +296,7 @@ async function createCdpReportNetworkProbe(context, report, record, requestOwner
       const firstPause = new Promise(resolve => { resolvePause = resolve; });
       function fail(event) {
         if (!paused.delete(event.requestId)) return;
-        const task = fetchSession.send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'Failed' })
+        const task = session.send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'Failed' })
           .then(() => note('fail-request', { fetchRequestId: event.requestId, networkId: event.networkId, url: event.request.url }))
           .catch(error => { errors.push(error); note('fail-request-error', { message: error.message }); });
         failures.push(task);
@@ -328,14 +323,14 @@ async function createCdpReportNetworkProbe(context, report, record, requestOwner
           if (closed) return; closed = true;
           try { await this.release(); }
           finally {
-            try { await fetchSession.send('Fetch.disable'); }
-            finally { fetchSession.off('Fetch.requestPaused', onPaused); active.delete(injection); }
+            try { await session.send('Fetch.disable'); }
+            finally { session.off('Fetch.requestPaused', onPaused); active.delete(injection); }
           }
         }
       };
-      fetchSession.on('Fetch.requestPaused', onPaused);
+      session.on('Fetch.requestPaused', onPaused);
       active.add(injection);
-      try { await fetchSession.send('Fetch.enable', { patterns: [{ urlPattern, requestStage: 'Request' }] }); }
+      try { await session.send('Fetch.enable', { patterns: [{ urlPattern, requestStage: 'Request' }] }); }
       catch (error) { await injection.close(); throw error; }
       return injection;
     },
@@ -343,8 +338,7 @@ async function createCdpReportNetworkProbe(context, report, record, requestOwner
       try { for (const injection of [...active]) await injection.close(); await Promise.all(pending); }
       finally {
         for (const [name, callback] of listeners) session.off(name, callback);
-        try { if (fetchSession !== session) await fetchSession.detach(); }
-        finally { await session.detach(); }
+        await session.detach();
       }
     }
   };
@@ -402,7 +396,7 @@ async function main() {
           fs.writeFileSync(path.join(output, record.projectSnapshot.file), JSON.stringify(snapshot, null, 2));
         }
         [report] = await Promise.all([page.waitForEvent('popup', { timeout: 60000 }), page.locator(tool.report).click()]);
-        if (tool.key === 'rc-beam') cdpProbe = await createCdpReportNetworkProbe(context, report, record, page);
+        if (tool.key === 'rc-beam') cdpProbe = await createCdpReportNetworkProbe(context, report, record);
         await report.waitForFunction(() => typeof window.buildReportDocx === 'function' && typeof window.serializeReportDocumentHtml === 'function');
         await report.locator(tool.paper).first().waitFor({ state: 'visible' });
         await report.locator('#repDownloadCurrentWord').waitFor({ state: 'visible' });
@@ -478,15 +472,20 @@ async function main() {
           record.formalSourceDocx = await wordDownload(report, tool.key + '-formal-source-nonformal-word', formal, output);
           assert.equal(record.formalSourceDocx.attachmentStatus, 'blocked');
           record.checks.push('formal-source-still-nonformal');
-          const missingImage = await cdpProbe.injectFailure(new URL('/__docx_qa_missing__.png', origin.origin).href);
+          const missingImageUrl = new URL('/__docx_qa_missing__.png', origin.origin).href;
+          const missingImage = await cdpProbe.injectFailure(missingImageUrl);
           try {
             await missingImage.release();
-            record.expectedFailures.push(await report.evaluate(async () => {
-            const image = document.createElement('img'); image.width = 64; image.height = 40; image.src = '/__docx_qa_missing__.png'; document.querySelector('.rep-paper, .paper').append(image);
-            try { await window.buildReportDocx(); return { kind: 'missing-image', rejected: false }; }
-            catch (error) { return { kind: 'missing-image', rejected: true, message: error.message }; }
-            finally { image.remove(); }
-            }));
+            record.expectedFailures.push(await report.evaluate(async (url) => {
+              const image = document.createElement('img');
+              image.width = 64;
+              image.height = 40;
+              image.src = url;
+              document.querySelector('.rep-paper, .paper').append(image);
+              try { await window.buildReportDocx(); return { kind: 'missing-image', rejected: false }; }
+              catch (error) { return { kind: 'missing-image', rejected: true, message: error.message }; }
+              finally { image.remove(); }
+            }, missingImageUrl));
             await missingImage.waitForPause();
           } finally { await missingImage.close(); }
           assert.equal(record.expectedFailures.at(-1).rejected, true); assert.match(record.expectedFailures.at(-1).message, /圖像|圖片/);

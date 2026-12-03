@@ -15,10 +15,12 @@ function renderedCells(line, sourceRow, sourceTable) {
   const value = String(line || '').replace(/^[-•]\s*/, '');
   if ((sourceTable.headerRows || 0) > 0 && !/rep-input/.test(sourceTable.className || '')) {
     return value.split('｜').map((segment, index) => {
-      const header = compact(sourceTable.rows[0]?.[index]?.text || `欄位 ${index + 1}`);
-      const normalized = compact(segment);
-      assert.ok(normalized.startsWith(`${header}：`), `TXT column ${index + 1} header label`);
-      return normalized.slice(header.length + 1);
+      const header = sourceTable.rows[0]?.[index]?.text || `欄位 ${index + 1}`;
+      const headerParts = header.split('：').length;
+      const parts = segment.split('：');
+      assert.ok(parts.length > headerParts && compact(parts.slice(0, headerParts).join('：')) === compact(header),
+        `TXT column ${index + 1} header label`);
+      return parts.slice(headerParts).join('：');
     });
   }
   if (sourceRow.length > 2 && value.includes('｜')) return value.split('｜');
@@ -69,7 +71,7 @@ function validateSelection(actual, requested, expectedCases) {
   assert.equal(new Set(actual).size, actual.length, 'browser summary must not contain duplicate cases');
   assert.deepEqual(actual, requested, 'browser summary cases must exactly match requested cases in declared order');
   for (const key of requested) assert.ok(expectedCases.includes(key), `未知工具案例：${key}`);
-  if (requested.length === expectedCases.length) assert.deepEqual(requested, expectedCases, '完整模式必須固定執行四案');
+  if (requested.length === expectedCases.length) assert.deepEqual(requested, expectedCases, '完整模式必須固定執行所有指定案例');
 }
 
 module.exports = { compact, numericFields, parseTextTable, compareTxtTable, validateSelection };

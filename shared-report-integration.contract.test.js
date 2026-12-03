@@ -17,10 +17,22 @@ const cfg = {
 
 function render(relative) {
   let html = '';
-  const context = { window: { open() { return { document: { open() {}, write(value) { html = value; }, close() {} } }; } }, console };
+  const reportUrl = 'blob:report-integration';
+  const popup = { location: { replace(value) { assert.equal(value, reportUrl); } } };
+  const context = { window: {
+    Blob: class {
+      constructor(parts, options) {
+        assert.equal(options.type, 'text/html;charset=utf-8');
+        html = parts.join('');
+      }
+    },
+    URL: { createObjectURL: () => reportUrl, revokeObjectURL() {} },
+    open(url) { assert.equal(url, 'about:blank'); return popup; },
+  }, console };
   vm.createContext(context);
   for (const file of ['結構工具箱/core/ui/report-utils.js', '鋼筋混凝土/shared/report-utils.js', relative]) vm.runInContext(read(file), context, { filename: file });
-  context.openReport(cfg);
+  assert.equal(context.openReport(cfg), popup, 'renderer must navigate its report popup');
+  assert.match(html, /^<!doctype html>/i);
   return html;
 }
 
@@ -90,7 +102,7 @@ async function main() {
     }
     if (usesReport) count++;
   }
-  assert.equal(count, 45, '依實際 report.js 引用全集接線，含輔助頁與雙 renderer 頁');
-  console.log('shared-report-integration.contract.test.js passed (45 consumers/offline portable HTML/fingerprints/print and steel mirrors)');
+  assert.equal(count, 52, '依實際 report.js 引用全集接線，含試做版、輔助頁與雙 renderer 頁');
+  console.log('shared-report-integration.contract.test.js passed (52 consumers/offline portable HTML/fingerprints/print and steel mirrors)');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

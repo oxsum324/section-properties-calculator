@@ -9,7 +9,7 @@ const { compareTxtTable, validateSelection } = require('./report-format-parity.c
 const parity = require('./report-format-parity.test');
 const browser = require('./report-docx.browser.test');
 
-const cases = ['rc-beam', 'steel-beam-formal', 'wind-force', 'earth-pressure'];
+const cases = ['rc-beam', 'steel-beam-formal', 'wind-force', 'earth-pressure', 'concrete-strength-ndt'];
 const inputTable = {
   className: 'rep-input',
   headerRows: 1,
@@ -43,6 +43,12 @@ assert.throws(() => compareTxtTable('- 附註：不適用', blankInput, 1, 'blan
 assert.throws(() => compareTxtTable('- 梁腹寬 bw：40 cm、70 cm\n- 全深 h：—', inputTable, 1, 'cell mutation'), /cell|numeric/);
 const threeCellTable = { headerRows: 1, rows: [[{ text: '項目' }, { text: '一' }, { text: '二' }], [{ text: '梁寬' }, { text: '40 cm' }, { text: '70 cm' }]] };
 assert.throws(() => compareTxtTable('- 項目：梁寬｜一：70 cm｜二：40 cm', threeCellTable, 1, 'same-row cell mutation'), /cell|numeric/);
+const subtractionTable = {
+  headerRows: 1,
+  rows: [[{ text: '統計：公式' }, { text: '斜率' }], [{ text: 'n − 1' }, { text: '−2' }]],
+};
+assert.doesNotThrow(() => compareTxtTable('- 統計：公式：n − 1｜斜率：−2', subtractionTable, 1, 'subtraction and signed number'));
+assert.throws(() => compareTxtTable('- 統計：公式：n − 1｜斜率：2', subtractionTable, 1, 'sign mutation'), /cell/);
 
 assert.doesNotThrow(() => validateSelection(cases, cases, cases));
 assert.doesNotThrow(() => validateSelection(['rc-beam'], ['rc-beam'], cases));
@@ -85,7 +91,9 @@ assert.match(wrapperSource, /@\('--run-dir', \$runDir\)/);
 assert.match(wrapperSource, /@\('--only', \$Tools\)/);
 assert.match(browserSource, /REPORT_DOCX_RUN_DIR=\$\{output\}/);
 assert.match(browserSource, /function parseArgs\(argv\)/);
-assert.equal(cases.length * 3, 12, 'full suite must retain 12 HTML/TXT/DOCX source outputs');
+assert.deepEqual(browser.CASES.map(tool => tool.key), cases, 'browser cases match the format parity contract');
+assert.deepEqual(parity.argumentsFromCli(['node', 'test', '--run-dir', 'sample-run']).requested, cases);
+assert.equal(cases.length * 3, 15, 'full suite must retain 15 HTML/TXT/DOCX source outputs');
 const heavyRequire = spawnSync(process.execPath, ['-e', "require('./report-format-parity.test')"], { cwd: __dirname, encoding: 'utf8' });
 assert.equal(heavyRequire.status, 0, 'importing parity test must not invoke Word/browser/main or load heavyweight dependencies');
 

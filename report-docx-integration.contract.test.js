@@ -74,7 +74,7 @@ async function main() {
       }
     } finally { dom.window.close(); }
   }
-  const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(file => file.endsWith('.html'));
+  const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(file => file.endsWith('.html'));
   let count = 0;
   for (const file of files) {
     const loaded = new Set();
@@ -89,7 +89,7 @@ async function main() {
     }
     if (consumer) count++;
   }
-  assert.equal(count, 45);
-  console.log('DOCX integration: core/RC portable scripts, opt-in, .doc removal, 45 consumer dependencies passed; browser and Word checked separately');
+  assert.equal(count, 52);
+  console.log('DOCX integration: core/RC portable scripts, opt-in, .doc removal, 52 consumer dependencies passed; browser and Word checked separately');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

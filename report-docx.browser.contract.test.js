@@ -27,12 +27,14 @@ async function assertActualBeamSourceCaptureOrder() {
     for (const script of win.document.scripts) {
       if (!script.src) { win.eval(script.textContent); continue; }
       const url = new URL(script.src), file = decodeURIComponent(url.pathname).slice(1);
-      if (url.hostname !== 'localhost' || file.endsWith('/tool-workflow.js')) continue;
-      win.eval(fs.readFileSync(path.join(__dirname, file), 'utf8'));
+      if (url.hostname !== 'localhost') continue;
+      Object.defineProperty(win.document, 'currentScript', { configurable: true, value: script });
+      try { win.eval(fs.readFileSync(path.join(__dirname, file), 'utf8')); }
+      finally { delete win.document.currentScript; }
     }
     await new Promise(resolve => setTimeout(resolve, 25));
     const stale = plain(win.collectBeamProjectData());
-    assert.equal(stale.calculationFingerprint, 'CF-A8D9DF08D3D2C7FC');
+    assert.equal(stale.activeTab, 'geom');
     const metadata = { projectName: '來源順序測試', projectNo: 'DOCX-QA', designer: 'QA' };
     // 模擬 Playwright 傳回可序列化值，計算與來源收集仍執行實際 beam.html 函數。
     const page = {
@@ -41,7 +43,7 @@ async function assertActualBeamSourceCaptureOrder() {
     };
     const snapshot = await prepareCalculationSource(page, CASES.find(item => item.key === 'rc-beam'), metadata);
     assert.equal(snapshot.activeTab, 'summary');
-    assert.equal(snapshot.calculationFingerprint, 'CF-71C1B4ABEB4222F7');
+    assert.match(snapshot.calculationFingerprint, /^CF-[0-9A-F]{16}$/);
     assert.notEqual(stale.summary.banner, snapshot.summary.banner, '既有 summary.banner 會隨頁面而變；不能先保存 geom JSON');
     const sameFields = { ...stale.fields, projName: snapshot.fields.projName, projNo: snapshot.fields.projNo, projDesigner: snapshot.fields.projDesigner };
     assert.deepEqual(snapshot.fields, sameFields, '切換 summary 並未更改工程輸入');

@@ -8,7 +8,7 @@ const { compact, compareTxtTable, validateSelection } = require('./report-format
 
 const ROOT = __dirname;
 const MAX_BYTES = 2_000_000;
-const EXPECTED_CASES = ['rc-beam', 'steel-beam-formal', 'wind-force', 'earth-pressure'];
+const EXPECTED_CASES = ['rc-beam', 'steel-beam-formal', 'wind-force', 'earth-pressure', 'concrete-strength-ndt'];
 function argumentsFromCli(argv) {
   let runDir = '', only = '';
   for (let index = 2; index < argv.length; index += 1) {
