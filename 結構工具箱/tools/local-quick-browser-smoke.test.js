@@ -872,7 +872,8 @@ function newHomeExpression(tools) {
       heroImageCount: document.querySelectorAll('img.home-header__art').length,
       heroImageAlt: document.querySelector('img.home-header__art')?.getAttribute('alt') ?? null,
       heroImageFetchPriority: document.querySelector('img.home-header__art')?.getAttribute('fetchpriority') ?? null,
-      heroImageWebpSource: document.querySelector('picture source[type="image/webp"]')?.getAttribute('srcset') ?? null,
+      heroImageSource: document.querySelector('img.home-header__art')?.currentSrc ?? '',
+      viewportWidth: window.innerWidth,
       categoryIconCount,
       toolIconCount,
       toolUpdatedCount,
@@ -1879,7 +1880,8 @@ function assertNewHomeState(state, tools, label, preflightStatusPayload, reportR
   assert.equal(state.heroImageCount, 1, `${label} new home has one hero image element`);
   assert.equal(state.heroImageAlt, '', `${label} decorative hero image has empty alternative text`);
   assert.equal(state.heroImageFetchPriority, 'high', `${label} hero image has high fetch priority`);
-  assert.equal(state.heroImageWebpSource, 'assets/home/hero-art.webp?v=20261004', `${label} hero image prefers the optimized WebP asset`);
+  const heroFile = state.viewportWidth <= 600 ? 'hero-art-mobile.webp' : 'hero-art.webp';
+  assert.ok(new URL(state.heroImageSource).pathname.endsWith('/assets/home/' + heroFile), `${label} selects the optimized WebP for its viewport`);
   assert.equal(state.categoryIconCount, 7, `${label} new home category icons`);
   assert.equal(state.toolIconCount, state.cardCount, `${label} new home tool card icons`);
   assert.equal(state.toolUpdatedCount, state.cardCount, `${label} new home tool updated dates`);
