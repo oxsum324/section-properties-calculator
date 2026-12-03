@@ -4306,6 +4306,11 @@ async function main() {
                 const advancedReportState = await evaluate(client, sessionId, reportExpression('detailed'));
                 if (tool.key === 'foundation-local') {
                   assert.equal(advancedState.hasSettlement, true, `${interactionLabel} foundation advanced settlement calculation`);
+                  const conversion = reportHtmlText(advancedReportState.html)
+                    .match(/Se = ([\d.]+) m × 100 cm\/m = ([\d.]+) cm/);
+                  assert.ok(conversion, `${interactionLabel} foundation report states the m-to-cm conversion`);
+                  assert.ok(Math.abs(Number(conversion[1]) * 100 - Number(conversion[2])) <= 0.006,
+                    `${interactionLabel} foundation printed settlement converts consistently within display rounding`);
                   assert.ok(advancedReportState.html.includes('本次計算採用：底壓／偏心、抗滑、抗傾覆、彈性沉陷初估'), `${interactionLabel} foundation report lists selected settlement capability`);
                   assert.equal(advancedReportState.html.includes('沉陷、液化、樁基與土壤互制不在本頁範圍'), false, `${interactionLabel} foundation report does not exclude selected settlement capability`);
                 } else {

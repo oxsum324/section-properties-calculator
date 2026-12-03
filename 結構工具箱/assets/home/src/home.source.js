@@ -175,63 +175,63 @@
   // tracked preflight snapshot。禁止以單一 fallback 日期覆蓋所有卡片。
   const HOME_TOOL_UPDATES = {
     version: 2,
-    generatedAt: '2026-11-23',
+    generatedAt: '2026-12-03',
     releaseVerifiedAt: null,
     source: 'routeFileMap target and shared dependency Git history + current worktree changes + tracked preflight release snapshot',
     routes: {
       '/condition-survey': '2026-11-12',
-      '/beam-analysis': '2026-11-23',
-      '/frame-analysis': '2026-11-23',
+      '/beam-analysis': '2026-12-03',
+      '/frame-analysis': '2026-12-03',
       '/struct-dx': '2026-08-13',
-      '/section': '2026-11-23',
-      '/composite-section': '2026-11-23',
-      '/rc-beam': '2026-11-20',
-      '/rc-deep-beam-stm': '2026-10-23',
-      '/rc-column': '2026-11-18',
-      '/rc-slab': '2026-11-21',
-      '/rc-wall': '2026-11-18',
-      '/rc-shear-wall': '2026-11-18',
-      '/rc-foundation': '2026-11-18',
-      '/rc-foundation-deep-beam-stm': '2026-10-23',
-      '/rc-pile-cap-3d-stm': '2026-11-20',
-      '/rc-pile': '2026-11-13',
-      '/rc-retrofit-section': '2026-11-13',
-      '/rc-column-cover-deviation': '2026-11-20',
-      '/src-beam': '2026-10-23',
-      '/src-column': '2026-10-26',
-      '/steel-formal': '2026-11-13',
-      '/steel-beam-formal': '2026-11-20',
-      '/steel-column-formal': '2026-11-13',
-      '/steel-plate': '2026-11-13',
-      '/steel-beam': '2026-11-13',
-      '/steel-column': '2026-11-13',
-      '/wind-overview': '2026-11-20',
-      '/wind-kzt': '2026-11-20',
-      '/wind-special': '2026-10-23',
-      '/wind-force': '2026-11-21',
-      '/wind-cc': '2026-11-21',
-      '/wind-parapet': '2026-11-21',
-      '/wind-open-roof': '2026-11-21',
-      '/wind-object-solid': '2026-11-20',
-      '/wind-object-frame': '2026-11-20',
-      '/wind-lattice-tower': '2026-11-20',
-      '/wind-object-tower': '2026-11-20',
-      '/wind-fence-sign': '2026-11-20',
-      '/wind-sign-pole': '2026-11-20',
-      '/seismic-force': '2026-11-13',
-      '/seismic-dynamic': '2026-11-13',
-      '/seismic-appendage': '2026-11-13',
-      '/seismic-misc': '2026-11-13',
+      '/section': '2026-12-03',
+      '/composite-section': '2026-12-03',
+      '/rc-beam': '2026-12-03',
+      '/rc-deep-beam-stm': '2026-12-03',
+      '/rc-column': '2026-12-03',
+      '/rc-slab': '2026-12-03',
+      '/rc-wall': '2026-12-03',
+      '/rc-shear-wall': '2026-12-03',
+      '/rc-foundation': '2026-12-03',
+      '/rc-foundation-deep-beam-stm': '2026-12-03',
+      '/rc-pile-cap-3d-stm': '2026-12-03',
+      '/rc-pile': '2026-12-03',
+      '/rc-retrofit-section': '2026-12-03',
+      '/rc-column-cover-deviation': '2026-12-03',
+      '/src-beam': '2026-12-03',
+      '/src-column': '2026-12-03',
+      '/steel-formal': '2026-12-03',
+      '/steel-beam-formal': '2026-12-03',
+      '/steel-column-formal': '2026-12-03',
+      '/steel-plate': '2026-12-03',
+      '/steel-beam': '2026-12-03',
+      '/steel-column': '2026-12-03',
+      '/wind-overview': '2026-12-03',
+      '/wind-kzt': '2026-12-03',
+      '/wind-special': '2026-12-03',
+      '/wind-force': '2026-12-03',
+      '/wind-cc': '2026-12-03',
+      '/wind-parapet': '2026-12-03',
+      '/wind-open-roof': '2026-12-03',
+      '/wind-object-solid': '2026-12-03',
+      '/wind-object-frame': '2026-12-03',
+      '/wind-lattice-tower': '2026-12-03',
+      '/wind-object-tower': '2026-12-03',
+      '/wind-fence-sign': '2026-12-03',
+      '/wind-sign-pole': '2026-12-03',
+      '/seismic-force': '2026-12-03',
+      '/seismic-dynamic': '2026-12-03',
+      '/seismic-appendage': '2026-12-03',
+      '/seismic-misc': '2026-12-03',
       '/anchor': '2026-11-21',
       '/stone-fixing': '2026-11-20',
-      '/foundation-local': '2026-10-23',
-      '/equipment-load': '2026-10-23',
-      '/earth-pressure': '2026-11-12',
-      '/floor-slab-westergaard': '2026-11-13',
-      '/concrete-strength-ndt': '2026-11-13',
-      '/cable-tension-frequency': '2026-11-13',
-      '/decking': '2026-11-13',
-      '/excavation-support': '2026-11-20'
+      '/foundation-local': '2026-12-03',
+      '/equipment-load': '2026-12-03',
+      '/earth-pressure': '2026-12-03',
+      '/floor-slab-westergaard': '2026-12-03',
+      '/concrete-strength-ndt': '2026-12-03',
+      '/cable-tension-frequency': '2026-12-03',
+      '/decking': '2026-12-03',
+      '/excavation-support': '2026-12-03'
     }
   };
 
@@ -1070,6 +1070,23 @@
     }
   ];
 
+  const previewTools = [
+    { href: '/rc-beam-pro', file: '../鋼筋混凝土/tools/beam-pro.html', title: 'RC 梁試做版', version: 'V3.6 Pro', family: 'rc', component: 'RC 梁' },
+    { href: '/rc-beam-simple', file: '../鋼筋混凝土/tools/beam-quick.html', title: 'RC 梁簡易設計', version: 'V1.0', family: 'rc', component: 'RC 梁' },
+    { href: '/rc-column-pro', file: '../鋼筋混凝土/tools/column-pro.html', title: 'RC 柱試做版', version: 'V3.6 Pro', family: 'rc', component: 'RC 柱' },
+    { href: '/rc-column-simple', file: '../鋼筋混凝土/tools/column-quick.html', title: 'RC 柱簡易設計', version: 'V1.0', family: 'rc', component: 'RC 柱' },
+    { href: '/rc-slab-pro', file: '../鋼筋混凝土/tools/slab-pro.html', title: 'RC 板試做版', version: 'V3.5 Pro', family: 'rc', component: 'RC 板' },
+    { href: '/rc-slab-simple', file: '../鋼筋混凝土/tools/slab-simple.html', title: 'RC 板簡易設計', version: 'V1.0', family: 'rc', component: 'RC 板' },
+    { href: '/rc-wall-pro', file: '../鋼筋混凝土/tools/wall-pro.html', title: 'RC 牆試做版', version: 'V3.7 Pro', family: 'rc', component: 'RC 牆' },
+    { href: '/rc-wall-simple', file: '../鋼筋混凝土/tools/wall-simple.html', title: 'RC 牆簡易設計', version: 'V1.0', family: 'rc', component: 'RC 牆' },
+    { href: '/rc-corbel-pro', file: '../鋼筋混凝土/tools/corbel-pro.html', title: 'RC 牛腿試做版', version: 'V1.0 Pro', family: 'rc', component: 'RC 牛腿' },
+    { href: '/rc-foundation-pro', file: '../鋼筋混凝土/tools/foundation-pro.html', title: 'RC 基礎試做版', version: 'V4.1 Pro', family: 'rc', component: 'RC 基礎' },
+    { href: '/steel-beam-simple', file: '../鋼構工具/steel-beam-simple.html', title: '鋼梁簡易設計', version: 'V1.0', family: 'steel', component: '鋼構' },
+    { href: '/steel-column-simple', file: '../鋼構工具/steel-column-simple.html', title: '鋼柱簡易設計', version: 'V1.0', family: 'steel', component: '鋼構' },
+    { href: '/steel-beam-column-simple', file: '../鋼構工具/steel-beam-column-simple.html', title: '鋼構梁柱簡易設計', version: 'V1.0', family: 'steel', component: '鋼構' },
+    { href: '/steel-deck-simple', file: '../鋼構工具/steel-deck-simple.html', title: '鋼承板樓板簡易設計', version: 'V1.0', family: 'steel', component: '鋼構' },
+  ];
+
   const state = {
     category: 'all',
     memberSystem: 'all',
@@ -1744,12 +1761,9 @@
       elements.grid.replaceChildren(...renderToolCards(filtered));
     }
     elements.count.textContent = `${filtered.length} / ${tools.length} 項工具`;
-    if (filtered.length !== 0) {
-      elements.empty.hidden = true;
-      return;
-    }
-    renderEmptyState('找不到符合條件的工具', '請清除搜尋、切回「全部」，或改用其他工具名稱。');
-    elements.empty.hidden = false;
+    elements.empty.hidden = filtered.length !== 0;
+    if (!elements.empty.hidden) renderEmptyState('找不到符合條件的工具', '請清除搜尋、切回「全部」，或改用其他工具名稱。');
+    document.dispatchEvent(new CustomEvent('toolbox-filter', { detail: state }));
   }
 
   function buildStatusMeta(metaItems) {

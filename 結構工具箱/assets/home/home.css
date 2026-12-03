@@ -863,3 +863,27 @@ a { color: inherit; text-decoration: none; }
     scroll-snap-align: start;
   }
 }
+
+
+.tool-preview {
+  margin: 16px 0 22px;
+  padding: 0 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+}
+.tool-preview summary {
+  padding: 11px 0;
+  color: var(--hy-navy);
+  font-weight: var(--fw-bold);
+  cursor: pointer;
+}
+.tool-preview p { margin: 0 0 8px; color: var(--fg-2); }
+.tool-preview__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  gap: 12px;
+  padding-bottom: 14px;
+}
+.tool-preview__list ul { margin: 4px 0 0; padding-inline-start: 1.2em; }
+.tool-preview__list a { display: inline-block; min-height: 32px; padding: 4px 0; }

@@ -798,12 +798,13 @@ function openReport(cfg) {
   const initialApproval = cfg.documentApproval && typeof cfg.documentApproval === 'object'
     ? cfg.documentApproval
     : (cfg.attachmentApproval && typeof cfg.attachmentApproval === 'object' ? cfg.attachmentApproval : {});
-  const approved = initialApproval.approved === true;
+  const previewOnly = globalThis.document?.body?.hasAttribute?.('data-rc-preview') === true;
+  const approved = !previewOnly && initialApproval.approved === true;
   const documentClass = {
     key: approved ? 'formal-attachment' : 'internal-review',
     label: approved ? '正式附件' : '內部審閱'
   };
-  const approvalHtml = buildRcAttachmentApprovalReport({
+  const approvalHtml = previewOnly ? '' : buildRcAttachmentApprovalReport({
     approved,
     textExportEnabled: cfg.textExport === true,
     calculationFingerprint,
@@ -899,7 +900,7 @@ function openReport(cfg) {
   const initialApprovedAt = String(initialApproval.approvedAt || '').trim();
   const initialDocumentStatusParts = approved
     ? ['文件狀態：正式附件', initialApprovedAt ? `核可時間：${initialApprovedAt}` : '']
-    : ['文件狀態：內部審閱'];
+    : [previewOnly ? '文件狀態：試做版／內部審閱（不得作為正式附件）' : '文件狀態：內部審閱'];
   const initialApprovedBy = String(initialApproval.approvedBy || '').trim();
   const initialApprovalBasis = String(initialApproval.approvalBasis || '').trim();
   if (approved && initialApprovedBy) initialDocumentStatusParts.push(`核可人：${initialApprovedBy}`);

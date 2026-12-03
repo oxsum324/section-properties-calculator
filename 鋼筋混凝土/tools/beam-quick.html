@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RC 梁簡易設計 — 精簡工程版</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../tool-chrome.css">
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-alt: #f8fafc;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --muted: #64748b;
+    --border: #cbd5e1;
+    --border-light: #e2e8f0;
+    --accent: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --accent-dark: #1e3a8a;
+    --ok: #15803d;
+    --ok-bg: #dcfce7;
+    --ok-border: #86efac;
+    --warn: #b45309;
+    --warn-bg: #fef3c7;
+    --warn-border: #fcd34d;
+    --ng: #b91c1c;
+    --ng-bg: #fee2e2;
+    --ng-border: #fca5a5;
+    --mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
+    --sans: "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+
+  /* Blueprint subtle grid background */
+  body {
+    background-image:
+      linear-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  /* Top Engineering Bar */
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: #0f172a; color: #f8fafc;
+    border-bottom: 2px solid #2563eb;
+    padding: 10px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    width: 32px; height: 32px; border-radius: 7px;
+    background: linear-gradient(135deg, #2563eb, #0ea5e9);
+    display: grid; place-items: center; font-family: var(--mono); font-weight: 800; font-size: 13px; color: #fff;
+    letter-spacing: -0.5px;
+  }
+  .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
+  .brand .sub { font-size: 11px; color: #94a3b8; font-family: var(--mono); }
+
+  .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .meta-mini {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 6px; padding: 3px 8px;
+  }
+  .meta-mini input {
+    background: transparent; border: none; color: #f8fafc; font-size: 12px; width: 105px; outline: none; font-family: var(--sans);
+  }
+  .meta-mini input::placeholder { color: #94a3b8; }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 7px; padding: 7px 12px; font-size: 13px; font-weight: 600;
+    cursor: pointer; font-family: var(--sans); transition: all 0.15s ease;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { background: var(--surface-alt); border-color: #94a3b8; }
+  .btn-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
+  .btn-dark { background: #1e293b; border-color: #334155; color: #f8fafc; }
+  .btn-dark:hover { background: #334155; }
+  .btn-sm { padding: 4px 9px; font-size: 12px; }
+
+  /* Main Layout */
+  .shell {
+    max-width: 1420px; margin: 16px auto 28px; padding: 0 16px;
+    display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 16px; align-items: start;
+  }
+  @media (max-width: 1060px) {
+    .shell { grid-template-columns: 1fr; }
+  }
+
+  /* Mode Switcher */
+  .mode-tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    background: #e2e8f0; padding: 4px; border-radius: 9px; margin-bottom: 12px;
+  }
+  .mode-tab {
+    border: none; background: transparent; color: var(--ink-2);
+    padding: 8px 6px; border-radius: 6px; font-weight: 700; font-size: 12.5px;
+    cursor: pointer; transition: all 0.16s ease; font-family: var(--sans); text-align: center;
+  }
+  .mode-tab:hover { color: var(--ink); }
+  .mode-tab.active {
+    background: var(--surface); color: var(--accent);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  }
+  .mode-tab small { display: block; font-size: 10.5px; font-weight: 500; color: var(--muted); margin-top: 1px; }
+  .mode-tab.active small { color: #3b82f6; }
+
+  /* Cards */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    margin-bottom: 12px; overflow: hidden;
+  }
+  .card-hd {
+    padding: 9px 14px; background: var(--surface-alt); border-bottom: 1px solid var(--border-light);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .card-hd h2 {
+    margin: 0; font-size: 13px; font-weight: 700; color: var(--ink);
+    display: flex; align-items: center; gap: 6px; letter-spacing: 0.2px;
+  }
+  .card-hd .tag {
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    background: #e2e8f0; padding: 1px 6px; border-radius: 4px;
+  }
+  .card-bd { padding: 12px 14px; }
+
+  /* Form Controls */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label {
+    font-size: 11.5px; font-weight: 600; color: var(--ink-2);
+    display: flex; justify-content: space-between; align-items: baseline;
+  }
+  .field label .unit { font-family: var(--mono); font-size: 10.5px; color: var(--muted); font-weight: 500; }
+  .field input[type="number"], .field select {
+    width: 100%; height: 34px; padding: 4px 8px;
+    border: 1px solid var(--border); border-radius: 6px;
+    font-family: var(--mono); font-size: 13px; color: var(--ink); background: #fff;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .field input[type="number"]:focus, .field select:focus {
+    outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  }
+  .field input[type="range"] {
+    width: 100%; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; height: 14px;
+  }
+  .check-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 8px; background: var(--surface-alt); border: 1px solid var(--border-light);
+    border-radius: 6px; margin-top: 8px; font-size: 12px;
+  }
+  .check-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; color: var(--ink-2); }
+  .check-row input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+
+  .pill-toggle {
+    display: inline-flex; background: #e2e8f0; border-radius: 6px; padding: 2px;
+  }
+  .pill-toggle button {
+    border: none; background: transparent; padding: 3px 9px; border-radius: 4px;
+    font-size: 11.5px; font-weight: 700; color: var(--ink-2); cursor: pointer; font-family: var(--sans);
+  }
+  .pill-toggle button.active { background: #fff; color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+
+  /* Right Panel — Status Banner & KPI Strip */
+  .hero-status {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center;
+    padding: 12px 16px; border-radius: var(--radius); margin-bottom: 12px;
+    border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow);
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .hero-status.ok { border-left: 5px solid var(--ok); }
+  .hero-status.ng { border-left: 5px solid var(--ng); background: #fffafa; }
+  .hero-status.warn { border-left: 5px solid var(--warn); background: #fffdf5; }
+
+  .status-badge {
+    font-family: var(--mono); font-size: 18px; font-weight: 800;
+    padding: 6px 14px; border-radius: 8px; letter-spacing: 0.5px;
+    min-width: 78px; text-align: center;
+  }
+  .status-badge.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
+  .status-badge.ng { background: var(--ng-bg); color: var(--ng); border: 1px solid var(--ng-border); }
+  .status-badge.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+
+  .hero-summary .rebar-call {
+    font-family: var(--mono); font-size: 16px; font-weight: 800; color: var(--ink);
+    letter-spacing: -0.2px;
+  }
+  .hero-summary .sub-line { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .hero-dc { text-align: right; font-family: var(--mono); }
+  .hero-dc .dc-val { font-size: 20px; font-weight: 800; }
+  .hero-dc .dc-lbl { font-size: 11px; color: var(--muted); }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px;
+  }
+  @media (max-width: 760px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 11px; box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+  }
+  .kpi .k-lbl { font-size: 11px; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; }
+  .kpi .k-val { font-family: var(--mono); font-size: 16px; font-weight: 800; color: var(--ink); margin-top: 2px; }
+  .kpi .k-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .meter { height: 5px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .meter-fill { height: 100%; border-radius: 99px; transition: width 0.25s ease, background-color 0.25s ease; }
+
+  /* Visuals Grid */
+  .viz-grid {
+    display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); gap: 12px; margin-bottom: 12px;
+  }
+  @media (max-width: 860px) { .viz-grid { grid-template-columns: 1fr; } }
+
+  .svg-stage {
+    width: 100%; display: block; background: #fcfdff;
+    border-radius: 6px; border: 1px solid var(--border-light);
+  }
+  .svg-stage text {
+    paint-order: stroke;
+    stroke: #fcfdff;
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
+  }
+  .svg-caption {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 6px;
+  }
+
+  /* Recommendation Cards (Mode C & Auto Candidates) */
+  .rec-strip {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 8px;
+  }
+  .rec-card {
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    background: var(--surface-alt); cursor: pointer; transition: all 0.15s ease; text-align: left;
+    font-family: var(--sans);
+  }
+  .rec-card:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
+  .rec-card.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+  .rec-card .r-top { font-family: var(--mono); font-size: 13px; font-weight: 800; color: var(--ink); display: flex; justify-content: space-between; }
+  .rec-card .r-mid { font-family: var(--mono); font-size: 11.5px; color: var(--accent-dark); margin-top: 3px; font-weight: 600; }
+  .rec-card .r-bot { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+  /* Compact Check Table */
+  table.chk-table {
+    width: 100%; border-collapse: collapse; font-size: 12.5px;
+  }
+  table.chk-table th, table.chk-table td {
+    padding: 7px 10px; border-bottom: 1px solid var(--border-light); text-align: left;
+  }
+  table.chk-table th {
+    background: var(--surface-alt); color: var(--ink-2); font-size: 11.5px; font-weight: 700;
+  }
+  table.chk-table td.num { font-family: var(--mono); text-align: right; white-space: nowrap; }
+  table.chk-table td.center { text-align: center; }
+  .chip {
+    display: inline-block; padding: 1px 7px; border-radius: 4px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+  }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); }
+  .chip.ng { background: var(--ng-bg); color: var(--ng); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn); }
+
+  .hidden { display: none !important; }
+
+  /* Print-only Header */
+  .print-header { display: none; }
+
+  /* ==================== BLACK & WHITE PRINT MODE ==================== */
+  @media print {
+    @page { size: A4 portrait; margin: 10mm 11mm; }
+    html, body {
+      background: #fff !important; color: #000 !important;
+      font-size: 10pt !important; line-height: 1.35 !important;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    .topbar, .left-pane, .no-print, .rec-section, .tool-chrome-bar, nav[data-tool-chrome] { display: none !important; }
+    .shell {
+      display: block !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important;
+    }
+    .print-header {
+      display: flex !important; justify-content: space-between; align-items: flex-end;
+      border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 10px;
+    }
+    .print-header h1 { margin: 0; font-size: 15pt; font-weight: 800; color: #000; }
+    .print-header .p-meta { font-family: var(--mono); font-size: 8.5pt; text-align: right; color: #000; }
+
+    .hero-status {
+      box-shadow: none !important; background: #fff !important;
+      border: 1.5px solid #000 !important; border-left: 5px solid #000 !important;
+      padding: 8px 12px !important; margin-bottom: 8px !important;
+    }
+    .status-badge {
+      background: #fff !important; color: #000 !important; border: 1.5px solid #000 !important;
+      font-size: 13pt !important; padding: 3px 10px !important;
+    }
+    .hero-summary .rebar-call { font-size: 12pt !important; color: #000 !important; }
+    .hero-summary .sub-line, .hero-dc .dc-lbl, .kpi .k-lbl, .kpi .k-sub, .svg-caption { color: #222 !important; }
+
+    .kpi-grid { gap: 6px !important; margin-bottom: 8px !important; }
+    .kpi {
+      box-shadow: none !important; border: 1px solid #000 !important; padding: 6px 8px !important; background: #fff !important;
+    }
+    .kpi .k-val { font-size: 12pt !important; color: #000 !important; }
+    .meter { background: #e5e5e5 !important; border: 0.5px solid #666; }
+    .meter-fill { background: #222 !important; }
+
+    .card {
+      box-shadow: none !important; border: 1px solid #000 !important;
+      margin-bottom: 8px !important; break-inside: avoid;
+    }
+    .card-hd { background: #f2f2f2 !important; border-bottom: 1px solid #000 !important; padding: 5px 10px !important; }
+    .card-hd h2 { font-size: 10pt !important; color: #000 !important; }
+    .card-hd .tag { background: #fff !important; border: 0.8px solid #000; color: #000 !important; }
+    .card-bd { padding: 8px 10px !important; }
+
+    .viz-grid { grid-template-columns: 1.05fr 0.95fr !important; gap: 8px !important; margin-bottom: 8px !important; }
+    .svg-stage { border: 1px solid #666 !important; background: #fff !important; }
+
+    /* Convert colored SVG graphics to crisp engineering B&W grayscale */
+    .svg-stage { filter: grayscale(100%) contrast(1.25); }
+
+    table.chk-table { font-size: 9pt !important; }
+    table.chk-table th { background: #f2f2f2 !important; color: #000 !important; border-bottom: 1px solid #000 !important; padding: 4px 7px !important; }
+    table.chk-table td { border-bottom: 0.5px solid #666 !important; padding: 4px 7px !important; color: #000 !important; }
+    .chip { background: #fff !important; color: #000 !important; border: 1px solid #000 !important; font-size: 8.5pt !important; }
+    .chip.ng { background: #000 !important; color: #fff !important; }
+  }
+
+  @media screen and (max-width: 1060px) {
+    .shell, .viz-grid { grid-template-columns: minmax(0, 1fr); }
+    .shell > *, .field { min-width: 0; }
+    .mode-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .mode-tab { overflow-wrap: anywhere; }
+  }
+  @media screen and (max-width: 560px) {
+    .hero-status { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+  }
+  .preview-print-notice { margin: 6px 0; color: #111; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">RC</div>
+    <div>
+      <h1>RC 梁簡易設計</h1>
+      <div class="sub">CNS / 112年混凝土結構設計規範 · 簡化配筋設計與黑白精簡摘要</div>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <div class="meta-mini" title="列印標題資訊">
+      <input id="projName" type="text" placeholder="案件名稱" value="">
+      <span style="color:#475569">|</span>
+      <input id="memberId" type="text" placeholder="構件編號" value="B1" style="width:68px;">
+    </div>
+    <button class="btn btn-dark btn-sm" id="btnAutoRebar" title="依現行需求搜尋最經濟合規配筋">⚡ 最佳配筋</button>
+    <button class="btn btn-primary btn-sm" id="btnPrint">🖨️ 列印黑白摘要</button>
+  </div>
+</header>
+
+<main class="shell">
+  <!-- ==================== LEFT CONTROL PANEL ==================== -->
+  <section class="left-pane">
+    <div class="mode-tabs" role="tablist">
+      <button class="mode-tab active" data-mode="simple" role="tab">簡支梁載重<small>算內力 + 配筋</small></button>
+      <button class="mode-tab" data-mode="moment" role="tab">彎矩配筋<small>給 Mu / Vu</small></button>
+      <button class="mode-tab" data-mode="sizing" role="tab">斷面反推<small>依 Mu 選尺寸</small></button>
+    </div>
+
+    <!-- MODE A: Simple Beam Loads -->
+    <div class="card" id="panelSimple">
+      <div class="card-hd">
+        <h2>簡支梁載重條件</h2>
+        <span class="tag">1.4D / 1.2D+1.6L</span>
+      </div>
+      <div class="card-bd">
+        <div class="grid-2">
+          <div class="field">
+            <label>淨跨度 L <span class="unit">m</span></label>
+            <input type="number" id="inL" value="6.0" step="0.2" min="1.0" max="20">
+            <input type="range" id="rngL" min="2" max="12" step="0.2" value="6.0">
+          </div>
+          <div class="field">
+            <label>剪力臨界斷面</label>
+            <select id="inShearPos">
+              <option value="d" selected>距支承 d 處 (Vud)</option>
+              <option value="support">支承面最大剪力 (Vu)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="field">
+            <label>均佈靜載重 wD <span class="unit">tf/m</span></label>
+            <input type="number" id="inWD" value="2.2" step="0.1" min="0">
+          </div>
+          <div class="field">
+            <label>均佈活載重 wL <span class="unit">tf/m</span></label>
+            <input type="number" id="inWL" value="1.5" step="0.1" min="0">
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="field">
+            <label>跨中集中靜載 PD <span class="unit">tf</span></label>
+            <input type="number" id="inPD" value="0" step="0.5" min="0">
+          </div>
+          <div class="field">
+            <label>跨中集中活載 PL <span class="unit">tf</span></label>
+            <input type="number" id="inPL" value="0" step="0.5" min="0">
+          </div>
+        </div>
+        <div class="check-row">
+          <label><input type="checkbox" id="chkSelfWeight" checked> 自動計入梁自重 (2.4 tf/m³)</label>
+          <span id="swDisplay" style="font-family:var(--mono); color:var(--muted);">+0.43 tf/m</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODE B: Direct Moment / Shear -->
+    <div class="card hidden" id="panelMoment">
+      <div class="card-hd">
+        <h2>設計內力輸入</h2>
+        <span class="tag">tf-m / tf</span>
+      </div>
+      <div class="card-bd">
+        <div class="grid-3">
+          <div class="field">
+            <label>正彎矩 +Mu <span class="unit">tf-m</span></label>
+            <input type="number" id="inMuPos" value="28.0" step="1" min="0">
+          </div>
+          <div class="field">
+            <label>負彎矩 -Mu <span class="unit">tf-m</span></label>
+            <input type="number" id="inMuNeg" value="0" step="1" min="0">
+          </div>
+          <div class="field">
+            <label>設計剪力 Vu <span class="unit">tf</span></label>
+            <input type="number" id="inVu" value="18.0" step="1" min="0">
+          </div>
+        </div>
+        <div style="margin-top:8px;">
+          <input type="range" id="rngMuPos" min="2" max="120" step="1" value="28" style="width:100%; accent-color:var(--accent);">
+          <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted); font-family:var(--mono);">
+            <span>+Mu 快速拖動試算</span>
+            <span>2 ~ 120 tf-m</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODE C: Section Sizing from Moment -->
+    <div class="card hidden" id="panelSizing">
+      <div class="card-hd">
+        <h2>依彎矩反推斷面尺寸</h2>
+        <span class="tag">經濟配筋法</span>
+      </div>
+      <div class="card-bd">
+        <div class="grid-2">
+          <div class="field">
+            <label>需求彎矩 Mu <span class="unit">tf-m</span></label>
+            <input type="number" id="inSizeMu" value="35.0" step="1" min="1">
+          </div>
+          <div class="field">
+            <label>需求剪力 Vu <span class="unit">tf</span></label>
+            <input type="number" id="inSizeVu" value="20.0" step="1" min="0">
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="field">
+            <label>目標配筋率 ρ <span class="unit">%</span></label>
+            <input type="number" id="inTargetRho" value="1.0" step="0.1" min="0.4" max="2.0">
+          </div>
+          <div class="field">
+            <label>建議高寬比 h/b</label>
+            <select id="inAspect">
+              <option value="1.5">1.5 (寬淺梁)</option>
+              <option value="1.75" selected>1.75 (標準梁)</option>
+              <option value="2.0">2.0 (深瘦梁)</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:10px; font-size:11.5px; font-weight:700; color:var(--ink-2); margin-bottom:6px;">
+          點擊下方推薦斷面一鍵套用：
+        </div>
+        <div class="rec-strip" id="sizingCards"></div>
+      </div>
+    </div>
+
+    <!-- Section & Material -->
+    <div class="card">
+      <div class="card-hd">
+        <h2>斷面尺寸與材料</h2>
+        <span class="tag">cm · kgf/cm²</span>
+      </div>
+      <div class="card-bd">
+        <div class="grid-2">
+          <div class="field">
+            <label>梁寬 bw <span class="unit">cm</span></label>
+            <input type="number" id="inBw" value="30" step="5" min="15" max="150">
+            <input type="range" id="rngBw" min="20" max="80" step="5" value="30">
+          </div>
+          <div class="field">
+            <label>梁深 h <span class="unit">cm</span></label>
+            <input type="number" id="inH" value="60" step="5" min="20" max="200">
+            <input type="range" id="rngH" min="30" max="120" step="5" value="60">
+          </div>
+        </div>
+        <div class="grid-3" style="margin-top:8px;">
+          <div class="field">
+            <label>f'c <span class="unit">kgf/cm²</span></label>
+            <select id="inFc">
+              <option value="210">210</option>
+              <option value="280" selected>280</option>
+              <option value="350">350</option>
+              <option value="420">420</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>fy <span class="unit">kgf/cm²</span></label>
+            <select id="inFy">
+              <option value="2800">2800</option>
+              <option value="4200" selected>4200</option>
+              <option value="5600">5600</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>保護層 c <span class="unit">cm</span></label>
+            <input type="number" id="inCover" value="4.0" step="0.5" min="2.0" max="10">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rebar Configuration -->
+    <div class="card">
+      <div class="card-hd">
+        <h2>鋼筋配置</h2>
+        <div class="pill-toggle" id="rebarModeToggle">
+          <button type="button" class="active" data-rmode="auto">自動最佳</button>
+          <button type="button" data-rmode="manual">手動調整</button>
+        </div>
+      </div>
+      <div class="card-bd">
+        <div class="grid-2">
+          <div class="field">
+            <label>底筋號數 (+M)</label>
+            <select id="inBotBar">
+              <option value="#5">#5 (D16)</option>
+              <option value="#6">#6 (D19)</option>
+              <option value="#7" selected>#7 (D22)</option>
+              <option value="#8">#8 (D25)</option>
+              <option value="#9">#9 (D29)</option>
+              <option value="#10">#10 (D32)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>底筋支數 <span class="unit" id="capBotHint">單排上限 -</span></label>
+            <input type="number" id="inBotN" value="4" step="1" min="2" max="18">
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="field">
+            <label>頂筋號數 (-M/架立)</label>
+            <select id="inTopBar">
+              <option value="#4">#4 (D13)</option>
+              <option value="#5">#5 (D16)</option>
+              <option value="#6" selected>#6 (D19)</option>
+              <option value="#7">#7 (D22)</option>
+              <option value="#8">#8 (D25)</option>
+              <option value="#9">#9 (D29)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>頂筋支數 <span class="unit" id="capTopHint">單排上限 -</span></label>
+            <input type="number" id="inTopN" value="2" step="1" min="2" max="18">
+          </div>
+        </div>
+        <div class="grid-3" style="margin-top:8px;">
+          <div class="field">
+            <label>箍筋號數</label>
+            <select id="inTieBar">
+              <option value="#3" selected>#3 (D10)</option>
+              <option value="#4">#4 (D13)</option>
+              <option value="#5">#5 (D16)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>箍筋肢數</label>
+            <select id="inTieLegs">
+              <option value="2" selected>2 肢</option>
+              <option value="3">3 肢</option>
+              <option value="4">4 肢</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>間距 s <span class="unit">cm</span></label>
+            <input type="number" id="inTieS" value="15" step="2.5" min="5" max="45">
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== RIGHT LIVE DASHBOARD & PRINT AREA ==================== -->
+  <section class="right-pane">
+    <!-- Print Header (Visible only in print) -->
+    <div class="print-header">
+      <div>
+        <h1>RC 梁簡易設計摘要</h1>
+        <p class="preview-print-notice">初步估算摘要，僅供方案比較；正式檢核請使用對應正式工具。</p>
+        <div style="font-size:9pt; margin-top:2px;">依據：台灣 112 年混凝土結構設計規範 (CNS / ACI 318-19)</div>
+      </div>
+      <div class="p-meta">
+        <div id="printProjLine">案件：—　｜　構件：B1</div>
+        <div id="printDateLine">日期：—</div>
+      </div>
+    </div>
+
+    <!-- Hero Verdict Banner -->
+    <div class="hero-status ok" id="heroBanner">
+      <div class="status-badge ok" id="heroBadge">OK</div>
+      <div class="hero-summary">
+        <div class="rebar-call" id="heroRebarCall">30×60 cm ｜ 底筋 4-#7 ｜ 頂筋 2-#6 ｜ 箍筋 #3@15</div>
+        <div class="sub-line" id="heroSubLine">f'c = 280 · fy = 4200 kgf/cm² · 拉力控制 (φ = 0.90)</div>
+      </div>
+      <div class="hero-dc">
+        <div class="dc-val" id="heroDcVal">0.72</div>
+        <div class="dc-lbl">最大檢核比 D/C</div>
+      </div>
+    </div>
+
+    <!-- KPI Strip -->
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="k-lbl"><span>正彎矩檢核 (+M)</span><span id="kpiPosRatio">0.00</span></div>
+        <div class="k-val" id="kpiPosVal">—</div>
+        <div class="k-sub" id="kpiPosSub">Mu / φMn (tf-m)</div>
+        <div class="meter"><div class="meter-fill" id="barPos" style="width:0%"></div></div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl"><span>剪力檢核 (V)</span><span id="kpiShearRatio">0.00</span></div>
+        <div class="k-val" id="kpiShearVal">—</div>
+        <div class="k-sub" id="kpiShearSub">Vu / φVn (tf)</div>
+        <div class="meter"><div class="meter-fill" id="barShear" style="width:0%"></div></div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl"><span>底筋配筋率 ρ</span><span id="kpiRhoState">—</span></div>
+        <div class="k-val" id="kpiRhoVal">—</div>
+        <div class="k-sub" id="kpiRhoSub">As / As,min (cm²)</div>
+        <div class="meter"><div class="meter-fill" id="barRho" style="width:0%"></div></div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl"><span id="kpi4Title">拉力應變 εt</span><span id="kpi4Tag">φ = 0.90</span></div>
+        <div class="k-val" id="kpi4Val">—</div>
+        <div class="k-sub" id="kpi4Sub">門檻 ≥ 0.0050</div>
+        <div class="meter"><div class="meter-fill" id="bar4" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- Dynamic SVG Visualizations -->
+    <div class="viz-grid">
+      <!-- Cross-Section & Strain Diagram -->
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-hd">
+          <h2>斷面配筋與應變分佈圖</h2>
+          <span class="tag" id="secTag">b×h = 30×60 cm</span>
+        </div>
+        <div class="card-bd">
+          <svg id="svgSection" class="svg-stage" viewBox="0 0 490 310" aria-label="RC梁斷面配筋圖"></svg>
+          <div class="svg-caption">
+            <span id="secCapLeft">d = — cm · c = — cm · a = — cm</span>
+            <span id="secCapRight">單排上限：底 — 支 / 頂 — 支</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- BMD / SFD Diagram OR Moment-Capacity Curve -->
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-hd">
+          <h2 id="chartRightTitle">簡支梁彎矩圖 (BMD) 與剪力圖 (SFD)</h2>
+          <span class="tag" id="chartRightTag">可移動游標量測</span>
+        </div>
+        <div class="card-bd">
+          <svg id="svgDiagram" class="svg-stage" viewBox="0 0 440 300" aria-label="內力或檢核圖表"></svg>
+          <div class="svg-caption">
+            <span id="diagCapLeft">滑鼠移至圖面可查看任意位置內力</span>
+            <span id="diagCapRight">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Auto-Designed Candidate Strip (No-Print) -->
+    <div class="card rec-section no-print" id="candidateCard">
+      <div class="card-hd">
+        <h2>經濟配筋候選方案（點擊一鍵套用）</h2>
+        <span class="tag" id="candCount">搜尋中...</span>
+      </div>
+      <div class="card-bd">
+        <div class="rec-strip" id="candidateList"></div>
+      </div>
+    </div>
+
+    <!-- Compact Verification Summary Table -->
+    <div class="card">
+      <div class="card-hd">
+        <h2>核心檢核摘要表</h2>
+        <span class="tag" id="tableModeTag">簡支梁設計</span>
+      </div>
+      <div class="card-bd" style="padding:0;">
+        <table class="chk-table">
+          <thead>
+            <tr>
+              <th style="width:24%;">檢核項目</th>
+              <th style="width:28%;">設計依據 / 說明</th>
+              <th class="num" style="width:16%;">需求值</th>
+              <th class="num" style="width:16%;">容量 / 限值</th>
+              <th class="num" style="width:8%;">比值</th>
+              <th class="center" style="width:8%;">判定</th>
+            </tr>
+          </thead>
+          <tbody id="checkTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Reuse Existing Shared RC Core Engines (DOM-free, CNS 112 compliant) -->
+<script src="../../結構工具箱/core/materials/concrete.js"></script>
+<script src="../../結構工具箱/core/materials/rebar.js"></script>
+<script src="../shared/common.js?v=4"></script>
+<script src="../shared/flexure.js?v=1"></script>
+<script src="../shared/beam-evaluator.js?v=2"></script>
+<script src="../shared/beam-rebar-designer.js?v=1"></script>
+
+<script>
+(function () {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const REBAR = window.Rebar?.REBAR_TABLE || window.REBAR_TABLE;
+
+  const state = {
+    mode: 'simple',      // 'simple' | 'moment' | 'sizing'
+    rebarMode: 'auto',   // 'auto' | 'manual'
+    hoverXRatio: null,   // 0..1 for BMD/SFD interactive probe
+    lastResult: null,
+  };
+
+  // ==================== HELPERS ====================
+  function num(id, fallback = 0) {
+    const v = parseFloat($(id).value);
+    return Number.isFinite(v) ? v : fallback;
+  }
+
+  function distributeBars(total, cap, maxRows = 3) {
+    const counts = [];
+    let remain = Math.max(0, Math.floor(total));
+    const safeCap = Math.max(2, cap);
+    for (let r = 0; r < maxRows && remain > 0; r++) {
+      let take = Math.min(safeCap, remain);
+      if (remain > safeCap && remain - take === 1 && r < maxRows - 1) take -= 1;
+      counts.push(take);
+      remain -= take;
+    }
+    if (remain > 0) {
+      if (counts.length) counts[counts.length - 1] += remain;
+      else counts.push(remain);
+    }
+    return counts;
+  }
+
+  function buildRebarStack(barNo, totalN, bw, cover, tieDb, sv = 2.5) {
+    const bar = REBAR[barNo];
+    const cap = window.BeamRebarDesigner.maxBarsPerLayer({ bw, cover, tieDb, shMin: 4.0, db: bar.db });
+    const counts = distributeBars(totalN, Math.max(2, cap), 3);
+    const stack = window.BeamRebarDesigner.buildStack(barNo, counts, cover, tieDb, Math.max(sv, bar.db), REBAR);
+    const active = stack.filter(l => l.n > 0);
+    const As = active.reduce((s, l) => s + l.As, 0);
+    const centroid = As > 0 ? active.reduce((s, l) => s + l.As * l.dFromFace, 0) / As : (cover + tieDb + bar.db / 2);
+    const overflow = cap < 2 || counts.some(c => c > cap);
+    return { barNo, bar, totalN, cap, counts, stack: active, As, centroid, overflow };
+  }
+
+  function formatLayerStr(barNo, counts) {
+    const total = counts.reduce((a, b) => a + b, 0);
+    return counts.length > 1 ? `${total}-${barNo} (${counts.join('+')})` : `${total}-${barNo}`;
+  }
+
+  // ==================== SIMPLE BEAM ANALYSIS ====================
+  function analyzeSimpleBeam(bw, h) {
+    const L = Math.max(0.5, num('inL', 6.0));
+    const wD_in = Math.max(0, num('inWD', 2.2));
+    const wL = Math.max(0, num('inWL', 1.5));
+    const PD = Math.max(0, num('inPD', 0));
+    const PL = Math.max(0, num('inPL', 0));
+    const incSW = $('chkSelfWeight').checked;
+    const sw = (bw / 100) * (h / 100) * 2.4; // tf/m
+    $('swDisplay').textContent = incSW ? `+${sw.toFixed(2)} tf/m` : '未計入';
+
+    const wD = wD_in + (incSW ? sw : 0);
+    const w1 = 1.4 * wD;
+    const P1 = 1.4 * PD;
+    const w2 = 1.2 * wD + 1.6 * wL;
+    const P2 = 1.2 * PD + 1.6 * PL;
+
+    const M1 = (w1 * L * L) / 8 + (P1 * L) / 4;
+    const M2 = (w2 * L * L) / 8 + (P2 * L) / 4;
+    const useCombo2 = M2 >= M1;
+    const wu = useCombo2 ? w2 : w1;
+    const Pu_mid = useCombo2 ? P2 : P1;
+    const comboLabel = useCombo2 ? '1.2D + 1.6L' : '1.4D';
+
+    const MuPos = (wu * L * L) / 8 + (Pu_mid * L) / 4;
+    const VuSupport = (wu * L) / 2 + Pu_mid / 2;
+
+    return { L, wD, wL, sw, PD, PL, wu, Pu_mid, comboLabel, MuPos, VuSupport };
+  }
+
+  // ==================== SECTION SIZING (MODE C) ====================
+  function updateSizingRecommendations() {
+    const Mu = Math.max(1, num('inSizeMu', 35));
+    const Vu = Math.max(0, num('inSizeVu', 20));
+    const rho = Math.max(0.0035, Math.min(0.022, num('inTargetRho', 1.0) / 100));
+    const aspect = num('inAspect', 1.75);
+    const fc = num('inFc', 280);
+    const fy = num('inFy', 4200);
+
+    const Rn = rho * fy * (1 - 0.59 * rho * fy / fc); // kgf/cm²
+    const bd2Req = (Mu * 1e5) / (0.9 * Rn);           // cm³
+
+    const curBw = num('inBw', 30);
+    const curH = num('inH', 60);
+
+    const widths = [25, 30, 35, 40, 45, 50, 55, 60];
+    const recs = [];
+    for (const bw of widths) {
+      const dReq = Math.sqrt(bd2Req / bw);
+      const hRaw = dReq + 7.0; // cover 4 + tie 1 + db/2 ~ 6.5~7
+      const h = Math.max(35, Math.ceil(hRaw / 5) * 5);
+      const ratio = h / bw;
+      if (ratio < 1.15 || ratio > 2.6) continue;
+      const area = bw * h;
+      const score = Math.abs(ratio - aspect) * 180 + area / 120;
+      const AsEst = rho * bw * (h - 6.5);
+      recs.push({ bw, h, ratio, area, AsEst, score });
+    }
+    recs.sort((a, b) => a.score - b.score);
+    const topRecs = recs.slice(0, 4);
+
+    const container = $('sizingCards');
+    container.innerHTML = topRecs.map(r => {
+      const active = (r.bw === curBw && r.h === curH) ? 'selected' : '';
+      return `<button type="button" class="rec-card ${active}" data-bw="${r.bw}" data-h="${r.h}">
+        <div class="r-top"><span>${r.bw} × ${r.h} cm</span><span>h/b ${r.ratio.toFixed(2)}</span></div>
+        <div class="r-mid">預估 As ≈ ${r.AsEst.toFixed(1)} cm²</div>
+        <div class="r-bot">Ag = ${r.area} cm² · 點擊套用</div>
+      </button>`;
+    }).join('');
+
+    container.querySelectorAll('.rec-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        $('inBw').value = btn.dataset.bw;
+        $('rngBw').value = btn.dataset.bw;
+        $('inH').value = btn.dataset.h;
+        $('rngH').value = btn.dataset.h;
+        state.rebarMode = 'auto';
+        syncRebarModeUI();
+        recalc(true);
+      });
+    });
+
+    return { Mu, Vu };
+  }
+
+  // ==================== CORE EVALUATION & AUTO DESIGN ====================
+  function recalc(allowAutoApply = false) {
+    const bw = Math.max(15, num('inBw', 30));
+    const h = Math.max(20, num('inH', 60));
+    const fc = num('inFc', 280);
+    const fy = num('inFy', 4200);
+    const fyt = fy;
+    const cover = Math.max(2.0, num('inCover', 4.0));
+    const beta1 = window.calcBeta1(fc);
+
+    let MuPos = 0, MuNeg = 0, Vu = 0, simpleInfo = null;
+    if (state.mode === 'simple') {
+      simpleInfo = analyzeSimpleBeam(bw, h);
+      MuPos = simpleInfo.MuPos;
+      MuNeg = 0;
+      const dEst = Math.max(10, h - cover - 2.2);
+      const useD = $('inShearPos').value === 'd';
+      Vu = useD
+        ? Math.max(0, simpleInfo.VuSupport - simpleInfo.wu * (dEst / 100))
+        : simpleInfo.VuSupport;
+    } else if (state.mode === 'moment') {
+      MuPos = Math.max(0, num('inMuPos', 28));
+      MuNeg = Math.max(0, num('inMuNeg', 0));
+      Vu = Math.max(0, num('inVu', 18));
+    } else {
+      const sz = updateSizingRecommendations();
+      MuPos = sz.Mu;
+      MuNeg = 0;
+      Vu = sz.Vu;
+    }
+
+    // Search economic rebar candidates using shared BeamRebarDesigner
+    const searchRes = window.BeamRebarDesigner.search({
+      sectionType: 'rect',
+      support: state.mode === 'simple' ? 'simple' : 'continuous',
+      bw, h, cover, sv: 2.5, shMin: 4.0,
+      fc, fy, fyt, beta1,
+      MuPos, MuNeg, Vu, Pu: 0, Tu: 0, Ve: 0,
+      seismic: false, enableTorsion: false,
+      mainBars: ['#5', '#6', '#7', '#8', '#9', '#10'],
+      stirrupBars: ['#3', '#4'],
+      legsCatalog: [2, 4],
+      spacings: [10, 12.5, 15, 17.5, 20, 25],
+      limit: 4,
+    });
+
+    if ((state.rebarMode === 'auto' || allowAutoApply) && searchRes.candidates.length > 0) {
+      const best = searchRes.candidates[0];
+      const botN = best.bottomCounts.reduce((a, b) => a + b, 0);
+      const topN = best.topCounts.reduce((a, b) => a + b, 0);
+      $('inBotBar').value = best.bottomBar;
+      $('inBotN').value = botN;
+      $('inTopBar').value = best.topBar;
+      $('inTopN').value = topN;
+      $('inTieBar').value = best.stirrup;
+      $('inTieLegs').value = String(best.legs);
+      $('inTieS').value = best.spacing;
+    }
+
+    // Read active rebar configuration
+    const botBarNo = $('inBotBar').value;
+    const botN = Math.max(2, Math.floor(num('inBotN', 4)));
+    const topBarNo = $('inTopBar').value;
+    const topN = Math.max(2, Math.floor(num('inTopN', 2)));
+    const tieBarNo = $('inTieBar').value;
+    const tieLegs = Math.max(2, Math.floor(num('inTieLegs', 2)));
+    const tieS = Math.max(5, num('inTieS', 15));
+
+    const tie = REBAR[tieBarNo];
+    const bot = buildRebarStack(botBarNo, botN, bw, cover, tie.db);
+    const top = buildRebarStack(topBarNo, topN, bw, cover, tie.db);
+
+    $('capBotHint').textContent = `單排上限 ${bot.cap} 支`;
+    $('capTopHint').textContent = `單排上限 ${top.cap} 支`;
+
+    const dPos = Math.max(5, h - bot.centroid);
+    const dNeg = Math.max(5, h - top.centroid);
+
+    // Recompute Vud accurately if simple beam mode
+    if (simpleInfo && $('inShearPos').value === 'd') {
+      Vu = Math.max(0, simpleInfo.VuSupport - simpleInfo.wu * (dPos / 100));
+    }
+
+    // Rigorous Flexure Strain Compatibility via shared Flexure.solveSection
+    const solveDir = (dir) => {
+      const layers = [];
+      if (dir === 'pos') {
+        top.stack.forEach(l => layers.push({ y: l.dFromFace, As: l.As }));
+        bot.stack.forEach(l => layers.push({ y: h - l.dFromFace, As: l.As }));
+      } else {
+        bot.stack.forEach(l => layers.push({ y: l.dFromFace, As: l.As }));
+        top.stack.forEach(l => layers.push({ y: h - l.dFromFace, As: l.As }));
+      }
+      const sc = window.Flexure.solveSection({ shape: { type: 'rect', b: bw }, h, layers, fc, fy, beta1 });
+      const phi = window.Flexure.phiFlexure(sc.epsT_max, fy);
+      const epsTLimit = window.Flexure.tensionControlledStrainLimit(fy);
+      return {
+        ...sc, phi,
+        Mn_tfm: sc.Mn / 1e5,
+        phiMn_tfm: (phi * sc.Mn) / 1e5,
+        epsTLimit,
+        tensionControlled: sc.valid && window.Flexure.isTensionControlled(sc.epsT_max, fy),
+      };
+    };
+
+    const flexPos = solveDir('pos');
+    const flexNeg = solveDir('neg');
+
+    // Minimum steel & ratios
+    const AsMinPos = window.Flexure.asMinFlexure(bw, dPos, fc, fy);
+    const AsMinNeg = window.Flexure.asMinFlexure(bw, dNeg, fc, fy);
+    const rhoPos = bot.As / (bw * dPos);
+    const rhoNeg = top.As / (bw * dNeg);
+    const rhoMin = AsMinPos / (bw * dPos);
+    const epsTLimit = flexPos.epsTLimit;
+    const rhoMax = 0.85 * beta1 * (fc / fy) * (0.003 / (0.003 + epsTLimit));
+
+    // Shear Evaluation via shared BeamEvaluator.computeShearState
+    const Av = tieLegs * tie.area;
+    const dShear = MuNeg > 0 ? Math.min(dPos, dNeg) : dPos;
+    const shear = window.BeamEvaluator.computeShearState({
+      sectionType: 'rect', fc, fyt, bw, h, d: dShear, Ag: bw * h,
+      Av, s: tieS, rhoShear: Math.max(rhoPos, 0.0001),
+      phiShear: 0.75, lambda: 1, seismic: false, enableTorsion: false,
+    }, { Pu: 0, Vu: Vu * 1000, Tu: 0 });
+
+    const phiVn_tf = shear.valid ? shear.phiVn_eff / 1000 : 0;
+    const phiVc_tf = shear.valid ? shear.phiVc / 1000 : 0;
+    const phiVs_tf = shear.valid ? shear.phiVs / 1000 : 0;
+
+    // Max stirrup spacing check (ACI / 112 code 9.7.6.2.2)
+    const highShear = shear.valid && shear.Vs_provided > 1.06 * Math.sqrt(fc) * bw * dShear;
+    const sMax = highShear ? Math.min(dShear / 4, 30) : Math.min(dShear / 2, 60);
+    const needsMinStir = shear.valid && shear.shearDemand > 0.75 * 0.265 * Math.sqrt(fc) * bw * dShear;
+    const okStirSpacing = !needsMinStir || (tieS <= sMax + 1e-6 && shear.hasMinStir);
+
+    // Simple Beam Live Load Deflection Estimate (CNS 112: Ec = 12000√fc', Bischoff Ie)
+    let deflInfo = null;
+    if (simpleInfo) {
+      const Ec = 12000 * Math.sqrt(fc);
+      const Es = 2.04e6;
+      const nMod = Es / Ec;
+      const Ig = (bw * Math.pow(h, 3)) / 12;
+      const fr = 2.0 * Math.sqrt(fc);
+      const Mcr = (fr * Ig) / (h / 2) / 1e5; // tf-m
+      // Cracked moment of inertia Icr (singly reinforced estimate)
+      const k = Math.sqrt(Math.pow(rhoPos * nMod, 2) + 2 * rhoPos * nMod) - rhoPos * nMod;
+      const kd = k * dPos;
+      const Icr = (bw * Math.pow(kd, 3)) / 3 + nMod * bot.As * Math.pow(dPos - kd, 2);
+      const MaD = (simpleInfo.wD * simpleInfo.L * simpleInfo.L) / 8 + (simpleInfo.PD * simpleInfo.L) / 4;
+      const MaL = (simpleInfo.wL * simpleInfo.L * simpleInfo.L) / 8 + (simpleInfo.PL * simpleInfo.L) / 4;
+      const Ma = MaD + MaL;
+      const Ie = Ma > Mcr
+        ? Math.min(Ig, Icr / (1 - Math.pow((2 / 3) * (Mcr / Ma), 2) * (1 - Icr / Ig)))
+        : Ig;
+      const Lcm = simpleInfo.L * 100;
+      const wL_kgcm = simpleInfo.wL * 10; // 1 tf/m = 10 kgf/cm
+      const PL_kg = simpleInfo.PL * 1000;
+      const deltaL = (5 * wL_kgcm * Math.pow(Lcm, 4)) / (384 * Ec * Ie)
+                   + (PL_kg * Math.pow(Lcm, 3)) / (48 * Ec * Ie);
+      const limitL = Lcm / 360;
+      deflInfo = { deltaL, limitL, ratio: limitL > 0 ? deltaL / limitL : 0, ok: deltaL <= limitL, Ie, Ig, Mcr };
+    }
+
+    // D/C Ratios & Verdict
+    const dcPos = flexPos.phiMn_tfm > 0 ? MuPos / flexPos.phiMn_tfm : (MuPos > 0 ? 9.99 : 0);
+    const dcNeg = flexNeg.phiMn_tfm > 0 ? MuNeg / flexNeg.phiMn_tfm : (MuNeg > 0 ? 9.99 : 0);
+    const dcShear = phiVn_tf > 0 ? Vu / phiVn_tf : (Vu > 0 ? 9.99 : 0);
+    const maxDC = Math.max(dcPos, dcNeg, dcShear);
+
+    const okPos = flexPos.valid && MuPos <= flexPos.phiMn_tfm + 1e-6;
+    const okNeg = MuNeg <= 1e-6 || (flexNeg.valid && MuNeg <= flexNeg.phiMn_tfm + 1e-6);
+    const okShear = shear.valid && Vu <= phiVn_tf + 1e-6 && !shear.vsExceedsMax;
+    const okAsMin = bot.As + 1e-6 >= AsMinPos;
+    const okStrain = flexPos.tensionControlled && (MuNeg <= 1e-6 || flexNeg.tensionControlled);
+    const okDefl = !deflInfo || deflInfo.ok;
+    const allOk = okPos && okNeg && okShear && okAsMin && okStrain && okStirSpacing && !bot.overflow && !top.overflow;
+    const hasWarn = allOk && (!okDefl);
+
+    const result = {
+      bw, h, fc, fy, cover, beta1,
+      MuPos, MuNeg, Vu, simpleInfo,
+      bot, top, tieBarNo, tieLegs, tieS, dPos, dNeg, dShear,
+      flexPos, flexNeg, AsMinPos, AsMinNeg, rhoPos, rhoNeg, rhoMin, rhoMax,
+      shear, phiVn_tf, phiVc_tf, phiVs_tf, sMax, okStirSpacing,
+      deflInfo, dcPos, dcNeg, dcShear, maxDC,
+      okPos, okNeg, okShear, okAsMin, okStrain, okDefl, allOk, hasWarn,
+      candidates: searchRes.candidates,
+    };
+    state.lastResult = result;
+
+    renderDashboard(result);
+    renderCandidates(result);
+    renderSectionSVG(result);
+    renderRightChartSVG(result);
+    renderPrintMeta();
+  }
+
+  // ==================== DASHBOARD RENDER ====================
+  function meterColor(ratio) {
+    if (ratio > 1.0) return '#dc2626';
+    if (ratio > 0.85) return '#d97706';
+    return '#16a34a';
+  }
+
+  function renderDashboard(r) {
+    const banner = $('heroBanner');
+    const badge = $('heroBadge');
+    const cls = !r.allOk ? 'ng' : r.hasWarn ? 'warn' : 'ok';
+    banner.className = `hero-status ${cls}`;
+    badge.className = `status-badge ${cls}`;
+    badge.textContent = !r.allOk ? 'NG' : r.hasWarn ? '注意' : 'OK';
+
+    const botStr = formatLayerStr(r.bot.barNo, r.bot.counts);
+    const topStr = formatLayerStr(r.top.barNo, r.top.counts);
+    const stirStr = `${r.tieLegs}-${r.tieBarNo}@${r.tieS}`;
+    $('heroRebarCall').textContent = `${r.bw}×${r.h} cm ｜ 底筋 ${botStr} ｜ 頂筋 ${topStr} ｜ 箍筋 ${stirStr}`;
+
+    const modeDesc = r.simpleInfo
+      ? `簡支梁 L=${r.simpleInfo.L.toFixed(1)}m (${r.simpleInfo.comboLabel}) · `
+      : '';
+    $('heroSubLine').textContent =
+      `${modeDesc}f'c = ${r.fc} · fy = ${r.fy} kgf/cm² · ${r.flexPos.tensionControlled ? '拉力控制' : '非拉力控制'} (φ = ${r.flexPos.phi.toFixed(2)})`;
+
+    $('heroDcVal').textContent = r.maxDC.toFixed(2);
+    $('heroDcVal').style.color = meterColor(r.maxDC);
+
+    // KPI 1: Positive Flexure
+    $('kpiPosRatio').textContent = `D/C ${r.dcPos.toFixed(2)}`;
+    $('kpiPosVal').textContent = `${r.MuPos.toFixed(1)} / ${r.flexPos.phiMn_tfm.toFixed(1)}`;
+    $('kpiPosSub').textContent = `Mu / φMn (tf-m) · d=${r.dPos.toFixed(1)}cm`;
+    $('barPos').style.width = `${Math.min(100, r.dcPos * 100)}%`;
+    $('barPos').style.backgroundColor = meterColor(r.dcPos);
+
+    // KPI 2: Shear
+    $('kpiShearRatio').textContent = `D/C ${r.dcShear.toFixed(2)}`;
+    $('kpiShearVal').textContent = `${r.Vu.toFixed(1)} / ${r.phiVn_tf.toFixed(1)}`;
+    $('kpiShearSub').textContent = `φVc=${r.phiVc_tf.toFixed(1)} + φVs=${r.phiVs_tf.toFixed(1)} tf`;
+    $('barShear').style.width = `${Math.min(100, r.dcShear * 100)}%`;
+    $('barShear').style.backgroundColor = meterColor(r.dcShear);
+
+    // KPI 3: Steel Ratio
+    const rhoPct = r.rhoPos * 100;
+    const rhoMaxPct = r.rhoMax * 100;
+    $('kpiRhoState').textContent = r.okAsMin ? '≥ As,min' : '< As,min';
+    $('kpiRhoVal').textContent = `${rhoPct.toFixed(2)} %`;
+    $('kpiRhoSub').textContent = `As=${r.bot.As.toFixed(2)} / min ${r.AsMinPos.toFixed(2)} cm²`;
+    $('barRho').style.width = `${Math.min(100, (r.rhoPos / r.rhoMax) * 100)}%`;
+    $('barRho').style.backgroundColor = (!r.okAsMin || r.rhoPos > r.rhoMax) ? '#dc2626' : '#2563eb';
+
+    // KPI 4: Strain or Deflection
+    if (r.deflInfo) {
+      $('kpi4Title').textContent = '活載撓度 ΔL';
+      $('kpi4Tag').textContent = r.deflInfo.ok ? '≤ L/360' : '> L/360';
+      $('kpi4Val').textContent = `${r.deflInfo.deltaL.toFixed(2)} cm`;
+      $('kpi4Sub').textContent = `限值 L/360 = ${r.deflInfo.limitL.toFixed(2)} cm`;
+      $('bar4').style.width = `${Math.min(100, r.deflInfo.ratio * 100)}%`;
+      $('bar4').style.backgroundColor = meterColor(r.deflInfo.ratio);
+    } else {
+      $('kpi4Title').textContent = '拉力應變 εt';
+      $('kpi4Tag').textContent = `φ = ${r.flexPos.phi.toFixed(2)}`;
+      $('kpi4Val').textContent = r.flexPos.epsT_max.toFixed(4);
+      $('kpi4Sub').textContent = `拉控門檻 ≥ ${r.flexPos.epsTLimit.toFixed(4)}`;
+      const epsPct = Math.min(100, (r.flexPos.epsT_max / (r.flexPos.epsTLimit * 2)) * 100);
+      $('bar4').style.width = `${Math.max(8, epsPct)}%`;
+      $('bar4').style.backgroundColor = r.flexPos.tensionControlled ? '#16a34a' : '#dc2626';
+    }
+
+    // Verification Table
+    $('tableModeTag').textContent =
+      state.mode === 'simple' ? `簡支梁 L=${r.simpleInfo.L.toFixed(1)}m`
+      : state.mode === 'moment' ? '彎矩直接配筋' : '斷面反推與配筋';
+
+    const rows = [
+      {
+        name: '正彎矩強度 (+M)',
+        desc: `底筋 ${botStr} (As=${r.bot.As.toFixed(2)} cm², φ=${r.flexPos.phi.toFixed(2)})`,
+        req: `${r.MuPos.toFixed(2)} tf-m`,
+        cap: `${r.flexPos.phiMn_tfm.toFixed(2)} tf-m`,
+        ratio: r.dcPos.toFixed(2),
+        ok: r.okPos,
+      },
+    ];
+    if (r.MuNeg > 0) {
+      rows.push({
+        name: '負彎矩強度 (-M)',
+        desc: `頂筋 ${topStr} (As=${r.top.As.toFixed(2)} cm², φ=${r.flexNeg.phi.toFixed(2)})`,
+        req: `${r.MuNeg.toFixed(2)} tf-m`,
+        cap: `${r.flexNeg.phiMn_tfm.toFixed(2)} tf-m`,
+        ratio: r.dcNeg.toFixed(2),
+        ok: r.okNeg,
+      });
+    }
+    rows.push(
+      {
+        name: '剪力強度 (V)',
+        desc: `箍筋 ${stirStr} (φVc=${r.phiVc_tf.toFixed(1)} + φVs=${r.phiVs_tf.toFixed(1)} tf)`,
+        req: `${r.Vu.toFixed(2)} tf`,
+        cap: `${r.phiVn_tf.toFixed(2)} tf`,
+        ratio: r.dcShear.toFixed(2),
+        ok: r.okShear,
+      },
+      {
+        name: '最小鋼筋量 (As,min)',
+        desc: `規範 9.6.1.2 (ρ=${rhoPct.toFixed(2)}% / ρmax=${rhoMaxPct.toFixed(2)}%)`,
+        req: `${r.AsMinPos.toFixed(2)} cm²`,
+        cap: `${r.bot.As.toFixed(2)} cm²`,
+        ratio: (r.AsMinPos / Math.max(r.bot.As, 0.01)).toFixed(2),
+        ok: r.okAsMin,
+      },
+      {
+        name: '拉力控制與間距',
+        desc: `εt=${r.flexPos.epsT_max.toFixed(4)} · 箍筋最大間距 smax=${r.sMax.toFixed(1)} cm`,
+        req: `s=${r.tieS} cm`,
+        cap: `≤ ${r.sMax.toFixed(1)} cm`,
+        ratio: (r.tieS / Math.max(r.sMax, 1)).toFixed(2),
+        ok: r.okStrain && r.okStirSpacing && !r.bot.overflow,
+      }
+    );
+    if (r.deflInfo) {
+      rows.push({
+        name: '活載重撓度 (ΔL)',
+        desc: `Ec=${Math.round(12000 * Math.sqrt(r.fc)).toLocaleString()} · Ie=${Math.round(r.deflInfo.Ie).toLocaleString()} cm⁴`,
+        req: `${r.deflInfo.deltaL.toFixed(2)} cm`,
+        cap: `${r.deflInfo.limitL.toFixed(2)} cm`,
+        ratio: r.deflInfo.ratio.toFixed(2),
+        ok: r.deflInfo.ok,
+        warnOnly: true,
+      });
+    }
+
+    $('checkTableBody').innerHTML = rows.map(row => {
+      const chipCls = row.ok ? 'ok' : (row.warnOnly ? 'warn' : 'ng');
+      const chipTxt = row.ok ? 'OK' : (row.warnOnly ? '注意' : 'NG');
+      return `<tr>
+        <td style="font-weight:700;">${row.name}</td>
+        <td style="color:var(--ink-2); font-size:12px;">${row.desc}</td>
+        <td class="num">${row.req}</td>
+        <td class="num">${row.cap}</td>
+        <td class="num">${row.ratio}</td>
+        <td class="center"><span class="chip ${chipCls}">${chipTxt}</span></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderCandidates(r) {
+    const list = $('candidateList');
+    const cands = r.candidates || [];
+    $('candCount').textContent = cands.length ? `找到 ${cands.length} 組可行方案` : '無自動解（請放大斷面）';
+    if (!cands.length) {
+      list.innerHTML = `<div style="grid-column:1/-1; color:var(--ng); font-size:12.5px; padding:4px 0;">
+        目前斷面 ${r.bw}×${r.h} cm 無法滿足規範強度或拉控條件，建議增加梁深 h 或梁寬 bw。
+      </div>`;
+      return;
+    }
+    list.innerHTML = cands.map((c, idx) => {
+      const bStr = formatLayerStr(c.bottomBar, c.bottomCounts.filter(n => n > 0));
+      const tStr = formatLayerStr(c.topBar, c.topCounts.filter(n => n > 0));
+      const curMatch = c.bottomBar === r.bot.barNo
+        && c.bottomCounts.reduce((a, b) => a + b, 0) === r.bot.totalN
+        && c.stirrup === r.tieBarNo && c.spacing === r.tieS;
+      return `<button type="button" class="rec-card ${curMatch ? 'selected' : ''}" data-idx="${idx}">
+        <div class="r-top"><span>方案 ${idx + 1}</span><span>D/C ${c.utilization.toFixed(2)}</span></div>
+        <div class="r-mid">底 ${bStr} · 頂 ${tStr}</div>
+        <div class="r-bot">箍 ${c.legs}-${c.stirrup}@${c.spacing} · As=${c.bottomAs.toFixed(1)}cm²</div>
+      </button>`;
+    }).join('');
+
+    list.querySelectorAll('.rec-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const c = cands[Number(btn.dataset.idx)];
+        if (!c) return;
+        state.rebarMode = 'manual';
+        syncRebarModeUI();
+        $('inBotBar').value = c.bottomBar;
+        $('inBotN').value = c.bottomCounts.reduce((a, b) => a + b, 0);
+        $('inTopBar').value = c.topBar;
+        $('inTopN').value = c.topCounts.reduce((a, b) => a + b, 0);
+        $('inTieBar').value = c.stirrup;
+        $('inTieLegs').value = String(c.legs);
+        $('inTieS').value = c.spacing;
+        recalc(false);
+      });
+    });
+  }
+
+  // ==================== DYNAMIC SVG 1: CROSS SECTION + STRAIN ====================
+  function renderSectionSVG(r) {
+    const svg = $('svgSection');
+    $('secTag').textContent = `b×h = ${r.bw}×${r.h} cm`;
+    $('secCapLeft').textContent = `d = ${r.dPos.toFixed(1)} cm · c = ${r.flexPos.c.toFixed(1)} cm · a = ${r.flexPos.a.toFixed(1)} cm`;
+    $('secCapRight').textContent = `單排上限：底 ${r.bot.cap} 支 / 頂 ${r.top.cap} 支`;
+
+    const padTop = 30, padBot = 36, availH = 230, availW = 190;
+    const scale = Math.min(availW / r.bw, availH / r.h);
+    const drawW = r.bw * scale;
+    const drawH = r.h * scale;
+    const x0 = 42 + (availW - drawW) / 2;
+    const y0 = padTop + (availH - drawH) / 2;
+
+    const cPx = Math.min(drawH, Math.max(0, r.flexPos.c * scale));
+    const aPx = Math.min(drawH, Math.max(0, r.flexPos.a * scale));
+    const dPx = Math.min(drawH, r.dPos * scale);
+
+    // Stirrup inner box
+    const covPx = r.cover * scale;
+    const stX = x0 + covPx;
+    const stY = y0 + covPx;
+    const stW = Math.max(8, drawW - 2 * covPx);
+    const stH = Math.max(8, drawH - 2 * covPx);
+
+    // Generate rebar circle elements
+    let rebarSvg = '';
+    const drawStack = (info, isBottom) => {
+      const rPx = Math.max(3.2, (info.bar.db * scale) / 2);
+      const margin = r.cover + REBAR[r.tieBarNo].db + info.bar.db / 2;
+      const xMin = x0 + margin * scale;
+      const xMax = x0 + (r.bw - margin) * scale;
+      info.stack.forEach(layer => {
+        const cy = isBottom ? (y0 + drawH - layer.dFromFace * scale) : (y0 + layer.dFromFace * scale);
+        const n = layer.n;
+        for (let i = 0; i < n; i++) {
+          const cx = n === 1 ? (xMin + xMax) / 2 : xMin + (i / (n - 1)) * (xMax - xMin);
+          const fill = isBottom ? '#1d4ed8' : '#475569';
+          rebarSvg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rPx.toFixed(1)}" fill="${fill}" stroke="#0f172a" stroke-width="1"/>`;
+        }
+      });
+    };
+    drawStack(r.bot, true);
+    drawStack(r.top, false);
+
+    // Extra internal stirrup legs if legs > 2
+    let extraLegsSvg = '';
+    if (r.tieLegs > 2) {
+      for (let i = 1; i < r.tieLegs - 1; i++) {
+        const lx = stX + (i / (r.tieLegs - 1)) * stW;
+        extraLegsSvg += `<line x1="${lx.toFixed(1)}" y1="${stY.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${(stY + stH).toFixed(1)}" stroke="#334155" stroke-width="1.4" stroke-dasharray="4 2"/>`;
+      }
+    }
+
+    // Strain diagram on right half (x = 285..476)
+    const sxBase = 368;
+    const epsCu = 0.003;
+    const epsT = Math.max(0.0005, Math.min(0.025, r.flexPos.epsT_max || 0.005));
+    const epsScale = 34 / Math.max(epsCu, epsT * 0.48);
+    const topX = sxBase - Math.min(36, Math.max(18, epsCu * epsScale));
+    const botX = sxBase + Math.min(68, Math.max(24, epsT * epsScale));
+    const naY = y0 + cPx;
+    const dY = y0 + dPx;
+    const strainColor = r.flexPos.tensionControlled ? '#16a34a' : '#dc2626';
+    const cLabelY = Math.max(y0 + 14, naY - 4);
+    const epsTLabelY = Math.min(256, dY + 14);
+
+    svg.innerHTML = `
+      <defs>
+        <pattern id="compHatch" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+          <line x1="0" y1="0" x2="0" y2="6" stroke="#2563eb" stroke-width="1.2" opacity="0.35"/>
+        </pattern>
+        <marker id="arrEnd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+        </marker>
+      </defs>
+
+      <!-- Concrete Section -->
+      <rect x="${x0}" y="${y0}" width="${drawW}" height="${drawH}" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>
+
+      <!-- Whitney Compression Block (a) -->
+      <rect x="${x0 + 1}" y="${y0 + 1}" width="${drawW - 2}" height="${Math.max(0, aPx - 1)}" fill="url(#compHatch)"/>
+      <line x1="${x0 - 8}" y1="${naY}" x2="${x0 + drawW + 14}" y2="${naY}" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="5 3"/>
+      <text x="${x0 + drawW + 17}" y="${naY + 4}" font-family="var(--mono)" font-size="10" fill="#1d4ed8" font-weight="700">N.A.</text>
+
+      <!-- Stirrup -->
+      <rect x="${stX}" y="${stY}" width="${stW}" height="${stH}" rx="4" ry="4" fill="none" stroke="#334155" stroke-width="1.8"/>
+      ${extraLegsSvg}
+
+      <!-- Main Rebars -->
+      ${rebarSvg}
+
+      <!-- Dimension: bw (bottom) -->
+      <line x1="${x0}" y1="${y0 + drawH + 18}" x2="${x0 + drawW}" y2="${y0 + drawH + 18}" stroke="#475569" stroke-width="1" marker-start="url(#arrEnd)" marker-end="url(#arrEnd)"/>
+      <text x="${x0 + drawW / 2}" y="${y0 + drawH + 32}" text-anchor="middle" font-family="var(--mono)" font-size="11" fill="#0f172a" font-weight="700">bw = ${r.bw} cm</text>
+
+      <!-- Dimension: h (left) -->
+      <line x1="${x0 - 16}" y1="${y0}" x2="${x0 - 16}" y2="${y0 + drawH}" stroke="#475569" stroke-width="1" marker-start="url(#arrEnd)" marker-end="url(#arrEnd)"/>
+      <text x="${x0 - 22}" y="${y0 + drawH / 2}" text-anchor="middle" font-family="var(--mono)" font-size="11" fill="#0f172a" font-weight="700" transform="rotate(-90 ${x0 - 22} ${y0 + drawH / 2})">h = ${r.h} cm</text>
+
+      <!-- Rebar Callouts -->
+      <text x="${x0 + drawW / 2}" y="${y0 - 10}" text-anchor="middle" font-family="var(--mono)" font-size="10.5" fill="#334155" font-weight="700">頂 ${formatLayerStr(r.top.barNo, r.top.counts)}</text>
+
+      <!-- Divider -->
+      <line x1="274" y1="18" x2="274" y2="294" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+
+      <!-- Strain Distribution Diagram -->
+      <text x="382" y="20" text-anchor="middle" font-family="var(--sans)" font-size="11" fill="#334155" font-weight="700">極限應變分佈 (+M)</text>
+      <line x1="${sxBase}" y1="${y0}" x2="${sxBase}" y2="${y0 + drawH}" stroke="#94a3b8" stroke-width="1.2"/>
+      <!-- Compression triangle -->
+      <polygon points="${sxBase},${y0} ${topX},${y0} ${sxBase},${naY}" fill="rgba(37, 99, 235, 0.18)" stroke="#1d4ed8" stroke-width="1.3"/>
+      <!-- Tension triangle -->
+      <polygon points="${sxBase},${naY} ${botX},${dY} ${sxBase},${dY}" fill="${r.flexPos.tensionControlled ? 'rgba(22,163,74,0.16)' : 'rgba(220,38,38,0.16)'}" stroke="${strainColor}" stroke-width="1.3"/>
+      <line x1="${topX}" y1="${y0}" x2="${botX}" y2="${dY}" stroke="#0f172a" stroke-width="1.8"/>
+
+      <text x="${topX - 6}" y="${y0 + 10}" text-anchor="end" font-family="var(--mono)" font-size="10" fill="#1d4ed8" font-weight="700">εcu=0.003</text>
+      <text x="${sxBase + 7}" y="${cLabelY}" text-anchor="start" font-family="var(--mono)" font-size="10" fill="#334155" font-weight="700">c=${r.flexPos.c.toFixed(1)} cm</text>
+      <text x="${botX}" y="${epsTLabelY}" text-anchor="end" font-family="var(--mono)" font-size="10" fill="${strainColor}" font-weight="700">εt=${r.flexPos.epsT_max.toFixed(4)}</text>
+
+      <!-- Legend Footer inside Strain area -->
+      <rect x="304" y="272" width="160" height="24" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+      <text x="384" y="288" text-anchor="middle" font-family="var(--mono)" font-size="10.5" fill="#0f172a" font-weight="700">φMn = ${r.flexPos.phiMn_tfm.toFixed(1)} tf-m</text>
+    `;
+  }
+
+  // ==================== DYNAMIC SVG 2: BMD/SFD OR CAPACITY CHART ====================
+  function renderRightChartSVG(r) {
+    const svg = $('svgDiagram');
+    if (r.simpleInfo) {
+      $('chartRightTitle').textContent = '簡支梁彎矩圖 (BMD) 與剪力圖 (SFD)';
+      $('chartRightTag').textContent = `${r.simpleInfo.comboLabel} · L=${r.simpleInfo.L.toFixed(1)}m`;
+      renderSimpleBeamDiagrams(svg, r);
+    } else {
+      $('chartRightTitle').textContent = '斷面強度容量 vs 設計需求比對';
+      $('chartRightTag').textContent = 'D/C 即時動態圖';
+      renderCapacityComparisonChart(svg, r);
+    }
+  }
+
+  function renderSimpleBeamDiagrams(svg, r) {
+    const s = r.simpleInfo;
+    const L = s.L;
+    const xL = 48, xR = 408, W = xR - xL;
+
+    // 1. Beam Load Schematic (y = 18..64)
+    const beamY = 52;
+    let loadArrows = '';
+    for (let i = 0; i <= 8; i++) {
+      const ax = xL + (i / 8) * W;
+      loadArrows += `<line x1="${ax}" y1="26" x2="${ax}" y2="${beamY - 4}" stroke="#2563eb" stroke-width="1.2"/>
+        <polygon points="${ax},${beamY - 2} ${ax - 3},${beamY - 8} ${ax + 3},${beamY - 8}" fill="#2563eb"/>`;
+    }
+    const midP = s.Pu_mid > 0
+      ? `<line x1="${(xL + xR) / 2}" y1="12" x2="${(xL + xR) / 2}" y2="${beamY - 4}" stroke="#dc2626" stroke-width="2.4"/>
+         <polygon points="${(xL + xR) / 2},${beamY - 2} ${(xL + xR) / 2 - 4},${beamY - 10} ${(xL + xR) / 2 + 4},${beamY - 10}" fill="#dc2626"/>
+         <text x="${(xL + xR) / 2 + 6}" y="20" font-family="var(--mono)" font-size="10" fill="#dc2626" font-weight="700">Pu=${s.Pu_mid.toFixed(1)}tf</text>`
+      : '';
+
+    // 2. BMD (y = 86..172)
+    const bmdTop = 92, bmdH = 66;
+    const Mmax = Math.max(r.MuPos * 1.12, Math.min(r.flexPos.phiMn_tfm, r.MuPos * 1.7), 0.1);
+    const ptsM = [];
+    let hatchM = '';
+    const N = 36;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const x = t * L;
+      const Mx = (s.wu * x * (L - x)) / 2 + s.Pu_mid * (x <= L / 2 ? x / 2 : (L - x) / 2);
+      const px = xL + t * W;
+      const py = bmdTop + (Mx / Mmax) * bmdH;
+      ptsM.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+      if (i > 0 && i < N) {
+        hatchM += `<line x1="${px.toFixed(1)}" y1="${bmdTop}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="#1d4ed8" stroke-width="0.95" opacity="0.55"/>`;
+      }
+    }
+    const peakMY = bmdTop + (r.MuPos / Mmax) * bmdH;
+    const capMY = bmdTop + Math.min(1.12, r.flexPos.phiMn_tfm / Mmax) * bmdH;
+
+    // 3. SFD (y = 196..278)
+    const sfdMid = 238, sfdHalf = 34;
+    const Vmax = Math.max(s.VuSupport * 1.2, Math.min(r.phiVn_tf, s.VuSupport * 1.75), 0.1);
+    const ptsV = [];
+    let hatchV = '';
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const x = t * L;
+      const Vx = s.wu * (L / 2 - x) + (x < L / 2 ? s.Pu_mid / 2 : x > L / 2 ? -s.Pu_mid / 2 : 0);
+      const px = xL + t * W;
+      const py = sfdMid - (Vx / Vmax) * sfdHalf;
+      ptsV.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+      if (Math.abs(py - sfdMid) > 1.2) {
+        hatchV += `<line x1="${px.toFixed(1)}" y1="${sfdMid}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="#0f766e" stroke-width="0.95" opacity="0.55"/>`;
+      }
+    }
+    const capVPosY = sfdMid - Math.min(1.08, r.phiVn_tf / Vmax) * sfdHalf;
+    const capVNegY = sfdMid + Math.min(1.08, r.phiVn_tf / Vmax) * sfdHalf;
+
+    // Interactive hover probe
+    let probeSvg = '';
+    if (state.hoverXRatio !== null) {
+      const t = Math.max(0, Math.min(1, state.hoverXRatio));
+      const x = t * L;
+      const px = xL + t * W;
+      const Mx = (s.wu * x * (L - x)) / 2 + s.Pu_mid * (x <= L / 2 ? x / 2 : (L - x) / 2);
+      const Vx = s.wu * (L / 2 - x) + (x < L / 2 ? s.Pu_mid / 2 : x > L / 2 ? -s.Pu_mid / 2 : 0);
+      const my = bmdTop + (Mx / Mmax) * bmdH;
+      const vy = sfdMid - (Vx / Vmax) * sfdHalf;
+      probeSvg = `
+        <line x1="${px.toFixed(1)}" y1="88" x2="${px.toFixed(1)}" y2="278" stroke="#0f172a" stroke-width="1" stroke-dasharray="3 2"/>
+        <circle cx="${px.toFixed(1)}" cy="${my.toFixed(1)}" r="3.5" fill="#1d4ed8"/>
+        <circle cx="${px.toFixed(1)}" cy="${vy.toFixed(1)}" r="3.5" fill="#0f766e"/>
+      `;
+      $('diagCapLeft').textContent = `位置 x = ${x.toFixed(2)} m`;
+      $('diagCapRight').textContent = `Mu(x) = ${Mx.toFixed(2)} tf-m ｜ Vu(x) = ${Vx.toFixed(2)} tf`;
+    } else {
+      $('diagCapLeft').textContent = `最大彎矩 Mu = ${r.MuPos.toFixed(2)} tf-m (x = ${(L / 2).toFixed(1)}m)`;
+      $('diagCapRight').textContent = `支承 Vu = ${s.VuSupport.toFixed(2)} tf · Vud = ${r.Vu.toFixed(2)} tf`;
+    }
+
+    svg.innerHTML = `
+      <!-- Load Schematic -->
+      <line x1="${xL}" y1="26" x2="${xR}" y2="26" stroke="#2563eb" stroke-width="1.2"/>
+      ${loadArrows}
+      ${midP}
+      <text x="${xL}" y="20" font-family="var(--mono)" font-size="10" fill="#1d4ed8" font-weight="700">wu = ${s.wu.toFixed(2)} tf/m</text>
+      <line x1="${xL}" y1="${beamY}" x2="${xR}" y2="${beamY}" stroke="#0f172a" stroke-width="3.5"/>
+      <polygon points="${xL},${beamY + 2} ${xL - 6},${beamY + 12} ${xL + 6},${beamY + 12}" fill="none" stroke="#0f172a" stroke-width="1.5"/>
+      <circle cx="${xR}" cy="${beamY + 7}" r="5" fill="none" stroke="#0f172a" stroke-width="1.5"/>
+
+      <!-- BMD -->
+      <text x="10" y="96" font-family="var(--mono)" font-size="10" fill="#1d4ed8" font-weight="700">BMD</text>
+      <text x="10" y="108" font-family="var(--mono)" font-size="9" fill="#64748b">tf-m</text>
+      <line x1="${xL}" y1="${bmdTop}" x2="${xR}" y2="${bmdTop}" stroke="#475569" stroke-width="1.1"/>
+      <polygon points="${xL},${bmdTop} ${ptsM.join(' ')} ${xR},${bmdTop}" fill="rgba(37,99,235,0.09)" stroke="none"/>
+      ${hatchM}
+      <polyline points="${ptsM.join(' ')}" fill="none" stroke="#1d4ed8" stroke-width="1.9"/>
+      <line x1="${(xL + xR) / 2}" y1="${bmdTop}" x2="${(xL + xR) / 2}" y2="${peakMY.toFixed(1)}" stroke="#1e40af" stroke-width="1.6"/>
+      <circle cx="${(xL + xR) / 2}" cy="${peakMY.toFixed(1)}" r="3" fill="#1e40af"/>
+      <line x1="${xL}" y1="${capMY.toFixed(1)}" x2="${xR}" y2="${capMY.toFixed(1)}" stroke="#15803d" stroke-width="1.3" stroke-dasharray="5 3"/>
+      <text x="${xR}" y="${(capMY - 3).toFixed(1)}" text-anchor="end" font-family="var(--mono)" font-size="9.5" fill="#15803d" font-weight="700">φMn=${r.flexPos.phiMn_tfm.toFixed(1)}</text>
+      <text x="${(xL + xR) / 2}" y="${(peakMY + 12).toFixed(1)}" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#1d4ed8" font-weight="800">Mu=${r.MuPos.toFixed(1)}</text>
+
+      <!-- SFD -->
+      <text x="10" y="232" font-family="var(--mono)" font-size="10" fill="#0f766e" font-weight="700">SFD</text>
+      <text x="10" y="244" font-family="var(--mono)" font-size="9" fill="#64748b">tf</text>
+      <line x1="${xL}" y1="${sfdMid}" x2="${xR}" y2="${sfdMid}" stroke="#475569" stroke-width="1.1"/>
+      <polygon points="${xL},${sfdMid} ${ptsV.join(' ')} ${xR},${sfdMid}" fill="rgba(15,118,110,0.09)" stroke="none"/>
+      ${hatchV}
+      <polygon points="${xL},${sfdMid} ${ptsV.join(' ')} ${xR},${sfdMid}" fill="none" stroke="#0f766e" stroke-width="1.8"/>
+      <line x1="${xL}" y1="${capVPosY.toFixed(1)}" x2="${xR}" y2="${capVPosY.toFixed(1)}" stroke="#15803d" stroke-width="1.1" stroke-dasharray="4 3"/>
+      <line x1="${xL}" y1="${capVNegY.toFixed(1)}" x2="${xR}" y2="${capVNegY.toFixed(1)}" stroke="#15803d" stroke-width="1.1" stroke-dasharray="4 3"/>
+      <text x="${xR}" y="${(capVPosY - 3).toFixed(1)}" text-anchor="end" font-family="var(--mono)" font-size="9.5" fill="#15803d" font-weight="700">φVn=${r.phiVn_tf.toFixed(1)}</text>
+      <text x="${xL + 4}" y="${(sfdMid - (s.VuSupport / Vmax) * sfdHalf - 4).toFixed(1)}" font-family="var(--mono)" font-size="9.5" fill="#0f766e" font-weight="800">+${s.VuSupport.toFixed(1)}</text>
+      <text x="${xR - 4}" y="${(sfdMid + (s.VuSupport / Vmax) * sfdHalf + 11).toFixed(1)}" text-anchor="end" font-family="var(--mono)" font-size="9.5" fill="#0f766e" font-weight="800">-${s.VuSupport.toFixed(1)}</text>
+
+      ${probeSvg}
+      <!-- Transparent hit area for hover -->
+      <rect id="diagHitArea" x="${xL}" y="80" width="${W}" height="210" fill="transparent" style="cursor:crosshair;"/>
+    `;
+
+    const hit = svg.querySelector('#diagHitArea');
+    if (hit) {
+      hit.addEventListener('mousemove', e => {
+        const rect = svg.getBoundingClientRect();
+        const svgX = ((e.clientX - rect.left) / rect.width) * 440;
+        state.hoverXRatio = Math.max(0, Math.min(1, (svgX - xL) / W));
+        renderSimpleBeamDiagrams(svg, state.lastResult);
+      });
+      hit.addEventListener('mouseleave', () => {
+        state.hoverXRatio = null;
+        renderSimpleBeamDiagrams(svg, state.lastResult);
+      });
+    }
+  }
+
+  function renderCapacityComparisonChart(svg, r) {
+    const items = [
+      { label: '正彎矩 (+M)', dc: r.dcPos, val: `${r.MuPos.toFixed(1)} / ${r.flexPos.phiMn_tfm.toFixed(1)} tf-m` },
+      ...(r.MuNeg > 0 ? [{ label: '負彎矩 (-M)', dc: r.dcNeg, val: `${r.MuNeg.toFixed(1)} / ${r.flexNeg.phiMn_tfm.toFixed(1)} tf-m` }] : []),
+      { label: '剪力 (V)', dc: r.dcShear, val: `${r.Vu.toFixed(1)} / ${r.phiVn_tf.toFixed(1)} tf` },
+      { label: '配筋率 ρ/ρmax', dc: r.rhoPos / r.rhoMax, val: `${(r.rhoPos * 100).toFixed(2)}% / ${(r.rhoMax * 100).toFixed(2)}%` },
+      { label: '箍筋間距 s/smax', dc: r.tieS / Math.max(r.sMax, 1), val: `${r.tieS} / ${r.sMax.toFixed(1)} cm` },
+    ];
+
+    const x0 = 116, maxW = 240, limitX = x0 + maxW * (1 / 1.25);
+    const rowH = 48, startY = 38;
+    let bars = '';
+    items.forEach((it, idx) => {
+      const y = startY + idx * rowH;
+      const w = Math.min(maxW, (it.dc / 1.25) * maxW);
+      const col = meterColor(it.dc);
+      bars += `
+        <text x="${x0 - 10}" y="${y + 15}" text-anchor="end" font-family="var(--sans)" font-size="11.5" fill="#0f172a" font-weight="700">${it.label}</text>
+        <rect x="${x0}" y="${y}" width="${maxW}" height="22" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>
+        <rect x="${x0}" y="${y}" width="${Math.max(4, w).toFixed(1)}" height="22" rx="4" fill="${col}" opacity="0.85"/>
+        <text x="${x0 + maxW + 8}" y="${y + 15}" font-family="var(--mono)" font-size="11" fill="${col}" font-weight="800">${it.dc.toFixed(2)}</text>
+        <text x="${x0 + 6}" y="${y + 34}" font-family="var(--mono)" font-size="9.5" fill="#475569">${it.val}</text>
+      `;
+    });
+
+    $('diagCapLeft').textContent = `控制項目最大 D/C = ${r.maxDC.toFixed(2)}`;
+    $('diagCapRight').textContent = `虛線為規範上限 1.00`;
+
+    svg.innerHTML = `
+      <text x="${x0}" y="22" font-family="var(--mono)" font-size="10" fill="#64748b">0.00</text>
+      <text x="${limitX}" y="22" text-anchor="middle" font-family="var(--mono)" font-size="10" fill="#dc2626" font-weight="700">1.00 (上限)</text>
+      ${bars}
+      <line x1="${limitX}" y1="28" x2="${limitX}" y2="${startY + items.length * rowH - 8}" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="5 3"/>
+    `;
+  }
+
+  function renderPrintMeta() {
+    const proj = $('projName').value.trim() || '—';
+    const mem = $('memberId').value.trim() || 'B1';
+    $('printProjLine').textContent = `案件：${proj}　｜　構件：${mem}`;
+    const now = new Date();
+    const dStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    $('printDateLine').textContent = `列印日期：${dStr}`;
+  }
+
+  // ==================== UI WIRING ====================
+  function syncRebarModeUI() {
+    document.querySelectorAll('#rebarModeToggle button').forEach(b => {
+      b.classList.toggle('active', b.dataset.rmode === state.rebarMode);
+    });
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+    $('panelSimple').classList.toggle('hidden', mode !== 'simple');
+    $('panelMoment').classList.toggle('hidden', mode !== 'moment');
+    $('panelSizing').classList.toggle('hidden', mode !== 'sizing');
+    state.hoverXRatio = null;
+    recalc(state.rebarMode === 'auto');
+  }
+
+  document.querySelectorAll('.mode-tab').forEach(btn => {
+    btn.addEventListener('click', () => setMode(btn.dataset.mode));
+  });
+
+  document.querySelectorAll('#rebarModeToggle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.rebarMode = btn.dataset.rmode;
+      syncRebarModeUI();
+      if (state.rebarMode === 'auto') recalc(true);
+    });
+  });
+
+  // Sync sliders <-> number inputs
+  const pairSync = (numId, rngId) => {
+    $(numId).addEventListener('input', () => { $(rngId).value = $(numId).value; recalc(false); });
+    $(rngId).addEventListener('input', () => { $(numId).value = $(rngId).value; recalc(false); });
+  };
+  pairSync('inL', 'rngL');
+  pairSync('inBw', 'rngBw');
+  pairSync('inH', 'rngH');
+  pairSync('inMuPos', 'rngMuPos');
+
+  // Auto-recalc on any parameter change
+  ['inWD', 'inWL', 'inPD', 'inPL', 'inShearPos', 'chkSelfWeight',
+   'inMuNeg', 'inVu', 'inSizeMu', 'inSizeVu', 'inTargetRho', 'inAspect',
+   'inFc', 'inFy', 'inCover'].forEach(id => {
+    $(id).addEventListener('input', () => recalc(false));
+    $(id).addEventListener('change', () => recalc(false));
+  });
+
+  // Manual rebar edits switch mode to manual automatically
+  ['inBotBar', 'inBotN', 'inTopBar', 'inTopN', 'inTieBar', 'inTieLegs', 'inTieS'].forEach(id => {
+    $(id).addEventListener('input', () => { state.rebarMode = 'manual'; syncRebarModeUI(); recalc(false); });
+    $(id).addEventListener('change', () => { state.rebarMode = 'manual'; syncRebarModeUI(); recalc(false); });
+  });
+
+  ['projName', 'memberId'].forEach(id => $(id).addEventListener('input', renderPrintMeta));
+
+  $('btnAutoRebar').addEventListener('click', () => {
+    state.rebarMode = 'auto';
+    syncRebarModeUI();
+    recalc(true);
+  });
+
+  $('btnPrint').addEventListener('click', () => {
+    renderPrintMeta();
+    window.print();
+  });
+
+  // Initial calculation
+  recalc(true);
+})();
+</script>
+<script src="../../tool-nav.manifest.js" defer></script>
+<script src="../../tool-chrome.js" defer></script>
+</body>
+</html>

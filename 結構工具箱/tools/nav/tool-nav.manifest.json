@@ -734,5 +734,133 @@
       ],
       "memberSystem": null
     }
+  ],
+  "previewTools": [
+    {
+      "route": "/rc-beam-pro",
+      "file": "鋼筋混凝土/tools/beam-pro.html",
+      "title": "RC 梁試做版",
+      "version": "V3.6 Pro",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "rc"
+    },
+    {
+      "route": "/rc-beam-simple",
+      "file": "鋼筋混凝土/tools/beam-quick.html",
+      "title": "RC 梁簡易設計",
+      "version": "V1.0",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "rc"
+    },
+    {
+      "route": "/rc-column-pro",
+      "file": "鋼筋混凝土/tools/column-pro.html",
+      "title": "RC 柱試做版",
+      "version": "V3.6 Pro",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "rc"
+    },
+    {
+      "route": "/rc-column-simple",
+      "file": "鋼筋混凝土/tools/column-quick.html",
+      "title": "RC 柱簡易設計",
+      "version": "V1.0",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "rc"
+    },
+    {
+      "route": "/rc-slab-pro",
+      "file": "鋼筋混凝土/tools/slab-pro.html",
+      "title": "RC 板試做版",
+      "version": "V3.5 Pro",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "rc"
+    },
+    {
+      "route": "/rc-slab-simple",
+      "file": "鋼筋混凝土/tools/slab-simple.html",
+      "title": "RC 板簡易設計",
+      "version": "V1.0",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "rc"
+    },
+    {
+      "route": "/rc-wall-pro",
+      "file": "鋼筋混凝土/tools/wall-pro.html",
+      "title": "RC 牆試做版",
+      "version": "V3.7 Pro",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "rc"
+    },
+    {
+      "route": "/rc-wall-simple",
+      "file": "鋼筋混凝土/tools/wall-simple.html",
+      "title": "RC 牆簡易設計",
+      "version": "V1.0",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "rc"
+    },
+    {
+      "route": "/rc-corbel-pro",
+      "file": "鋼筋混凝土/tools/corbel-pro.html",
+      "title": "RC 牛腿試做版",
+      "version": "V1.0 Pro",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "rc"
+    },
+    {
+      "route": "/rc-foundation-pro",
+      "file": "鋼筋混凝土/tools/foundation-pro.html",
+      "title": "RC 基礎試做版",
+      "version": "V4.1 Pro",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "rc"
+    },
+    {
+      "route": "/steel-beam-simple",
+      "file": "鋼構工具/steel-beam-simple.html",
+      "title": "鋼梁簡易設計",
+      "version": "V1.0",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "steel"
+    },
+    {
+      "route": "/steel-column-simple",
+      "file": "鋼構工具/steel-column-simple.html",
+      "title": "鋼柱簡易設計",
+      "version": "V1.0",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "steel"
+    },
+    {
+      "route": "/steel-beam-column-simple",
+      "file": "鋼構工具/steel-beam-column-simple.html",
+      "title": "鋼構梁柱簡易設計",
+      "version": "V1.0",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "steel"
+    },
+    {
+      "route": "/steel-deck-simple",
+      "file": "鋼構工具/steel-deck-simple.html",
+      "title": "鋼承板樓板簡易設計",
+      "version": "V1.0",
+      "state": "preview",
+      "stateLabel": "試用／初估",
+      "family": "steel"
+    }
   ]
 }

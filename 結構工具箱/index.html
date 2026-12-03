@@ -6,9 +6,10 @@
 <title>結構工具箱</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="assets/hy/colors_and_type.css?v=20261004">
-<link rel="stylesheet" href="assets/home/home.css?v=20261202">
-<link rel="preload" as="image" href="assets/home/hero-art.webp?v=20261004" type="image/webp" fetchpriority="high">
-<script src="assets/home/home.js?v=20261202" defer></script>
+<link rel="stylesheet" href="assets/home/home.css?v=20261203">
+<link rel="preload" as="image" href="assets/home/hero-art-mobile.webp?v=20261203" type="image/webp" media="(max-width: 600px)" fetchpriority="high">
+<link rel="preload" as="image" href="assets/home/hero-art.webp?v=20261004" type="image/webp" media="(min-width: 601px)" fetchpriority="high">
+<script src="assets/home/home.js?v=20261203" defer></script>
 </head>
 <body class="home-page">
   <header class="home-header home-header--compact">
@@ -24,6 +25,7 @@
       </div>
     </div>
   <picture>
+    <source type="image/webp" media="(max-width: 600px)" srcset="assets/home/hero-art-mobile.webp?v=20261203">
     <source type="image/webp" srcset="assets/home/hero-art.webp?v=20261004">
     <img class="home-header__art" src="assets/home/hero-art.jpg?v=20261003" alt="" aria-hidden="true" fetchpriority="high" decoding="async">
   </picture>
@@ -94,6 +96,7 @@
           <div class="tool-panel__controls">
             <label class="tool-detail-toggle"><input id="toolDetailToggle" type="checkbox"> 展開卡片詳情</label>
             <p id="resultCount" class="result-count" role="status">讀取中</p>
+            <a class="tool-panel__status-link" id="toolPreviewLink" href="#toolPreview">試做與簡易工具 ↓</a>
             <a class="tool-panel__status-link" href="#platformStatusSection">平台狀態與治理 ↓</a>
           </div>
         </div>
@@ -108,6 +111,12 @@
         </div>
       </section>
     </section>
+
+    <details id="toolPreview" class="tool-preview">
+      <summary>試做與簡易工具</summary>
+      <p>供試用、初估或方案比較。正式檢核請使用對應的正式工具。</p>
+      <!-- home-initial:toolPreviewList:start --><div id="toolPreviewList" class="tool-preview__list"><div><strong>RC 梁</strong><ul><li><a href="../鋼筋混凝土/tools/beam-pro.html" data-preview-route="/rc-beam-pro" data-member="rc">RC 梁試做版</a></li><li><a href="../鋼筋混凝土/tools/beam-quick.html" data-preview-route="/rc-beam-simple" data-member="rc">RC 梁簡易設計</a></li></ul></div><div><strong>RC 柱</strong><ul><li><a href="../鋼筋混凝土/tools/column-pro.html" data-preview-route="/rc-column-pro" data-member="rc">RC 柱試做版</a></li><li><a href="../鋼筋混凝土/tools/column-quick.html" data-preview-route="/rc-column-simple" data-member="rc">RC 柱簡易設計</a></li></ul></div><div><strong>RC 板</strong><ul><li><a href="../鋼筋混凝土/tools/slab-pro.html" data-preview-route="/rc-slab-pro" data-member="rc">RC 板試做版</a></li><li><a href="../鋼筋混凝土/tools/slab-simple.html" data-preview-route="/rc-slab-simple" data-member="rc">RC 板簡易設計</a></li></ul></div><div><strong>RC 牆</strong><ul><li><a href="../鋼筋混凝土/tools/wall-pro.html" data-preview-route="/rc-wall-pro" data-member="rc">RC 牆試做版</a></li><li><a href="../鋼筋混凝土/tools/wall-simple.html" data-preview-route="/rc-wall-simple" data-member="rc">RC 牆簡易設計</a></li></ul></div><div><strong>RC 牛腿</strong><ul><li><a href="../鋼筋混凝土/tools/corbel-pro.html" data-preview-route="/rc-corbel-pro" data-member="rc">RC 牛腿試做版</a></li></ul></div><div><strong>RC 基礎</strong><ul><li><a href="../鋼筋混凝土/tools/foundation-pro.html" data-preview-route="/rc-foundation-pro" data-member="rc">RC 基礎試做版</a></li></ul></div><div><strong>鋼構</strong><ul><li><a href="../鋼構工具/steel-beam-simple.html" data-preview-route="/steel-beam-simple" data-member="steel">鋼梁簡易設計</a></li><li><a href="../鋼構工具/steel-column-simple.html" data-preview-route="/steel-column-simple" data-member="steel">鋼柱簡易設計</a></li><li><a href="../鋼構工具/steel-beam-column-simple.html" data-preview-route="/steel-beam-column-simple" data-member="steel">鋼構梁柱簡易設計</a></li><li><a href="../鋼構工具/steel-deck-simple.html" data-preview-route="/steel-deck-simple" data-member="steel">鋼承板樓板簡易設計</a></li></ul></div></div><!-- home-initial:toolPreviewList:end -->
+    </details>
 
     <!-- 平台狀態降級為頁尾精簡摘要：DOM 與 id 不變、不收合；完整內容見 platform-status.html。 -->
     <section id="platformStatusSection" class="status-section status-section--compact" aria-labelledby="platformStatusTitle">
@@ -160,6 +169,38 @@
       <p>各工具僅得於頁面標示之適用範圍內使用；超出適用範圍者不得直接採用計算結果。最終結構設計與圖說仍應由執業技師簽證。</p>
     </section>
   </main>
+
+  <script>
+    (() => {
+      const preview = document.getElementById('toolPreview');
+      const jump = document.getElementById('toolPreviewLink');
+      const entries = [...preview.querySelectorAll('[data-preview-route]')];
+      const groups = [...document.getElementById('toolPreviewList').children];
+      const normalize = text => text.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
+      jump.addEventListener('click', () => { preview.open = true; });
+      document.addEventListener('toolbox-filter', ({ detail }) => {
+        const query = normalize(detail.query);
+        const terms = query ? query.split(' ') : [];
+        let count = 0;
+        for (const link of entries) {
+          const scope = detail.category === 'all' ||
+            (detail.category === 'member' && (detail.memberSystem === 'all' || detail.memberSystem === link.dataset.member));
+          const text = normalize(`${link.textContent} ${link.dataset.previewRoute}`);
+          const matches = scope && (terms.every(term => text.includes(term)) ||
+            text.replace(/ /g, '').includes(query.replace(/ /g, '')));
+          link.parentElement.hidden = !matches;
+          if (matches) count += 1;
+        }
+        for (const group of groups) group.hidden = !group.querySelector('li:not([hidden])');
+        jump.hidden = preview.hidden = count === 0;
+        if (query && count) {
+          preview.open = true;
+          document.getElementById('resultCount').textContent += `，另有 ${count} 項試用`;
+          document.getElementById('emptyState').hidden = true;
+        }
+      });
+    })();
+  </script>
 
   <footer class="home-footer">弘一工程顧問有限公司　內部工程工具平台</footer>
 

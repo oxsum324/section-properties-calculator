@@ -151,6 +151,7 @@ function loadHomeSource(repoRoot = REPO_ROOT) {
     toolStates: read('toolStates'),
     governanceSources: read('governanceSources'),
     tools: read('tools'),
+    previewTools: read('previewTools'),
     routeFileMap: read('routeFileMap')
   };
   data.categoryMap = new Map(data.categories.map(category => [category.id, category]));
@@ -344,6 +345,25 @@ function renderWindEntry(family, data, pageRepoPath, members) {
 // ---------------------------------------------------------------------------
 // home.css 版家族頁
 // ---------------------------------------------------------------------------
+function renderPreviewLinks(family, data) {
+  const previews = data.previewTools.filter(preview => preview.family === family.id);
+  if (!previews.length) return [];
+  const heading = `family-preview-${family.id}`;
+  return [
+    `  <section class="card" aria-labelledby="${heading}">`,
+    `    <h2 id="${heading}">試做與簡易工具</h2>`,
+    '    <p>供試用、初估或方案比較。正式檢核請使用對應的正式工具。</p>',
+    '    <ul>',
+    ...previews.map(preview => {
+      const target = repoPathFromToolbox(preview.file);
+      const href = esc(relativeHref(family.output, target), `${preview.href}.href`);
+      return `      <li><a data-preview-route="${esc(preview.href, 'preview.route')}" href="${href}">${esc(preview.title, 'preview.title')}</a></li>`;
+    }),
+    '    </ul>',
+    '  </section>',
+  ];
+}
+
 function renderHomeLayoutPage(family, data, members) {
   const pageRepoPath = family.output;
   const assetHref = target => relativeHref(pageRepoPath, target);
@@ -402,6 +422,7 @@ function renderHomeLayoutPage(family, data, members) {
   lines.push('    </div>');
   lines.push('  </section>');
   lines.push('');
+  lines.push(...renderPreviewLinks(family, data));
   lines.push('  <section class="note-panel" aria-label="使用責任提醒">');
   lines.push('    <strong>使用邊界</strong>');
   lines.push(`    <p>${esc(USAGE_BOUNDARY_TEXT, 'usageBoundary')}</p>`);
@@ -581,6 +602,7 @@ function renderRcLayoutPage(family, data, members) {
   lines.push('    </div>');
   lines.push('  </div>');
   lines.push('');
+  lines.push(...renderPreviewLinks(family, data));
   lines.push('  <div class="card">');
   lines.push('    <h2>關於本工具箱</h2>');
   lines.push('    <p style="font-size:0.88em; color:var(--text-light); line-height:1.8;">');

@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RC 牛腿設計／檢核（工程專業試做版） — RC 工具箱 V1.0 Pro</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../tool-chrome.css">
+<link rel="stylesheet" href="../../結構工具箱/assets/hy/colors_and_type.css">
+<link rel="stylesheet" href="../shared/style.css">
+<link rel="stylesheet" href="../shared/tool-page.css">
+<link rel="stylesheet" href="../shared/direct-print-boundary.css">
+<link rel="stylesheet" href="../../結構工具箱/assets/hy/tool-ui-collapsible.css">
+<style id="hyCorbelProStyle">
+  /* === 弘一工程專業風格：RC 牛腿（Corbel / Bracket）設計／檢核 === */
+  header { border-bottom: 3px solid var(--hy-navy-deep); }
+  .hy-header-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+  .hy-header-title-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .hy-trial-badge {
+    display: inline-flex; align-items: center; padding: 2px 8px; font-size: var(--fs-xs); font-weight: 700;
+    letter-spacing: 0.04em; color: var(--hy-navy-deep); background: var(--hy-navy-100);
+    border: 1px solid var(--hy-navy-300); border-radius: var(--radius-sm);
+  }
+  .hy-back-link {
+    display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; font-size: var(--fs-xs); font-weight: 600;
+    color: var(--bg-surface); background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.5);
+    border-radius: var(--radius-sm); text-decoration: none; white-space: nowrap;
+  }
+  .hy-back-link:hover { background: rgba(255,255,255,0.24); border-color: var(--bg-surface); color: var(--bg-surface); }
+
+  /* ── 即時工程摘要列 ── */
+  .hy-telemetry-bar {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px;
+    margin: 0 0 14px; padding: 10px 12px; background: var(--bg-surface);
+    border: 1px solid var(--hy-navy-300); border-top: 3px solid var(--hy-navy);
+    border-radius: var(--radius-md); box-shadow: 0 1px 3px rgba(0, 32, 96, 0.06);
+  }
+  .hy-tele-cell {
+    display: flex; flex-direction: column; gap: 2px; padding: 6px 9px;
+    background: var(--hy-slate-50); border: 1px solid var(--border); border-radius: var(--radius-sm); min-width: 0;
+  }
+  .hy-tele-label { font-size: 11px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hy-tele-val { font-family: var(--font-mono-tc); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; color: var(--hy-navy-deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hy-tele-sub { font-family: var(--font-mono-tc); font-variant-numeric: tabular-nums; font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hy-tele-cell.is-ok { border-left: 3px solid var(--hy-success); background: var(--bg-surface); }
+  .hy-tele-cell.is-ok .hy-tele-val { color: var(--hy-success); }
+  .hy-tele-cell.is-ng { border-left: 3px solid var(--hy-red); background: var(--bg-surface); }
+  .hy-tele-cell.is-ng .hy-tele-val { color: var(--hy-red); }
+  .hy-tele-cell.is-verdict { justify-content: center; align-items: flex-start; }
+
+  .hy-stamp {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+    font-family: var(--font-mono-tc); font-size: 12px; font-weight: 800; letter-spacing: 0.05em;
+    border-radius: var(--radius-sm); border: 1.5px solid currentColor;
+  }
+  .hy-stamp--ok { color: var(--hy-success); background: var(--hy-navy-50); }
+  .hy-stamp--ng { color: var(--hy-red); background: var(--bg-surface); }
+  .hy-stamp--wait { color: var(--text-muted); background: var(--hy-slate-50); }
+
+  /* ── 設計 vs 檢核雙模式 ── */
+  .hy-mode-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin: 0 0 12px; padding: 8px 11px; border-radius: var(--radius-sm); font-size: 12px; line-height: 1.45;
+  }
+  body[data-corbel-mode="design"] .hy-mode-banner {
+    background: var(--hy-navy-50); border: 1px solid var(--hy-navy-300); border-left: 4px solid var(--hy-navy); color: var(--hy-navy-deep);
+  }
+  body[data-corbel-mode="check"] .hy-mode-banner {
+    background: var(--hy-warning-100); border: 1px solid var(--hy-warning); border-left: 4px solid var(--hy-warning-ink); color: var(--hy-warning-ink);
+  }
+  .hy-mode-pill {
+    flex: 0 0 auto; padding: 2px 7px; font-family: var(--font-mono-tc); font-size: 11px; font-weight: 800;
+    letter-spacing: 0.05em; border-radius: var(--radius-sm); color: var(--bg-surface);
+  }
+  body[data-corbel-mode="design"] .hy-mode-pill { background: var(--hy-navy); }
+  body[data-corbel-mode="check"] .hy-mode-pill { background: var(--hy-warning-ink); }
+  body[data-corbel-mode="design"] .hy-auto-field {
+    background: var(--hy-navy-50) !important; border: 1px dashed var(--hy-navy-300) !important;
+    color: var(--hy-navy-deep) !important; font-weight: 700;
+  }
+  body[data-corbel-mode="check"] .hy-auto-field {
+    background: var(--bg-surface) !important; border: 1.5px solid var(--hy-navy-500) !important;
+    color: var(--hy-navy-deep) !important; font-weight: 700;
+  }
+
+  /* ── 核心子標題與進階抽屜 ── */
+  .hy-core-subhead {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 14px 0 8px; padding: 4px 8px; font-size: var(--fs-xs); font-weight: 700;
+    letter-spacing: 0.03em; color: var(--hy-navy-deep); background: var(--hy-navy-50);
+    border-left: 3px solid var(--hy-navy); border-radius: var(--radius-sm);
+  }
+  .hy-core-subhead:first-of-type { margin-top: 4px; }
+  .hy-core-subhead span.hy-sub-note { font-weight: 500; color: var(--text-muted); font-size: 11px; }
+  .hy-form-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
+  .hy-adv-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  details.hy-adv-drawer { border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg-surface); overflow: hidden; }
+  details.hy-adv-drawer > summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 12px; cursor: pointer; list-style: none; background: var(--hy-slate-50);
+    color: var(--hy-navy-deep); font-size: var(--fs-sm); font-weight: 700; user-select: none;
+  }
+  details.hy-adv-drawer > summary::-webkit-details-marker { display: none; }
+  details.hy-adv-drawer > summary::before { content: '▸'; margin-right: 6px; color: var(--hy-navy); display: inline-block; transition: transform 0.15s ease; }
+  details.hy-adv-drawer[open] > summary::before { transform: rotate(90deg); }
+  details.hy-adv-drawer[open] > summary { background: var(--hy-navy-50); border-bottom: 1px solid var(--hy-navy-100); }
+  .hy-adv-badge {
+    flex: 0 0 auto; padding: 2px 7px; font-family: var(--font-mono-tc); font-size: 11px; font-weight: 600;
+    color: var(--hy-navy-700); background: var(--bg-surface); border: 1px solid var(--hy-navy-300); border-radius: var(--radius-sm);
+  }
+  .hy-adv-body { padding: 10px 12px 12px; }
+
+  /* ── 工程容量比儀表板 ── */
+  .hy-dc-card { padding: 14px 16px; }
+  .hy-dc-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .hy-dc-header h2 { margin: 0; flex: 1 1 auto; }
+  .hy-dc-grid { display: flex; flex-direction: column; gap: 8px; }
+  .hy-dc-row {
+    display: grid; grid-template-columns: 126px 1fr 148px 54px; align-items: center; gap: 10px;
+    padding: 6px 10px; background: var(--hy-slate-50); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  }
+  .hy-dc-name { font-size: 12px; font-weight: 700; color: var(--hy-navy-deep); }
+  .hy-dc-track { position: relative; height: 10px; background: var(--hy-navy-100); border-radius: 2px; overflow: hidden; }
+  .hy-dc-fill { height: 100%; width: 0%; background: var(--hy-success); transition: width 0.2s ease; }
+  .hy-dc-fill.is-tight { background: var(--hy-warning); }
+  .hy-dc-fill.is-ng { background: var(--hy-red); }
+  .hy-dc-nums { font-family: var(--font-mono-tc); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; color: var(--hy-navy-deep); text-align: right; white-space: nowrap; }
+  .hy-dc-tag { display: inline-flex; justify-content: center; align-items: center; padding: 2px 6px; font-family: var(--font-mono-tc); font-size: 11px; font-weight: 800; border-radius: 2px; border: 1px solid currentColor; }
+  .hy-dc-tag.is-ok { color: var(--hy-success); background: var(--bg-surface); }
+  .hy-dc-tag.is-ng { color: var(--hy-red); background: var(--bg-surface); }
+  .hy-dc-summary-line {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px;
+    margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border);
+    font-family: var(--font-mono-tc); font-size: 12px; color: var(--text-muted);
+  }
+  .hy-dc-summary-line strong { color: var(--hy-navy-deep); }
+  .hy-quick-checks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); }
+  .hy-qpill {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;
+    font-family: var(--font-mono-tc); font-size: 11px; font-weight: 600; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong); background: var(--hy-slate-50); color: var(--hy-navy-deep);
+  }
+  .hy-qpill.is-ok { border-color: var(--hy-success); color: var(--hy-success); background: var(--bg-surface); }
+  .hy-qpill.is-ng { border-color: var(--hy-red); color: var(--hy-red); background: var(--bg-surface); }
+
+  /* ── 關鍵工程細節四格表 ── */
+  .hy-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hy-detail-box { border: 1px solid var(--border); border-top: 2px solid var(--hy-navy-500); border-radius: var(--radius-sm); background: var(--hy-slate-50); padding: 8px 10px; }
+  .hy-detail-box h3 { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--hy-navy-deep); border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+  .hy-detail-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 0; font-size: 11.5px; }
+  .hy-detail-row .k { color: var(--text-muted); }
+  .hy-detail-row .v { font-family: var(--font-mono-tc); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--hy-navy-deep); text-align: right; }
+
+  /* ── 雙圖 CAD 工程圖板 ── */
+  .hy-cad-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .hy-cad-header h2 { margin: 0; flex: 1 1 auto; }
+  .hy-cad-tabs { display: inline-flex; gap: 4px; }
+  .hy-cad-tab {
+    padding: 3px 10px; font-size: 11px; font-weight: 700; border: 1px solid var(--hy-navy-300);
+    border-radius: var(--radius-sm); background: var(--bg-surface); color: var(--hy-navy-700); cursor: pointer; width: auto;
+  }
+  .hy-cad-tab.active { background: var(--hy-navy); color: var(--bg-surface); border-color: var(--hy-navy); }
+  .hy-cad-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .hy-cad-grid.is-dual { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hy-cad-frame { background: var(--bg-surface); border: 1px solid var(--hy-navy-300); border-radius: var(--radius-md); padding: 8px; }
+  .hy-cad-frame canvas { width: 100%; height: auto; display: block; border-radius: 2px; }
+  .hy-cad-caption {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--border);
+    font-family: var(--font-mono-tc); font-size: 11px; color: var(--text-muted);
+  }
+
+  /* ── 專業工程卡片 ── */
+  .card { border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: 0 1px 2px rgba(0,32,96,0.04); }
+  .card h2 { border-left: 4px solid var(--hy-navy); padding-left: 10px; padding-bottom: 7px; border-bottom: 1px solid var(--border); color: var(--hy-navy-deep); }
+  input[type="number"] { font-family: var(--font-mono-tc); font-variant-numeric: tabular-nums; }
+  .mode-bar__btn.active { background: var(--hy-navy); color: var(--bg-surface); border-color: var(--hy-navy); }
+  .card.steps-card { background: var(--bg-surface); border: 1px solid var(--hy-navy-300); border-left: 4px solid var(--hy-navy); }
+  .card.steps-card .steps-body { background: var(--hy-slate-50); border: 1px solid var(--border); border-left: 3px solid var(--hy-navy-500); font-family: var(--font-mono-tc); font-size: 12px; line-height: 1.65; white-space: pre-wrap; padding: 10px 12px; margin: 0; }
+
+  @media (max-width: 1080px) {
+    .hy-telemetry-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .hy-cad-grid.is-dual { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .hy-dc-row { grid-template-columns: 96px 1fr 118px 50px; gap: 6px; padding: 6px 8px; }
+  }
+  @media (max-width: 640px) {
+    .hy-telemetry-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px; gap: 6px; }
+    .hy-form-row3, .hy-detail-grid { grid-template-columns: 1fr; }
+    .hy-dc-row { grid-template-columns: 1fr auto; gap: 4px 8px; }
+    .hy-dc-track { grid-column: 1 / -1; }
+    .hy-header-top { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body class="rc-formal-output-page" data-family="rc" data-corbel-mode="design" data-rc-preview>
+<div class="tool-chrome-slot page-only-tool-chrome" data-tool-chrome-slot></div>
+<p class="note page-only-tool-actions">試做版供功能試用及內部複核。正式檢核請使用對應正式工具。</p>
+<div class="rc-direct-print-boundary" aria-hidden="true"><strong>RC 工具主頁列印已封鎖</strong><span>此頁是操作介面，不是計算書。請關閉列印視窗，使用頁面上的「產生計算書」按鈕產生可列印之計算書。</span></div>
+
+<header>
+  <div class="hy-header-top">
+    <div class="hy-header-title-group">
+      <h1>RC 牛腿設計／檢核 <span data-ui="version">V1.0</span></h1>
+      <span class="hy-trial-badge">工程專業版</span>
+    </div>
+    <a class="hy-back-link" href="../index.html">← 回 RC 構件工具箱</a>
+  </div>
+  <p><a class="back" href="../../結構工具箱/index.html">← 回主選單</a> ｜ 112 混凝土結構設計規範 §16.5（托架與牛腿）＆ §22.9（剪摩擦）＆ §22.8（承壓檢核）</p>
+</header>
+
+<div class="container" role="main">
+  <!-- 模式與輸出工具列 -->
+  <div class="card mode-bar">
+    <strong class="mode-bar__label">作業模式：</strong>
+    <div class="mode-bar__group" role="tablist">
+      <button class="mode-bar__btn mode-btn active" data-mode="design" type="button">設計</button>
+      <button class="mode-bar__btn mode-btn" data-mode="check" type="button">檢核</button>
+    </div>
+    <span class="mode-bar__hint" id="modeHint">設計模式：給定幾何與 Vu/Nuc，自動反算主受拉筋 Asc 與水平閉合箍筋 Ah。</span>
+    <div class="mode-bar__proj">
+      <details class="collapsible-details project-details no-print" data-rc-details="project">
+        <summary><span class="details-title">案件與計算書頁首</span><span class="details-summary-badge" data-details-value="#projName, #projNo, #projDesigner">未填寫</span></summary>
+        <div class="details-body details-project-fields">
+          <input type="text" id="projName" class="w-name" placeholder="計畫名稱">
+          <input type="text" id="projNo" class="w-no" placeholder="編號">
+          <input type="text" id="projDesigner" class="w-des" placeholder="設計人">
+        </div>
+      </details>
+      <button id="btnCalc" class="mode-bar__report" type="button">開始計算</button>
+      <button id="btnReport" class="mode-bar__report" type="button">產生計算書</button>
+    </div>
+  </div>
+
+  <!-- 即時工程關鍵指標列 -->
+  <section class="hy-telemetry-bar" id="corbelTelemetryBar" aria-label="RC 牛腿即時檢核摘要">
+    <div class="hy-tele-cell" id="tele-cb-geom">
+      <span class="hy-tele-label">牛腿斷面 / 剪跨比</span>
+      <span class="hy-tele-val" id="tele-cb-geom-val">—</span>
+      <span class="hy-tele-sub" id="tele-cb-geom-sub">av / d ≤ 1.0</span>
+    </div>
+    <div class="hy-tele-cell" id="tele-cb-asc">
+      <span class="hy-tele-label">主受拉筋 Asc</span>
+      <span class="hy-tele-val" id="tele-cb-asc-val">—</span>
+      <span class="hy-tele-sub" id="tele-cb-asc-sub">As,prov / As,req</span>
+    </div>
+    <div class="hy-tele-cell" id="tele-cb-ah">
+      <span class="hy-tele-label">水平閉合箍筋 Ah</span>
+      <span class="hy-tele-val" id="tele-cb-ah-val">—</span>
+      <span class="hy-tele-sub" id="tele-cb-ah-sub">配置於 2/3·d 內</span>
+    </div>
+    <div class="hy-tele-cell" id="tele-cb-shear">
+      <span class="hy-tele-label">剪力上限 Vu / φVn,max</span>
+      <span class="hy-tele-val" id="tele-cb-shear-val">—</span>
+      <span class="hy-tele-sub" id="tele-cb-shear-sub">剪摩擦 D/C</span>
+    </div>
+    <div class="hy-tele-cell" id="tele-cb-bear">
+      <span class="hy-tele-label">承壓強度 Vu / φBn</span>
+      <span class="hy-tele-val" id="tele-cb-bear-val">—</span>
+      <span class="hy-tele-sub" id="tele-cb-bear-sub">承壓板 D/C</span>
+    </div>
+    <div class="hy-tele-cell is-verdict" id="tele-cb-verdict">
+      <span class="hy-tele-label">綜合檢核判定</span>
+      <span class="hy-stamp hy-stamp--wait" id="tele-cb-verdict-stamp">待計算</span>
+      <span class="hy-tele-sub" id="tele-cb-verdict-sub">模式：設計</span>
+    </div>
+  </section>
+
+  <div class="main-layout">
+    <!-- 左欄：核心輸入 + 進階收合抽屜 -->
+    <div>
+      <div class="card">
+        <h2 id="hyCorbelCoreTitle">牛腿斷面設計輸入</h2>
+        <div class="hy-mode-banner" id="hyCorbelModeBanner">
+          <span id="hyCorbelModeBannerText">設計模式：輸入牛腿幾何、載重與偏好號數，系統自動反算主受拉筋根數與水平閉合箍筋組數。</span>
+          <span class="hy-mode-pill" id="hyCorbelModePill">DESIGN</span>
+        </div>
+
+        <div class="hy-core-subhead">
+          <span>牛腿幾何與材料</span>
+          <span class="hy-sub-note">單位：cm / kgf/cm²</span>
+        </div>
+        <div class="hy-form-row3">
+          <div class="form-group"><label>牛腿寬 b</label><input type="number" id="cbB" value="40" min="10"></div>
+          <div class="form-group"><label>柱面全深 h</label><input type="number" id="cbH" value="55" min="15"></div>
+          <div class="form-group"><label>外端深 he</label><input type="number" id="cbHe" value="30" min="10"></div>
+        </div>
+        <div class="hy-form-row3">
+          <div class="form-group"><label>剪跨 av</label><input type="number" id="cbAv" value="25" min="1"></div>
+          <div class="form-group"><label>fc' (kgf/cm²)</label><input type="number" id="cbFc" value="280" min="140"></div>
+          <div class="form-group"><label>fy (kgf/cm²)</label><input type="number" id="cbFy" value="4200" min="2400"></div>
+        </div>
+
+        <div class="hy-core-subhead">
+          <span>設計外力（因數化）</span>
+          <span class="hy-sub-note">§16.5.3.5：Nuc ≥ 0.2Vu</span>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>垂直剪力 Vu (tf)</label><input type="number" id="cbVu" value="35" min="0" step="0.5"></div>
+          <div class="form-group"><label>水平拉力 Nuc (tf)</label><input type="number" id="cbNuc" value="7" min="0" step="0.5"></div>
+        </div>
+        <div class="checkbox-row">
+          <input type="checkbox" id="cbEnforceMinNuc" checked>
+          <label for="cbEnforceMinNuc">依規範 §16.5.3.5 自動確保 Nuc ≥ 0.2·Vu</label>
+        </div>
+
+        <div class="hy-core-subhead">
+          <span id="hyCorbelRebarTitle">偏好鋼筋號數（根數與組數自動反算）</span>
+          <span class="hy-sub-note" id="hyCorbelRebarNote">AUTO 自動配筋</span>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>主受拉筋 Asc 號數</label>
+            <select id="cbAscBar"><option>#4</option><option>#5</option><option>#6</option><option selected>#7</option><option>#8</option><option>#9</option><option>#10</option></select>
+          </div>
+          <div class="form-group"><label id="lblAscN">主受拉筋根數 (自動)</label><input type="number" id="cbAscN" class="hy-auto-field" value="4" min="2" readonly></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>水平閉合箍筋 Ah 號數</label>
+            <select id="cbAhBar"><option>#3</option><option selected>#4</option><option>#5</option></select>
+          </div>
+          <div class="form-group"><label id="lblAhN">閉合箍筋層數 (每層2肢)</label><input type="number" id="cbAhN" class="hy-auto-field" value="3" min="1" readonly></div>
+        </div>
+
+        <!-- 進階設定折疊抽屜 -->
+        <div class="hy-adv-stack">
+          <details class="hy-adv-drawer" id="advCbDetail">
+            <summary>
+              <span>進階構造、剪摩擦介面與承壓板尺寸</span>
+              <span class="hy-adv-badge" id="badgeCbAdv">一體澆置 μ=1.4・c=4cm</span>
+            </summary>
+            <div class="hy-adv-body">
+              <div class="form-row">
+                <div class="form-group"><label>剪摩擦介面 (§22.9.4.2)</label>
+                  <select id="cbMuType">
+                    <option value="monolithic" selected>一體澆置混凝土 (μ = 1.4λ)</option>
+                    <option value="roughened">硬化粗糙面 ≥6mm (μ = 1.0λ)</option>
+                    <option value="unroughened">硬化未鑿毛面 (μ = 0.6λ)</option>
+                  </select>
+                </div>
+                <div class="form-group"><label>保護層 cover (cm)</label><input type="number" id="cbCover" value="4" step="0.5"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label>承壓板寬 bp (cm)</label><input type="number" id="cbBp" value="32" min="5"></div>
+                <div class="form-group"><label>承壓板長 ℓp (cm)</label><input type="number" id="cbLp" value="15" min="5"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label>牛腿外伸總長 ℓc (cm)</label><input type="number" id="cbLc" value="40" min="10"></div>
+                <div class="form-group"><label>混凝土 λ 係數</label>
+                  <select id="cbLambda">
+                    <option value="1.0" selected>常重混凝土 (λ = 1.00)</option>
+                    <option value="0.85">砂輕質 (λ = 0.85)</option>
+                    <option value="0.75">全輕質 (λ = 0.75)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="checkbox-row" data-ui-tone="info">
+                <input type="checkbox" id="showSteps" checked>
+                <label for="showSteps" data-ui="tone-label">顯示並輸出詳細手算步驟</label>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右欄：D/C 儀表板 + CAD 雙圖 + 細節速覽 + 手算步驟 -->
+    <div>
+      <!-- 1. 容量比儀表板 -->
+      <div class="card hy-dc-card">
+        <div class="hy-dc-header">
+          <h2 id="hyCorbelDcTitle">牛腿容量檢核儀表板（D/C 比）</h2>
+          <span class="hy-stamp hy-stamp--wait" id="hyCorbelDcStamp">待計算</span>
+        </div>
+        <div class="hy-dc-grid">
+          <div class="hy-dc-row">
+            <span class="hy-dc-name">剪跨比 av / d</span>
+            <div class="hy-dc-track"><div class="hy-dc-fill" id="cb-dc-bar-avd"></div></div>
+            <span class="hy-dc-nums" id="cb-dc-num-avd">—</span>
+            <span class="hy-dc-tag is-ok" id="cb-dc-tag-avd">—</span>
+          </div>
+          <div class="hy-dc-row">
+            <span class="hy-dc-name">斷面剪力 Vu/φVn,max</span>
+            <div class="hy-dc-track"><div class="hy-dc-fill" id="cb-dc-bar-vmax"></div></div>
+            <span class="hy-dc-nums" id="cb-dc-num-vmax">—</span>
+            <span class="hy-dc-tag is-ok" id="cb-dc-tag-vmax">—</span>
+          </div>
+          <div class="hy-dc-row">
+            <span class="hy-dc-name">主受拉筋 Asc,req/prov</span>
+            <div class="hy-dc-track"><div class="hy-dc-fill" id="cb-dc-bar-asc"></div></div>
+            <span class="hy-dc-nums" id="cb-dc-num-asc">—</span>
+            <span class="hy-dc-tag is-ok" id="cb-dc-tag-asc">—</span>
+          </div>
+          <div class="hy-dc-row">
+            <span class="hy-dc-name">水平箍筋 Ah,req/prov</span>
+            <div class="hy-dc-track"><div class="hy-dc-fill" id="cb-dc-bar-ah"></div></div>
+            <span class="hy-dc-nums" id="cb-dc-num-ah">—</span>
+            <span class="hy-dc-tag is-ok" id="cb-dc-tag-ah">—</span>
+          </div>
+          <div class="hy-dc-row">
+            <span class="hy-dc-name">承壓強度 Vu/φBn</span>
+            <div class="hy-dc-track"><div class="hy-dc-fill" id="cb-dc-bar-bear"></div></div>
+            <span class="hy-dc-nums" id="cb-dc-num-bear">—</span>
+            <span class="hy-dc-tag is-ok" id="cb-dc-tag-bear">—</span>
+          </div>
+        </div>
+        <div class="hy-dc-summary-line">
+          <span>柱面設計彎矩 Mu：<strong id="cb-dc-mu">—</strong></span>
+          <span>有效深 d：<strong id="cb-dc-d">—</strong></span>
+          <span>控制主筋項：<strong id="cb-dc-ctrl">—</strong></span>
+        </div>
+        <div class="hy-quick-checks" id="hyCorbelQuickChecks"></div>
+      </div>
+
+      <!-- 2. CAD 雙圖工程圖板 -->
+      <div class="card">
+        <div class="hy-cad-header">
+          <h2>工程圖說（CAD 立面配筋與壓拉桿力流／柱面斷面圖）</h2>
+          <div class="hy-cad-tabs" role="group" aria-label="牛腿圖說切換">
+            <button type="button" class="hy-cad-tab active" data-cb-cad-view="dual">雙圖並列</button>
+            <button type="button" class="hy-cad-tab" data-cb-cad-view="elev">立面力流圖</button>
+            <button type="button" class="hy-cad-tab" data-cb-cad-view="sec">柱面斷面圖</button>
+          </div>
+        </div>
+        <div class="hy-cad-grid is-dual" id="hyCbCadGrid">
+          <div class="hy-cad-frame" id="hyCbCadElevFrame">
+            <canvas id="corbelElevCanvas" width="840" height="560"></canvas>
+            <div class="hy-cad-caption">
+              <span>圖 1｜RC 牛腿立面配筋與壓拉桿力流詳圖</span>
+              <span>單位：cm</span>
+            </div>
+          </div>
+          <div class="hy-cad-frame" id="hyCbCadSecFrame">
+            <canvas id="corbelSecCanvas" width="840" height="560"></canvas>
+            <div class="hy-cad-caption">
+              <span>圖 2｜支承柱面斷面配筋與剪摩擦介面詳圖</span>
+              <span>φ=0.75 / φb=0.65</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 關鍵工程計算細節速覽 -->
+      <div class="card">
+        <h2>關鍵工程計算細節（§16.5 牛腿＆ §22.9 剪摩擦）</h2>
+        <div class="hy-detail-grid">
+          <div class="hy-detail-box">
+            <h3>① 設計內力與幾何檢核</h3>
+            <div class="hy-detail-row"><span class="k">柱面彎矩 Mu = Vu·av + Nuc(h−d)</span><span class="v" id="cbd-mu">—</span></div>
+            <div class="hy-detail-row"><span class="k">採用水平拉力 Nuc</span><span class="v" id="cbd-nuc">—</span></div>
+            <div class="hy-detail-row"><span class="k">剪跨比 av / d (≤ 1.0)</span><span class="v" id="cbd-avd">—</span></div>
+            <div class="hy-detail-row"><span class="k">外端深 he (≥ 0.5d)</span><span class="v" id="cbd-he">—</span></div>
+          </div>
+          <div class="hy-detail-box">
+            <h3>② 剪摩擦與斷面剪力上限</h3>
+            <div class="hy-detail-row"><span class="k">摩擦係數 μ</span><span class="v" id="cbd-mu-coeff">—</span></div>
+            <div class="hy-detail-row"><span class="k">剪摩擦鋼筋需求 Avf</span><span class="v" id="cbd-avf">—</span></div>
+            <div class="hy-detail-row"><span class="k">斷面剪力上限 φVn,max</span><span class="v" id="cbd-vnmax">—</span></div>
+            <div class="hy-detail-row"><span class="k">承壓強度 φbBn (bp×ℓp)</span><span class="v" id="cbd-bn">—</span></div>
+          </div>
+          <div class="hy-detail-box">
+            <h3>③ 主受拉鋼筋 Asc 分項</h3>
+            <div class="hy-detail-row"><span class="k">撓曲需求 Af</span><span class="v" id="cbd-af">—</span></div>
+            <div class="hy-detail-row"><span class="k">直接拉力需求 An</span><span class="v" id="cbd-an">—</span></div>
+            <div class="hy-detail-row"><span class="k">最小主筋 0.04(fc'/fy)bd</span><span class="v" id="cbd-ascmin">—</span></div>
+            <div class="hy-detail-row"><span class="k">控制需求 Asc,req / 配置 Asc</span><span class="v" id="cbd-asc">—</span></div>
+          </div>
+          <div class="hy-detail-box">
+            <h3>④ 水平閉合箍筋 Ah 構造</h3>
+            <div class="hy-detail-row"><span class="k">需求面積 Ah,req = 0.5(Asc−An)</span><span class="v" id="cbd-ahreq">—</span></div>
+            <div class="hy-detail-row"><span class="k">配置面積 Ah,prov</span><span class="v" id="cbd-ahprov">—</span></div>
+            <div class="hy-detail-row"><span class="k">配置深度範圍 2/3·d</span><span class="v" id="cbd-ahzone">—</span></div>
+            <div class="hy-detail-row"><span class="k">建議均布間距 sh</span><span class="v" id="cbd-ahsp">—</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. 詳細計算過程卡 -->
+      <div class="card steps-card" id="stepsCorbelCard">
+        <h2>計算過程 — 112 規範 §16.5 托架與牛腿詳細算式</h2>
+        <pre class="steps-body" id="stepsCorbelBody"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 共用核心與計算書模組 -->
+<script src="../../結構工具箱/core/materials/rebar.js"></script>
+<script src="../../結構工具箱/core/ui/report-utils.js"></script>
+<script src="../shared/report-utils.js"></script>
+<script src="../../結構工具箱/core/ui/report-docx.js"></script>
+<script src="../shared/report.js?v=20261203"></script>
+<script src="../../tool-nav.manifest.js" defer></script>
+<script src="../../tool-chrome.js" defer></script>
+<script src="../../結構工具箱/assets/hy/tool-ui-collapsible-summary.js" defer></script>
+
+<script>
+(function () {
+  'use strict';
+
+  var REBAR = (typeof REBAR_TABLE !== 'undefined') ? REBAR_TABLE : {
+    '#3': { db: 0.953, area: 0.713 },
+    '#4': { db: 1.27,  area: 1.267 },
+    '#5': { db: 1.588, area: 1.986 },
+    '#6': { db: 1.905, area: 2.865 },
+    '#7': { db: 2.223, area: 3.871 },
+    '#8': { db: 2.54,  area: 5.067 },
+    '#9': { db: 2.865, area: 6.469 },
+    '#10': { db: 3.226, area: 8.143 }
+  };
+
+  var currentMode = 'design';
+  var $ = function (id) { return document.getElementById(id); };
+  var num = function (id) { return Number($(id)?.value) || 0; };
+  var fmt = function (v, d) { return Number.isFinite(Number(v)) ? Number(v).toFixed(d) : '—'; };
+
+  function setCellState(id, st) {
+    var el = $(id); if (!el) return;
+    el.classList.remove('is-ok', 'is-ng');
+    if (st === 'ok') el.classList.add('is-ok');
+    else if (st === 'ng') el.classList.add('is-ng');
+  }
+
+  function updateDcBar(barId, numId, tagId, ratio, txt, ok) {
+    var bar = $(barId), nEl = $(numId), tEl = $(tagId);
+    var rVal = Number.isFinite(ratio) ? ratio : 0;
+    if (bar) {
+      bar.style.width = Math.min(100, Math.max(0, rVal * 100)).toFixed(1) + '%';
+      bar.classList.remove('is-tight', 'is-ng');
+      if (!ok || rVal > 1.0) bar.classList.add('is-ng');
+      else if (rVal > 0.85) bar.classList.add('is-tight');
+    }
+    if (nEl) nEl.textContent = txt;
+    if (tEl) {
+      tEl.textContent = ok ? 'OK' : 'NG';
+      tEl.classList.toggle('is-ok', Boolean(ok));
+      tEl.classList.toggle('is-ng', !ok);
+    }
+  }
+
+  function setMode(mode) {
+    currentMode = (mode === 'check') ? 'check' : 'design';
+    document.body.dataset.corbelMode = currentMode;
+    document.querySelectorAll('.mode-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.mode === currentMode);
+    });
+    var isCheck = currentMode === 'check';
+    $('cbAscN').readOnly = !isCheck;
+    $('cbAhN').readOnly = !isCheck;
+    $('modeHint').textContent = isCheck
+      ? '檢核模式：輸入既有主受拉筋與水平箍筋配置，檢核 112 規範 §16.5 各項容量比。'
+      : '設計模式：給定幾何與 Vu/Nuc，自動反算主受拉筋 Asc 與水平閉合箍筋 Ah。';
+    $('hyCorbelCoreTitle').textContent = isCheck ? '既有牛腿配筋檢核輸入' : '牛腿斷面設計輸入';
+    $('hyCorbelModePill').textContent = isCheck ? 'CHECK' : 'DESIGN';
+    $('hyCorbelModeBannerText').textContent = isCheck
+      ? '檢核模式：直接修改下方既有主受拉筋根數與水平閉合箍筋層數，系統即時檢核各項 D/C 容量比。'
+      : '設計模式：輸入牛腿幾何、載重與偏好號數，系統自動反算主受拉筋根數與水平閉合箍筋層數。';
+    $('hyCorbelRebarTitle').textContent = isCheck ? '既有配筋輸入（可直接編輯）' : '偏好鋼筋號數（根數與組數自動反算）';
+    $('hyCorbelRebarNote').textContent = isCheck ? 'EDIT 可編輯既有配筋' : 'AUTO 自動配筋';
+    $('lblAscN').textContent = isCheck ? '既有主受拉筋根數' : '主受拉筋根數 (自動)';
+    $('lblAhN').textContent = isCheck ? '既有閉合箍筋層數 (每層2肢)' : '閉合箍筋層數 (每層2肢)';
+    $('hyCorbelDcTitle').textContent = isCheck ? '既有牛腿容量檢核表（D/C 比）' : '牛腿容量檢核儀表板（D/C 比）';
+    calcCorbel();
+  }
+
+  // =========================================================================
+  // 核心計算引擎：112 混凝土結構設計規範 §16.5（托架與牛腿）& §22.9（剪摩擦）
+  // =========================================================================
+  function calcCorbel() {
+    var b = Math.max(10, num('cbB'));
+    var h = Math.max(15, num('cbH'));
+    var he = Math.max(10, num('cbHe'));
+    var av = Math.max(1, num('cbAv'));
+    var fc = Math.max(140, num('cbFc'));
+    var fy = Math.max(2400, num('cbFy'));
+    var cover = Math.max(1.5, num('cbCover'));
+    var bp = Math.max(5, num('cbBp'));
+    var lp = Math.max(5, num('cbLp'));
+    var lc = Math.max(av + lp / 2, num('cbLc'));
+    var lambda = Number($('cbLambda').value) || 1.0;
+    var muType = $('cbMuType').value;
+
+    var Vu_tf = Math.max(0, num('cbVu'));
+    var Nuc_in = Math.max(0, num('cbNuc'));
+    var enforceMinNuc = $('cbEnforceMinNuc').checked;
+    var Nuc_tf = enforceMinNuc ? Math.max(Nuc_in, 0.2 * Vu_tf) : Nuc_in;
+
+    var ascBar = $('cbAscBar').value;
+    var ahBar = $('cbAhBar').value;
+    var ascInfo = REBAR[ascBar] || REBAR['#7'];
+    var ahInfo = REBAR[ahBar] || REBAR['#4'];
+
+    // Effective depth d at column face
+    var d = Math.max(5, h - cover - ascInfo.db / 2);
+    var avOverD = av / d;
+    var okAvD = avOverD <= 1.0;
+    var okHe = he >= 0.5 * d;
+    var okNucLeVu = Nuc_tf <= Vu_tf;
+
+    var phi = 0.75;   // §16.5.3.1 托架與牛腿統一強度折減因數
+    var phiB = 0.65;  // §22.8 混凝土承壓折減因數
+
+    var Vu_kgf = Vu_tf * 1000;
+    var Nuc_kgf = Nuc_tf * 1000;
+    var Mu_kgcm = Vu_kgf * av + Nuc_kgf * (h - d);
+    var Mu_tfm = Mu_kgcm / 100000;
+
+    // 1. 剪摩擦 (§22.9.4)
+    var muBase = (muType === 'monolithic') ? 1.4 : (muType === 'roughened' ? 1.0 : 0.6);
+    var mu = muBase * lambda;
+    var Avf = (Vu_kgf > 0) ? (Vu_kgf / (phi * fy * mu)) : 0;
+
+    // 斷面剪力上限 Vn,max (§16.5.2.4 / §22.9.4.4)
+    var vnCap1 = 0.2 * fc * b * d;
+    var vnCap2 = (muType !== 'unroughened' && lambda >= 1.0)
+      ? Math.min((33.75 + 0.08 * fc) * b * d, 112.5 * b * d)
+      : (56.25 * b * d);
+    var VnMax_kgf = Math.min(vnCap1, vnCap2);
+    var phiVnMax_tf = (phi * VnMax_kgf) / 1000;
+    var okVnMax = Vu_tf <= phiVnMax_tf;
+
+    // 2. 撓曲需求 Af (§16.5.4.2)
+    var Rn = (phi > 0 && b > 0 && d > 0) ? (Mu_kgcm / (phi * b * d * d)) : 0;
+    var disc = 1 - (2 * Rn) / (0.85 * fc);
+    var Af = 0, flexFeasible = true;
+    if (disc > 0) {
+      var rhoF = (0.85 * fc / fy) * (1 - Math.sqrt(disc));
+      Af = rhoF * b * d;
+    } else {
+      flexFeasible = false;
+      Af = (0.85 * fc / fy) * b * d;
+    }
+
+    // 3. 直接拉力需求 An (§16.5.4.3)
+    var An = Nuc_kgf / (phi * fy);
+
+    // 4. 主受拉鋼筋需求 Asc,req (§16.5.5.1)
+    var termFlex = Af + An;
+    var termFric = (2 / 3) * Avf + An;
+    var termMin = 0.04 * (fc / fy) * b * d;
+    var AscReq = Math.max(termFlex, termFric, termMin);
+    var ctrlLabel = (AscReq === termFlex) ? '撓曲+拉力 (Af+An)' : (AscReq === termFric ? '剪摩擦+拉力 (2/3Avf+An)' : '最小配筋 0.04(fc\'/fy)bd');
+
+    // 5. 水平閉合箍筋需求 Ah,req (§16.5.5.2)
+    var AhReq = 0.5 * Math.max(0, AscReq - An);
+    var ahZone = (2 / 3) * d;
+
+    // 設計模式自動反算根數與組數
+    var nAsc, nAh;
+    if (currentMode === 'design') {
+      nAsc = Math.max(2, Math.ceil(AscReq / ascInfo.area));
+      nAh = Math.max(1, Math.ceil(AhReq / (2 * ahInfo.area)));
+      $('cbAscN').value = nAsc;
+      $('cbAhN').value = nAh;
+    } else {
+      nAsc = Math.max(1, Math.round(num('cbAscN')));
+      nAh = Math.max(0, Math.round(num('cbAhN')));
+    }
+
+    var AscProv = nAsc * ascInfo.area;
+    var AhProv = nAh * 2 * ahInfo.area;
+    var okAsc = AscProv >= AscReq - 1e-6 && flexFeasible;
+    var okAh = AhProv >= AhReq - 1e-6;
+    var shSugg = nAh > 0 ? (ahZone / nAh) : 0;
+
+    // 6. 承壓強度檢核 (§22.8.3.2)
+    var A1 = bp * lp;
+    var phiBn_tf = (phiB * 0.85 * fc * A1) / 1000;
+    var okBear = Vu_tf <= phiBn_tf;
+
+    var allOk = okAvD && okHe && okNucLeVu && okVnMax && okAsc && okAh && okBear;
+
+    var res = {
+      mode: currentMode, b, h, he, av, lc, d, cover, fc, fy, lambda, muType, mu,
+      bp, lp, A1, Vu_tf, Nuc_in, Nuc_tf, enforceMinNuc, Mu_tfm, Mu_kgcm,
+      phi, phiB, avOverD, okAvD, okHe, okNucLeVu,
+      Avf, VnMax_kgf, phiVnMax_tf, okVnMax,
+      Af, An, termFlex, termFric, termMin, AscReq, ctrlLabel,
+      AhReq, ahZone, shSugg,
+      ascBar, nAsc, AscProv, okAsc, ascDb: ascInfo.db,
+      ahBar, nAh, AhProv, okAh, ahDb: ahInfo.db,
+      phiBn_tf, okBear, allOk
+    };
+    window.corbelLast = res;
+    renderCorbelUI(res);
+  }
+
+  function renderCorbelUI(r) {
+    var setText = function (id, txt) { var el = $(id); if (el) el.textContent = txt; };
+    var muName = ({ monolithic: '一體澆置', roughened: '粗糙面', unroughened: '未鑿毛' })[r.muType];
+    setText('badgeCbAdv', muName + ' μ=' + fmt(r.mu, 2) + '・c=' + fmt(r.cover, 1) + 'cm');
+
+    // Telemetry Bar
+    setText('tele-cb-geom-val', fmt(r.b, 0) + '×' + fmt(r.h, 0) + ' (av/d=' + fmt(r.avOverD, 2) + ')');
+    setText('tele-cb-geom-sub', 'he=' + fmt(r.he, 0) + ' ≥ 0.5d=' + fmt(0.5 * r.d, 1));
+    setCellState('tele-cb-geom', (r.okAvD && r.okHe) ? 'ok' : 'ng');
+
+    setText('tele-cb-asc-val', r.nAsc + '-' + r.ascBar + ' (' + fmt(r.AscProv, 2) + ' cm²)');
+    setText('tele-cb-asc-sub', '需求 ' + fmt(r.AscReq, 2) + ' cm²');
+    setCellState('tele-cb-asc', r.okAsc ? 'ok' : 'ng');
+
+    setText('tele-cb-ah-val', r.nAh + '層-' + r.ahBar + ' (' + fmt(r.AhProv, 2) + ' cm²)');
+    setText('tele-cb-ah-sub', '需求 ' + fmt(r.AhReq, 2) + ' cm² (2/3d=' + fmt(r.ahZone, 1) + ')');
+    setCellState('tele-cb-ah', r.okAh ? 'ok' : 'ng');
+
+    var vDc = r.phiVnMax_tf > 0 ? (r.Vu_tf / r.phiVnMax_tf) : 0;
+    setText('tele-cb-shear-val', fmt(r.Vu_tf, 1) + ' / ' + fmt(r.phiVnMax_tf, 1) + ' tf');
+    setText('tele-cb-shear-sub', 'D/C = ' + fmt(vDc, 2) + (r.okVnMax ? ' (OK)' : ' (NG)'));
+    setCellState('tele-cb-shear', r.okVnMax ? 'ok' : 'ng');
+
+    var bDc = r.phiBn_tf > 0 ? (r.Vu_tf / r.phiBn_tf) : 0;
+    setText('tele-cb-bear-val', fmt(r.Vu_tf, 1) + ' / ' + fmt(r.phiBn_tf, 1) + ' tf');
+    setText('tele-cb-bear-sub', fmt(r.bp, 0) + '×' + fmt(r.lp, 0) + ' ｜ D/C=' + fmt(bDc, 2));
+    setCellState('tele-cb-bear', r.okBear ? 'ok' : 'ng');
+
+    var stampTxt = r.allOk ? 'PASS 合格' : 'NG 待調整';
+    var stampCls = r.allOk ? 'hy-stamp hy-stamp--ok' : 'hy-stamp hy-stamp--ng';
+    $('tele-cb-verdict-stamp').textContent = stampTxt;
+    $('tele-cb-verdict-stamp').className = stampCls;
+    $('hyCorbelDcStamp').textContent = stampTxt;
+    $('hyCorbelDcStamp').className = stampCls;
+    setCellState('tele-cb-verdict', r.allOk ? 'ok' : 'ng');
+    setText('tele-cb-verdict-sub', r.mode === 'check' ? '檢核模式' : '設計模式');
+
+    // D/C Dashboard
+    updateDcBar('cb-dc-bar-avd', 'cb-dc-num-avd', 'cb-dc-tag-avd', r.avOverD, fmt(r.avOverD, 2) + ' / 1.00', r.okAvD);
+    updateDcBar('cb-dc-bar-vmax', 'cb-dc-num-vmax', 'cb-dc-tag-vmax', vDc, fmt(r.Vu_tf, 1) + ' / ' + fmt(r.phiVnMax_tf, 1) + ' (' + fmt(vDc, 2) + ')', r.okVnMax);
+    var ascDc = r.AscProv > 0 ? (r.AscReq / r.AscProv) : 9.99;
+    updateDcBar('cb-dc-bar-asc', 'cb-dc-num-asc', 'cb-dc-tag-asc', ascDc, fmt(r.AscReq, 2) + ' / ' + fmt(r.AscProv, 2) + ' (' + fmt(ascDc, 2) + ')', r.okAsc);
+    var ahDc = r.AhProv > 0 ? (r.AhReq / r.AhProv) : (r.AhReq > 0 ? 9.99 : 0);
+    updateDcBar('cb-dc-bar-ah', 'cb-dc-num-ah', 'cb-dc-tag-ah', ahDc, fmt(r.AhReq, 2) + ' / ' + fmt(r.AhProv, 2) + ' (' + fmt(ahDc, 2) + ')', r.okAh);
+    updateDcBar('cb-dc-bar-bear', 'cb-dc-num-bear', 'cb-dc-tag-bear', bDc, fmt(r.Vu_tf, 1) + ' / ' + fmt(r.phiBn_tf, 1) + ' (' + fmt(bDc, 2) + ')', r.okBear);
+
+    setText('cb-dc-mu', fmt(r.Mu_tfm, 2) + ' tf·m');
+    setText('cb-dc-d', fmt(r.d, 2) + ' cm');
+    setText('cb-dc-ctrl', r.ctrlLabel);
+
+    $('hyCorbelQuickChecks').innerHTML = [
+      { lbl: 'av/d ≤ 1.0', ok: r.okAvD },
+      { lbl: 'he ≥ 0.5d', ok: r.okHe },
+      { lbl: 'Nuc ≤ Vu', ok: r.okNucLeVu },
+      { lbl: 'φVn,max 上限', ok: r.okVnMax },
+      { lbl: '主筋 Asc', ok: r.okAsc },
+      { lbl: '水平箍筋 Ah', ok: r.okAh },
+      { lbl: '承壓強度 φBn', ok: r.okBear }
+    ].map(function (it) {
+      return '<span class="hy-qpill ' + (it.ok ? 'is-ok' : 'is-ng') + '">' + (it.ok ? '✓ ' : '✗ ') + it.lbl + '</span>';
+    }).join('');
+
+    // Detail Table
+    setText('cbd-mu', fmt(r.Mu_tfm, 2) + ' tf·m');
+    setText('cbd-nuc', fmt(r.Nuc_tf, 2) + ' tf' + (r.enforceMinNuc && r.Nuc_tf > r.Nuc_in ? ' (0.2Vu 控制)' : ''));
+    setText('cbd-avd', fmt(r.avOverD, 3) + (r.okAvD ? ' (OK)' : ' (NG)'));
+    setText('cbd-he', fmt(r.he, 1) + ' / ' + fmt(0.5 * r.d, 1) + ' cm');
+    setText('cbd-mu-coeff', fmt(r.mu, 2) + ' (' + muName + ')');
+    setText('cbd-avf', fmt(r.Avf, 2) + ' cm²');
+    setText('cbd-vnmax', fmt(r.phiVnMax_tf, 2) + ' tf');
+    setText('cbd-bn', fmt(r.phiBn_tf, 2) + ' tf');
+    setText('cbd-af', fmt(r.Af, 2) + ' cm²');
+    setText('cbd-an', fmt(r.An, 2) + ' cm²');
+    setText('cbd-ascmin', fmt(r.termMin, 2) + ' cm²');
+    setText('cbd-asc', fmt(r.AscReq, 2) + ' / ' + fmt(r.AscProv, 2) + ' cm²');
+    setText('cbd-ahreq', fmt(r.AhReq, 2) + ' cm²');
+    setText('cbd-ahprov', fmt(r.AhProv, 2) + ' cm² (' + r.nAh + '層×2肢)');
+    setText('cbd-ahzone', fmt(r.ahZone, 1) + ' cm');
+    setText('cbd-ahsp', fmt(r.shSugg, 1) + ' cm');
+
+    // Steps body
+    var stepsVisible = $('showSteps').checked;
+    $('stepsCorbelCard').style.display = stepsVisible ? '' : 'none';
+    $('stepsCorbelBody').textContent = buildCorbelStepsText(r);
+
+    // Draw Dual CAD Drawings
+    drawCorbelElevation($('corbelElevCanvas'), r);
+    drawCorbelSection($('corbelSecCanvas'), r);
+  }
+
+  function buildCorbelStepsText(r) {
+    return [
+      '【1. 幾何適用條件檢核 (112 規範 §16.5.1.1)】',
+      '  有效深度 d = h − cover − db/2 = ' + fmt(r.h, 1) + ' − ' + fmt(r.cover, 1) + ' − ' + fmt(r.ascDb / 2, 2) + ' = ' + fmt(r.d, 2) + ' cm',
+      '  剪跨比 av/d = ' + fmt(r.av, 1) + ' / ' + fmt(r.d, 2) + ' = ' + fmt(r.avOverD, 3) + ' ≤ 1.00  → ' + (r.okAvD ? 'OK' : 'NG'),
+      '  外端深度 he = ' + fmt(r.he, 1) + ' cm ≥ 0.5·d = ' + fmt(0.5 * r.d, 2) + ' cm  → ' + (r.okHe ? 'OK' : 'NG'),
+      '',
+      '【2. 設計內力 (112 規範 §16.5.3，φ = 0.75)】',
+      '  設計剪力 Vu = ' + fmt(r.Vu_tf, 2) + ' tf；水平拉力 Nuc = ' + fmt(r.Nuc_tf, 2) + ' tf (≤ Vu ' + (r.okNucLeVu ? 'OK' : 'NG') + ')',
+      '  柱面設計彎矩 Mu = Vu·av + Nuc·(h − d) = ' + fmt(r.Vu_tf, 2) + '×' + fmt(r.av / 100, 3) + ' + ' + fmt(r.Nuc_tf, 2) + '×' + fmt((r.h - r.d) / 100, 3) + ' = ' + fmt(r.Mu_tfm, 2) + ' tf·m',
+      '',
+      '【3. 剪摩擦強度與斷面上限 (§16.5.2.4 & §22.9.4)】',
+      '  摩擦係數 μ = ' + fmt(r.mu, 2) + '；剪摩擦需求 Avf = Vu / (φ·fy·μ) = ' + fmt(r.Avf, 2) + ' cm²',
+      '  斷面剪力上限 φVn,max = ' + fmt(r.phiVnMax_tf, 2) + ' tf ≥ Vu = ' + fmt(r.Vu_tf, 2) + ' tf  → ' + (r.okVnMax ? 'OK' : 'NG'),
+      '',
+      '【4. 主受拉鋼筋 Asc 與水平閉合箍筋 Ah (§16.5.5)】',
+      '  撓曲需求 Af = ' + fmt(r.Af, 2) + ' cm²；直接拉力需求 An = Nuc/(φ·fy) = ' + fmt(r.An, 2) + ' cm²',
+      '  Asc,req = max(Af+An=' + fmt(r.termFlex, 2) + ', 2/3·Avf+An=' + fmt(r.termFric, 2) + ', 0.04(fc\'/fy)bd=' + fmt(r.termMin, 2) + ') = ' + fmt(r.AscReq, 2) + ' cm²',
+      '  配置主受拉筋：' + r.nAsc + '-' + r.ascBar + ' (Asc = ' + fmt(r.AscProv, 2) + ' cm² ≥ ' + fmt(r.AscReq, 2) + ' cm²)  → ' + (r.okAsc ? 'OK' : 'NG'),
+      '  水平閉合箍筋 Ah,req = 0.5·(Asc,req − An) = ' + fmt(r.AhReq, 2) + ' cm²（均布於主筋下 2/3·d = ' + fmt(r.ahZone, 1) + ' cm 內）',
+      '  配置水平箍筋：' + r.nAh + ' 層 ' + r.ahBar + ' 閉合箍 (2肢/層，Ah = ' + fmt(r.AhProv, 2) + ' cm²，間距約 ' + fmt(r.shSugg, 1) + ' cm)  → ' + (r.okAh ? 'OK' : 'NG'),
+      '',
+      '【5. 支承面混凝土承壓檢核 (§22.8.3.2，φb = 0.65)】',
+      '  承壓板 A1 = ' + fmt(r.bp, 0) + '×' + fmt(r.lp, 0) + ' = ' + fmt(r.A1, 0) + ' cm²；φb·Bn = 0.65×0.85·fc\'·A1 = ' + fmt(r.phiBn_tf, 2) + ' tf ≥ Vu = ' + fmt(r.Vu_tf, 2) + ' tf  → ' + (r.okBear ? 'OK' : 'NG')
+    ].join('\n');
+  }
+
+  // =========================================================================
+  // CAD 繪圖引擎 1：RC 牛腿立面配筋與壓拉桿力流詳圖 (840×560)
+  // =========================================================================
+  function drawDimLine(ctx, x1, y1, x2, y2, text, offsetText) {
+    ctx.save();
+    ctx.strokeStyle = '#334155'; ctx.fillStyle = '#001440'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    var tick = 5, isHoriz = Math.abs(y2 - y1) < 1;
+    [[x1, y1], [x2, y2]].forEach(function (pt) {
+      ctx.beginPath(); ctx.moveTo(pt[0] - tick, pt[1] + tick); ctx.lineTo(pt[0] + tick, pt[1] - tick); ctx.stroke();
+    });
+    ctx.font = '700 14px "Consolas", "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    if (isHoriz) ctx.fillText(text, mx, my + (offsetText || 16));
+    else { ctx.save(); ctx.translate(mx + (offsetText || -20), my); ctx.rotate(-Math.PI / 2); ctx.fillText(text, 0, 0); ctx.restore(); }
+    ctx.restore();
+  }
+
+  function drawCorbelElevation(canvas, r) {
+    if (!canvas || !r) return;
+    var ctx = canvas.getContext('2d');
+    var W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#F1F5F9'; ctx.lineWidth = 1;
+    for (var gx = 28; gx < W; gx += 28) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+    for (var gy = 28; gy < H; gy += 28) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    ctx.strokeStyle = '#9AA9CB'; ctx.lineWidth = 2; ctx.strokeRect(8, 8, W - 16, H - 16);
+
+    ctx.fillStyle = '#002060'; ctx.fillRect(16, 16, 6, 28);
+    ctx.font = '700 18px "Noto Sans TC", sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('ELEVATION　RC 牛腿立面配筋與壓拉桿力流詳圖', 30, 36);
+    ctx.fillStyle = '#64748B'; ctx.font = '600 13px "Consolas", "Noto Sans TC", sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText('§16.5 / §22.9 ｜ av/d=' + fmt(r.avOverD, 2), W - 22, 35);
+
+    var scale = Math.min(260 / Math.max(r.lc, 35), 270 / Math.max(r.h, 40));
+    var colX0 = 115, colW = 140;
+    var faceX = colX0 + colW;
+    var topY = 170;
+    var hPx = r.h * scale, hePx = r.he * scale, lcPx = r.lc * scale, avPx = r.av * scale;
+    var botColY = topY + hPx + 65, topColY = topY - 75;
+    var tipX = faceX + lcPx;
+
+    // Draw Column + Corbel monolithic polygon
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(colX0, topColY);
+    ctx.lineTo(faceX, topColY);
+    ctx.lineTo(faceX, topY);
+    ctx.lineTo(tipX, topY);
+    ctx.lineTo(tipX, topY + hePx);
+    ctx.lineTo(faceX, topY + hPx);
+    ctx.lineTo(faceX, botColY);
+    ctx.lineTo(colX0, botColY);
+    ctx.closePath();
+    ctx.fillStyle = '#EDF2F8'; ctx.fill();
+    ctx.strokeStyle = '#001440'; ctx.lineWidth = 2.6; ctx.stroke();
+
+    ctx.save(); ctx.clip();
+    ctx.strokeStyle = 'rgba(0, 32, 96, 0.08)'; ctx.lineWidth = 1.2;
+    for (var d = -400; d < 700; d += 14) {
+      ctx.beginPath(); ctx.moveTo(colX0 + d, topColY); ctx.lineTo(colX0 + d - 420, botColY); ctx.stroke();
+    }
+    ctx.restore(); ctx.restore();
+
+    // Bearing Plate & External Loads (Vu + Nuc)
+    var lpPx = Math.min(lcPx * 0.7, Math.max(26, r.lp * scale));
+    var loadX = faceX + avPx;
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(loadX - lpPx / 2, topY - 12, lpPx, 12);
+
+    // Vu vertical arrow
+    ctx.save();
+    ctx.strokeStyle = '#C00000'; ctx.fillStyle = '#C00000'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(loadX, topY - 68); ctx.lineTo(loadX, topY - 16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(loadX, topY - 14); ctx.lineTo(loadX - 6, topY - 26); ctx.lineTo(loadX + 6, topY - 26); ctx.closePath(); ctx.fill();
+    ctx.font = '700 14px "Consolas", "Noto Sans TC", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Vu = ' + fmt(r.Vu_tf, 1) + ' tf', loadX, topY - 76);
+
+    // Nuc horizontal tension arrow
+    if (r.Nuc_tf > 0) {
+      ctx.strokeStyle = '#B45309'; ctx.fillStyle = '#B45309';
+      ctx.beginPath(); ctx.moveTo(loadX + lpPx / 2 + 4, topY - 6); ctx.lineTo(loadX + lpPx / 2 + 54, topY - 6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(loadX + lpPx / 2 + 58, topY - 6); ctx.lineTo(loadX + lpPx / 2 + 46, topY - 12); ctx.lineTo(loadX + lpPx / 2 + 46, topY); ctx.closePath(); ctx.fill();
+      ctx.textAlign = 'left';
+      ctx.fillText('Nuc=' + fmt(r.Nuc_tf, 1) + ' tf', loadX + lpPx / 2 + 64, topY - 2);
+    }
+    ctx.restore();
+
+    // Main tension steel Asc (with front welded anchor bar & column anchorage)
+    var barY = topY + Math.max(16, (r.cover + r.ascDb / 2) * scale);
+    ctx.save();
+    ctx.strokeStyle = '#002060'; ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(colX0 + 26, barY + 42);
+    ctx.lineTo(colX0 + 26, barY);
+    ctx.lineTo(tipX - 18, barY);
+    ctx.stroke();
+    // Welded transverse anchor bar dot at outer end
+    ctx.beginPath(); ctx.arc(tipX - 18, barY, 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#002060'; ctx.fill(); ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.5; ctx.stroke();
+
+    // Horizontal closed stirrups Ah within 2/3 d
+    var zonePx = (2 / 3) * r.d * scale;
+    ctx.strokeStyle = '#2E4C94'; ctx.lineWidth = 2.6;
+    for (var i = 1; i <= r.nAh; i++) {
+      var hy = barY + (zonePx * i) / (r.nAh + 0.3);
+      var slopeX = tipX - 18 - Math.max(0, (hy - (topY + hePx)) * (lcPx / Math.max(1, hPx - hePx)));
+      ctx.beginPath(); ctx.moveTo(faceX - 36, hy); ctx.lineTo(Math.max(faceX + 18, slopeX), hy); ctx.stroke();
+    }
+
+    // Strut-and-Tie Force Flow (Green Tie + Navy Diagonal Strut)
+    ctx.setLineDash([7, 4]);
+    ctx.strokeStyle = '#1F7A4D'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(faceX - 18, barY - 6); ctx.lineTo(loadX, barY - 6); ctx.stroke();
+    ctx.strokeStyle = '#B8860B'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(loadX, topY + 6); ctx.lineTo(faceX - 14, topY + hPx - 14); ctx.stroke();
+    ctx.restore();
+
+    // Dimension lines: av (top), h (left of face), he (right)
+    drawDimLine(ctx, faceX, topY - 40, loadX, topY - 40, 'av=' + fmt(r.av, 0), -14);
+    drawDimLine(ctx, tipX + 26, topY, tipX + 26, topY + hePx, 'he=' + fmt(r.he, 0), 22);
+    drawDimLine(ctx, colX0 - 26, topY, colX0 - 26, topY + hPx, 'h=' + fmt(r.h, 0) + ' cm', -20);
+
+    // Callout annotations on right side
+    var cx = tipX + 78;
+    ctx.fillStyle = '#001440'; ctx.font = '700 14px "Noto Sans TC", "Consolas", sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('主受拉筋 Asc：' + r.nAsc + '-' + r.ascBar, cx, topY + 58);
+    ctx.fillStyle = '#475569'; ctx.font = '600 12.5px "Consolas", "Noto Sans TC", sans-serif';
+    ctx.fillText('As=' + fmt(r.AscProv, 2) + ' cm² (前端焊橫筋錨定)', cx, topY + 78);
+
+    ctx.fillStyle = '#001440'; ctx.font = '700 14px "Noto Sans TC", "Consolas", sans-serif';
+    ctx.fillText('水平閉合箍 Ah：' + r.nAh + '層-' + r.ahBar, cx, topY + 120);
+    ctx.fillStyle = '#475569'; ctx.font = '600 12.5px "Consolas", "Noto Sans TC", sans-serif';
+    ctx.fillText('均布於 2/3d=' + fmt(r.ahZone, 1) + ' cm 內', cx, topY + 140);
+
+    ctx.fillStyle = '#7A5700'; ctx.font = '700 13px "Noto Sans TC", sans-serif';
+    ctx.fillText('--- 斜向壓桿 C / 拉桿 T 示意', cx, topY + 184);
+
+    // Bottom Strip
+    ctx.fillStyle = '#F3F5FA'; ctx.fillRect(16, H - 52, W - 32, 36);
+    ctx.strokeStyle = '#9AA9CB'; ctx.lineWidth = 1; ctx.strokeRect(16, H - 52, W - 32, 36);
+    ctx.fillStyle = '#001440'; ctx.font = '700 14px "Consolas", "Noto Sans TC", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('b=' + fmt(r.b, 0) + '  ｜  h=' + fmt(r.h, 0) + '  ｜  d=' + fmt(r.d, 1) + '  ｜  Mu=' + fmt(r.Mu_tfm, 2) + ' tf·m  ｜  φVn,max=' + fmt(r.phiVnMax_tf, 1) + ' tf', W / 2, H - 29);
+  }
+
+  // =========================================================================
+  // CAD 繪圖引擎 2：支承柱面斷面配筋詳圖 (840×560)
+  // =========================================================================
+  function drawCorbelSection(canvas, r) {
+    if (!canvas || !r) return;
+    var ctx = canvas.getContext('2d');
+    var W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#F1F5F9'; ctx.lineWidth = 1;
+    for (var gx = 28; gx < W; gx += 28) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+    for (var gy = 28; gy < H; gy += 28) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    ctx.strokeStyle = '#9AA9CB'; ctx.lineWidth = 2; ctx.strokeRect(8, 8, W - 16, H - 16);
+
+    ctx.fillStyle = '#002060'; ctx.fillRect(16, 16, 6, 28);
+    ctx.font = '700 18px "Noto Sans TC", sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('SECTION A-A　柱面剪摩擦斷面配筋詳圖', 30, 36);
+    ctx.fillStyle = '#64748B'; ctx.font = '600 13px "Consolas", "Noto Sans TC", sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText("fc'=" + fmt(r.fc, 0) + ' / fy=' + fmt(r.fy, 0) + ' kgf/cm²', W - 22, 35);
+
+    var scale = Math.min(280 / r.b, 320 / r.h);
+    var drawW = r.b * scale, drawH = r.h * scale;
+    var x0 = 135, y0 = 95, x1 = x0 + drawW, y1 = y0 + drawH;
+
+    // Concrete section + outline BEFORE hatching
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x0, y0, drawW, drawH);
+    ctx.fillStyle = '#EDF2F8'; ctx.fill();
+    ctx.strokeStyle = '#001440'; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.save(); ctx.clip();
+    ctx.strokeStyle = 'rgba(0, 32, 96, 0.08)'; ctx.lineWidth = 1.2;
+    for (var d = -drawH; d < drawW + drawH; d += 14) {
+      ctx.beginPath(); ctx.moveTo(x0 + d, y0); ctx.lineTo(x0 + d - drawH, y1); ctx.stroke();
+    }
+    ctx.restore(); ctx.restore();
+
+    var covPx = r.cover * scale;
+    var topBarY = y0 + covPx + (r.ascDb / 2) * scale;
+    // Main tension bars Asc at top
+    var rDot = Math.max(6, Math.min(11, (r.ascDb / 2) * scale * 1.1));
+    for (var i = 0; i < r.nAsc; i++) {
+      var bx = x0 + covPx + 12 + ((drawW - 2 * covPx - 24) * i) / Math.max(1, r.nAsc - 1);
+      ctx.beginPath(); ctx.arc(bx, topBarY, rDot, 0, Math.PI * 2);
+      ctx.fillStyle = '#002060'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = '#FFFFFF'; ctx.stroke();
+    }
+
+    // Horizontal closed stirrups Ah legs along sides within 2/3 d
+    var zonePx = (2 / 3) * r.d * scale;
+    for (var j = 1; j <= r.nAh; j++) {
+      var hy = topBarY + (zonePx * j) / (r.nAh + 0.3);
+      ctx.strokeStyle = '#2E4C94'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(x0 + covPx, hy); ctx.lineTo(x1 - covPx, hy); ctx.stroke();
+      [x0 + covPx + 4, x1 - covPx - 4].forEach(function (sx) {
+        ctx.beginPath(); ctx.arc(sx, hy, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#2E4C94'; ctx.fill();
+      });
+    }
+
+    // Dimensions
+    drawDimLine(ctx, x0, y1 + 26, x1, y1 + 26, 'b = ' + fmt(r.b, 0) + ' cm', 18);
+    drawDimLine(ctx, x0 - 32, y0, x0 - 32, y1, 'h = ' + fmt(r.h, 0) + ' cm', -20);
+
+    // Right-side clean engineering summary panel
+    var px = x1 + 48, py = y0 + 8, pw = W - px - 26;
+    ctx.fillStyle = '#F8FAFC'; ctx.strokeStyle = '#9AA9CB'; ctx.lineWidth = 1.4;
+    ctx.fillRect(px, py, pw, 290); ctx.strokeRect(px, py, pw, 290);
+    ctx.fillStyle = '#002060'; ctx.fillRect(px, py, pw, 32);
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '700 14px "Noto Sans TC", sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('柱面受力與容量檢核摘要', px + 12, py + 21);
+
+    var rows = [
+      ['主受拉筋 Asc', r.nAsc + '-' + r.ascBar + ' (' + fmt(r.AscProv, 2) + ' / ' + fmt(r.AscReq, 2) + ')', r.okAsc],
+      ['水平箍筋 Ah', r.nAh + '層-' + r.ahBar + ' (' + fmt(r.AhProv, 2) + ' / ' + fmt(r.AhReq, 2) + ')', r.okAh],
+      ['剪摩擦上限', fmt(r.Vu_tf, 1) + ' / ' + fmt(r.phiVnMax_tf, 1) + ' tf', r.okVnMax],
+      ['承壓板強度', fmt(r.Vu_tf, 1) + ' / ' + fmt(r.phiBn_tf, 1) + ' tf', r.okBear],
+      ['剪跨比 av/d', fmt(r.avOverD, 2) + ' ≤ 1.00', r.okAvD],
+      ['外端深 he', fmt(r.he, 1) + ' ≥ ' + fmt(0.5 * r.d, 1) + ' cm', r.okHe]
+    ];
+    rows.forEach(function (rw, idx) {
+      var ry = py + 58 + idx * 38;
+      ctx.fillStyle = '#475569'; ctx.font = '600 13px "Noto Sans TC", sans-serif'; ctx.fillText(rw[0], px + 12, ry);
+      ctx.fillStyle = rw[2] ? '#1F7A4D' : '#C00000'; ctx.font = '700 13.5px "Consolas", sans-serif'; ctx.textAlign = 'right';
+      ctx.fillText(rw[1] + (rw[2] ? ' OK' : ' NG'), px + pw - 12, ry);
+      ctx.textAlign = 'left';
+      if (idx < rows.length - 1) {
+        ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(px + 10, ry + 12); ctx.lineTo(px + pw - 10, ry + 12); ctx.stroke();
+      }
+    });
+
+    ctx.fillStyle = '#F3F5FA'; ctx.fillRect(16, H - 52, W - 32, 36);
+    ctx.strokeStyle = '#9AA9CB'; ctx.lineWidth = 1; ctx.strokeRect(16, H - 52, W - 32, 36);
+    ctx.fillStyle = '#001440'; ctx.font = '700 14px "Consolas", "Noto Sans TC", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('2/3·d 閉合箍筋區 = ' + fmt(r.ahZone, 1) + ' cm  ｜  承壓板 ' + fmt(r.bp, 0) + '×' + fmt(r.lp, 0) + ' cm  ｜  綜合判定：' + (r.allOk ? 'PASS 合格' : 'NG 待調整'), W / 2, H - 29);
+  }
+
+  // =========================================================================
+  // 正式結構計算書產生器（2×2 四象限摘要 + 檢核總表 + 雙 CAD 圖）
+  // =========================================================================
+  var HY_CORBEL_REPORT_CSS = [
+    'body { background:#eef1f6; color:#111316; font-family:"Noto Sans TC","Microsoft JhengHei","Segoe UI",sans-serif; }',
+    '.rep-toolbar { max-width:860px; margin:0 auto 14px; padding:10px 14px; background:#f3f5fa; color:#111316; border:1px solid #9aa9cb; border-bottom:2px solid #002060; border-radius:4px; }',
+    '.rep-toolbar button { background:#002060; color:#fff; border:1px solid #001440; border-radius:3px; font-weight:600; }',
+    '.rep-paper { max-width:860px; border-top:5px solid #002060; box-shadow:0 4px 18px rgba(0,20,64,0.10); }',
+    '.rep-header { border-bottom:3px double #002060; padding:4px 0 12px; margin-bottom:14px; }',
+    '.rep-header::before { content:"弘一工程顧問有限公司　結構工程計算書 ｜ HONG-YI ENGINEERING CONSULTANTS"; display:block; font-size:10.5px; font-weight:700; letter-spacing:0.12em; color:#2e4c94; margin-bottom:6px; }',
+    '.rep-header h1 { font-family:"Noto Serif TC","PMingLiU","Songti TC",Georgia,serif; color:#001440; letter-spacing:0.08em; font-weight:700; font-size:24px; }',
+    '.rep-header .sub { color:#2e4c94; font-weight:600; letter-spacing:0.04em; font-size:12px; }',
+    '.rep-meta { background:#f8f9fc; border:1px solid #9aa9cb; border-left:4px solid #002060; border-radius:2px; padding:9px 12px; font-variant-numeric:tabular-nums; }',
+    '.rep-meta b { color:#002060; }',
+    '.rep-paper .rep-block > h3 { background:#f3f5fa; color:#001440; border-left:4px solid #002060; border-bottom:1px solid #c9d3e6; padding:5px 10px; font-weight:700; }',
+    '.rep-input th, .rep-check th { background:#e9eef7; color:#001440; border-color:#8a99b5; }',
+    '.rep-input td, .rep-check td { border-color:#b4bfd4; }',
+    '.rep-sealed-content { display:flex; flex-wrap:wrap; column-gap:12px; align-items:stretch; }',
+    '.rep-sealed-content > * { flex:1 0 100%; min-width:0; box-sizing:border-box; }',
+    '.rep-sealed-content > .rep-block:has(> table.rep-input) { flex:1 1 calc(50% - 6px); max-width:calc(50% - 6px); margin:5px 0 6px; break-inside:avoid-page; page-break-inside:avoid; }',
+    '.rep-sealed-content > .rep-block:has(> table.rep-input) > h3 { font-size:12px; padding:3px 8px; margin:0 0 4px; }',
+    'table.rep-input { font-size:11px; }',
+    '.rep-input th { width:32%; padding:3px 6px; white-space:nowrap; }',
+    '.rep-input td { padding:3px 6px; }',
+    '.rep-check td.value { font-family:"Consolas","Noto Sans TC",monospace; font-variant-numeric:tabular-nums; }',
+    '.rep-check tr.ok td.judge { color:#1f7a4d; background:#f2faf5; font-family:"Consolas",sans-serif; }',
+    '.rep-check tr.ng td.judge { color:#c00000; background:#fdf2f2; font-family:"Consolas",sans-serif; }',
+    '.rep-diagrams-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }',
+    '.rep-diagram { border:1px solid #9aa9cb; background:#ffffff; padding:8px; width:auto !important; }',
+    '.rep-diagram-title { color:#002060; font-weight:700; font-size:12px; margin-bottom:6px; border-bottom:1px solid #e2e8f0; padding-bottom:4px; }',
+    '@media (max-width: 720px) { .rep-diagrams-grid { grid-template-columns:1fr; } .rep-sealed-content > .rep-block:has(> table.rep-input) { flex:1 0 100%; max-width:100%; } }',
+    '@media print { body { background:#fff; } .rep-paper { border-top:none; box-shadow:none; max-width:none; } .rep-header { border-bottom:2.5pt double #002060; } }'
+  ].join('\n');
+
+  try {
+    if (globalThis.RCReportUtils && typeof globalThis.RCReportUtils.openReportDocument === 'function') {
+      var origUtils = globalThis.RCReportUtils;
+      var origOpenDoc = origUtils.openReportDocument;
+      globalThis.RCReportUtils = Object.freeze(Object.assign({}, origUtils, {
+        openReportDocument: function (reportHtml, hostWindow, features, onLoad) {
+          var enh = String(reportHtml || '');
+          if (enh.includes('</head>') && !enh.includes('id="hyCorbelReportStyle"')) {
+            enh = enh.replace('</head>', '<style id="hyCorbelReportStyle">\n' + HY_CORBEL_REPORT_CSS + '\n</style>\n</head>');
+          }
+          return origOpenDoc.call(origUtils, enh, hostWindow, features, onLoad);
+        }
+      }));
+    }
+  } catch (e) {}
+
+  function buildCorbelReport() {
+    calcCorbel();
+    var r = window.corbelLast;
+    if (!r) return;
+    var proj = typeof getProjectInfo === 'function' ? getProjectInfo('proj') : {};
+    var muName = ({ monolithic: '一體澆置', roughened: '粗糙面', unroughened: '未鑿毛' })[r.muType];
+    var c1 = document.createElement('canvas'); c1.width = 840; c1.height = 560; drawCorbelElevation(c1, r);
+    var c2 = document.createElement('canvas'); c2.width = 840; c2.height = 560; drawCorbelSection(c2, r);
+
+    openReport({
+      title: r.mode === 'check' ? '鋼筋混凝土牛腿結構檢核計算書' : '鋼筋混凝土牛腿設計計算書',
+      subtitle: r.mode === 'check' ? 'RC Corbel / Bracket Structural Check Report' : 'RC Corbel / Bracket Design Report',
+      outputSource: { tool: 'RC 牛腿設計／檢核', version: 'V1.0 Pro' },
+      textExport: true,
+      project: proj,
+      summary: { ok: r.allOk, text: r.allOk ? '✓ 全部檢核項目符合 112 混凝土規範 §16.5 / §22.9' : '✗ 部分項目未達規範要求，請調整斷面或配筋' },
+      inputs: [
+        {
+          group: '幾何與支承尺寸',
+          items: [
+            { label: '斷面 b × h', value: fmt(r.b, 0) + ' × ' + fmt(r.h, 0) + ' cm（d=' + fmt(r.d, 2) + '）', unit: '' },
+            { label: '剪跨與外端深', value: 'av=' + fmt(r.av, 0) + ' ｜ he=' + fmt(r.he, 0) + ' ｜ ℓc=' + fmt(r.lc, 0) + ' cm', unit: '' },
+            { label: '承壓板 bp × ℓp', value: fmt(r.bp, 0) + ' × ' + fmt(r.lp, 0) + ' cm（A1=' + fmt(r.A1, 0) + ' cm²）', unit: '' }
+          ]
+        },
+        {
+          group: '材料與介面',
+          items: [
+            { label: "混凝土 fc'", value: fmt(r.fc, 0) + ' kgf/cm²（λ=' + fmt(r.lambda, 2) + '）', unit: '' },
+            { label: '鋼筋強度 fy', value: fmt(r.fy, 0) + ' kgf/cm²（cover=' + fmt(r.cover, 1) + ' cm）', unit: '' },
+            { label: '剪摩擦介面', value: muName + '（μ=' + fmt(r.mu, 2) + '）', unit: '' }
+          ]
+        },
+        {
+          group: '牛腿配筋配置',
+          items: [
+            { label: '主受拉筋 Asc', value: r.nAsc + '-' + r.ascBar + '（As=' + fmt(r.AscProv, 2) + ' cm²）', unit: '' },
+            { label: '水平閉合箍 Ah', value: r.nAh + ' 層 ' + r.ahBar + '（2肢/層，Ah=' + fmt(r.AhProv, 2) + ' cm²）', unit: '' },
+            { label: '箍筋配置深度', value: '2/3·d = ' + fmt(r.ahZone, 1) + ' cm（間距約 ' + fmt(r.shSugg, 1) + ' cm）', unit: '' }
+          ]
+        },
+        {
+          group: '設計外力（因數化）',
+          items: [
+            { label: '垂直剪力 Vu', value: fmt(r.Vu_tf, 2), unit: 'tf' },
+            { label: '水平拉力 Nuc', value: fmt(r.Nuc_tf, 2) + (r.enforceMinNuc ? '（含 0.2Vu 下限）' : ''), unit: 'tf' },
+            { label: '柱面彎矩 Mu', value: fmt(r.Mu_tfm, 2), unit: 'tf·m' }
+          ]
+        }
+      ],
+      diagrams: [
+        { title: '圖 1　RC 牛腿立面配筋與壓拉桿力流詳圖', dataURL: c1.toDataURL('image/png'), caption: 'av/d=' + fmt(r.avOverD, 2) + ' ｜ 主筋 ' + r.nAsc + '-' + r.ascBar + ' ｜ 水平箍 ' + r.nAh + '層-' + r.ahBar, width: '48%' },
+        { title: '圖 2　支承柱面斷面配筋與剪摩擦介面詳圖', dataURL: c2.toDataURL('image/png'), caption: 'b×h=' + fmt(r.b, 0) + '×' + fmt(r.h, 0) + ' cm ｜ φVn,max=' + fmt(r.phiVnMax_tf, 1) + ' tf ｜ φBn=' + fmt(r.phiBn_tf, 1) + ' tf', width: '48%' }
+      ],
+      checks: [
+        {
+          group: '結構檢核總表（112 規範 §16.5 / §22.9 / §22.8）',
+          items: [
+            { label: '剪跨比 av/d ≤ 1.0', formula: 'av / d ≤ 1.00', sub: fmt(r.av, 1) + ' / ' + fmt(r.d, 2), value: fmt(r.avOverD, 3), unit: '', ok: r.okAvD, note: '§16.5.1.1' },
+            { label: '外端深度 he ≥ 0.5d', formula: 'he ≥ 0.5·d', sub: fmt(r.he, 1) + ' ≥ ' + fmt(0.5 * r.d, 2) + ' cm', value: fmt(r.he, 1), unit: 'cm', ok: r.okHe, note: '§16.5.2.2' },
+            { label: '斷面剪力上限 φVn,max', formula: 'Vu / φVn,max ≤ 1.00', sub: fmt(r.Vu_tf, 2) + ' / ' + fmt(r.phiVnMax_tf, 2) + ' tf', value: fmt(r.Vu_tf / r.phiVnMax_tf, 2), unit: 'D/C', ok: r.okVnMax, note: '§16.5.2.4' },
+            { label: '主受拉鋼筋 Asc', formula: 'Asc ≥ max(Af+An, 2/3Avf+An, As,min)', sub: fmt(r.AscProv, 2) + ' ≥ ' + fmt(r.AscReq, 2) + ' cm²（' + r.ctrlLabel + '）', value: fmt(r.AscReq / r.AscProv, 2), unit: 'D/C', ok: r.okAsc, note: r.nAsc + '-' + r.ascBar },
+            { label: '水平閉合箍筋 Ah', formula: 'Ah ≥ 0.5·(Asc,req − An)', sub: fmt(r.AhProv, 2) + ' ≥ ' + fmt(r.AhReq, 2) + ' cm²（2/3d=' + fmt(r.ahZone, 1) + ' cm 內）', value: fmt(r.AhProv > 0 ? r.AhReq / r.AhProv : 0, 2), unit: 'D/C', ok: r.okAh, note: r.nAh + '層-' + r.ahBar },
+            { label: '支承承壓強度 φbBn', formula: 'Vu / (0.65×0.85·fc\'·A1) ≤ 1.00', sub: fmt(r.Vu_tf, 2) + ' / ' + fmt(r.phiBn_tf, 2) + ' tf', value: fmt(r.Vu_tf / r.phiBn_tf, 2), unit: 'D/C', ok: r.okBear, note: '§22.8.3.2' }
+          ]
+        }
+      ],
+      steps: $('showSteps').checked ? [{ group: '112 規範 §16.5 / §22.9 詳細算式', body: buildCorbelStepsText(r) }] : [],
+      notes: [
+        '規範依據：112 年混凝土結構設計規範第 16.5 章（托架與牛腿）、第 22.9 章（剪摩擦）與第 22.8 章（承壓）。',
+        '前端錨定構造（§16.5.6.3）：主受拉鋼筋 Asc 於牛腿外端須焊接同號數以上之橫向錨定鋼筋、焊於承壓角鋼或形成水平封閉環，以確保完全伸展。',
+        '柱內伸展：主受拉鋼筋伸入支承柱內須滿足標準彎鉤或直線伸展長度 ℓdh / ℓd 要求。'
+      ]
+    });
+  }
+
+  // Event bindings
+  document.querySelectorAll('.mode-btn').forEach(function (b) {
+    b.addEventListener('click', function () { setMode(b.dataset.mode); });
+  });
+  document.querySelectorAll('.hy-cad-tab[data-cb-cad-view]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var mode = btn.getAttribute('data-cb-cad-view') || 'dual';
+      document.querySelectorAll('.hy-cad-tab[data-cb-cad-view]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      $('hyCbCadGrid').classList.toggle('is-dual', mode === 'dual');
+      $('hyCbCadElevFrame').style.display = (mode === 'sec') ? 'none' : '';
+      $('hyCbCadSecFrame').style.display = (mode === 'elev') ? 'none' : '';
+    });
+  });
+  document.querySelectorAll('input, select').forEach(function (el) {
+    if (el.id && el.id.startsWith('proj')) return;
+    el.addEventListener('input', calcCorbel);
+    el.addEventListener('change', calcCorbel);
+  });
+  $('btnCalc').addEventListener('click', calcCorbel);
+  $('btnReport').addEventListener('click', buildCorbelReport);
+
+  window.addEventListener('load', function () { setMode('design'); });
+})();
+</script>
+</body>
+</html>

@@ -104,6 +104,20 @@ function buildManifest(homeSource) {
     };
   });
 
+  const previewTools = extractLiteral(homeSource, 'previewTools').map(tool => {
+    if (!tool.file || !['rc', 'steel'].includes(tool.family)) {
+      throw new Error(`Invalid preview tool: ${tool.href}`);
+    }
+    return {
+      route: tool.href,
+      file: toRepoFile(tool.file),
+      title: tool.title,
+      version: tool.version,
+      state: 'preview',
+      stateLabel: '試用／初估',
+      family: tool.family,
+    };
+  });
   const usedFamilies = new Set(manifestTools.map(tool => tool.family));
   const families = FAMILY_ORDER.filter(id => usedFamilies.has(id)).map(id => {
     if (FAMILY_PAGES[id]) return { id, label: FAMILY_PAGES[id].label, file: FAMILY_PAGES[id].file };
@@ -112,7 +126,7 @@ function buildManifest(homeSource) {
     return { id, label, file: `${HOME_FILE}?category=${id}` };
   });
 
-  return { version: 1, generatedBy: GENERATED_BY, home: HOME_FILE, families, tools: manifestTools };
+  return { version: 1, generatedBy: GENERATED_BY, home: HOME_FILE, families, tools: manifestTools, previewTools };
 }
 
 // 執行期只需要這些欄位；categories／memberSystem 留在清冊 JSON 供建置與測試使用。
@@ -121,6 +135,7 @@ function runtimeProjection(manifest) {
     version: manifest.version,
     home: manifest.home,
     families: manifest.families.map(family => ({ id: family.id, label: family.label, file: family.file })),
+    previewTools: manifest.previewTools,
     tools: manifest.tools.map(tool => ({
       route: tool.route,
       file: tool.file,

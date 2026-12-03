@@ -532,16 +532,18 @@ async function assertCleanRouteSamples(base, request) {
   }
 }
 
-function homeCleanRoutes(homeJs) {
+function homeCleanRoutes(homeJs, homeHtml) {
   const routes = [...homeJs.matchAll(/\bhref:\s*['"](\/[^'"]+)['"]/g)].map(match => match[1]);
+  const previewRoutes = [...homeHtml.matchAll(/\bdata-preview-route="(\/[a-z0-9-]+)"/g)].map(match => match[1]);
+  routes.push(...previewRoutes);
   const uniqueRoutes = [...new Set(routes)];
   assert.ok(uniqueRoutes.length >= 40, `home.js should expose the complete clean-route inventory, got ${uniqueRoutes.length}`);
   assert.equal(uniqueRoutes.length, routes.length, 'home.js clean routes should be unique');
   return uniqueRoutes;
 }
 
-async function assertAllHomeCleanRoutes(base, homeJs, request) {
-  const routes = homeCleanRoutes(homeJs);
+async function assertAllHomeCleanRoutes(base, homeJs, homeHtml, request) {
+  const routes = homeCleanRoutes(homeJs, homeHtml);
   let generatedCount = 0;
   let directCount = 0;
   for (const source of routes) {
@@ -575,10 +577,10 @@ async function assertPrivateBoundary(base, request = fetchResponse) {
   }
 }
 
-async function assertRouteCoverage(base, homeJs, request) {
+async function assertRouteCoverage(base, homeJs, homeHtml, request) {
   await assertPublicRouteSamples(base, homeJs, request);
   await assertCleanRouteSamples(base, request);
-  return assertAllHomeCleanRoutes(base, homeJs, request);
+  return assertAllHomeCleanRoutes(base, homeJs, homeHtml, request);
 }
 
 async function checkStagedRoutes(siteRoot) {
@@ -596,7 +598,8 @@ async function checkStagedRoutes(siteRoot) {
     return new Response(fs.readFileSync(file));
   };
   const homeJs = await fetchText(liveUrl(base, '結構工具箱/assets/home/home.js'), stagedResponse);
-  const routeCounts = await assertRouteCoverage(base, homeJs, stagedResponse);
+  const homeHtml = await fetchText(liveUrl(base, '結構工具箱/index.html'), stagedResponse);
+  const routeCounts = await assertRouteCoverage(base, homeJs, homeHtml, stagedResponse);
   await assertPrivateBoundary(base, stagedResponse);
   return routeCounts;
 }
@@ -1059,7 +1062,7 @@ async function main() {
     'report readiness preflight sourcePath'
   );
 
-  const cleanRouteCounts = await assertRouteCoverage(base, homeJs);
+  const cleanRouteCounts = await assertRouteCoverage(base, homeJs, homeHtml);
   if (!allowLocalOutput()) {
     await assertOldOutputNotRequired(base);
   }

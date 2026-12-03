@@ -228,7 +228,9 @@
   // 這些舊版檔讀入後一律揭露計算定義變更，即使摘要判定未翻轉也不得靜默換值。
   const BAR_CENTER_DEFINITION_CHANGED_VERSIONS = Object.freeze(['V3.2', 'V3.3']);
   const BAR_CENTER_DEFINITION_NOTICE = '計算定義已變更（主筋中心改為量至箍筋外緣：保護層＋箍筋直徑＋主筋直徑/2），P-M、剪力有效深度與 Mpr／Ve 等結果與舊版不同';
-  const COLUMN_PROJECT_STORAGE_KEY = 'rc.column.project.draft';
+  const columnPreview = document.body?.hasAttribute?.('data-rc-preview') === true;
+  const COLUMN_PROJECT_STORAGE_KEY = columnPreview ? 'rc.column.preview.draft' : 'rc.column.project.draft';
+  const COLUMN_PROJECT_TOOL = columnPreview ? 'rc-column-pro' : 'rc-column';
   const COLUMN_PROJECT_EXCLUDED_IDS = new Set(['columnProjectFile']);
   let columnReviewResolutions = [];
   const BEAM_COLUMN_JOINT_SCHEMA = 'rc-beam-column-joint-v1';
@@ -419,7 +421,7 @@
     const bannerText = $('bannerStatus')?.textContent?.replace(/\s+/g, ' ').trim() || '';
     const payload = {
       schema: COLUMN_PROJECT_SCHEMA,
-      tool: 'rc-column',
+      tool: COLUMN_PROJECT_TOOL,
       toolTitle: '柱 Column 設計／檢核',
       appVersion: 'V3.6',
       savedAt: new Date().toISOString(),
@@ -463,7 +465,7 @@
     // V3.2／V3.3 舊檔：以原版本驗證存檔指紋後依 V3.4 重新計算；版本正規化與舊版判定見 shared/project-replay.js
     const payload = window.RCProjectReplay.validateLegacyProjectSource(raw, {
       expectedSchema: COLUMN_PROJECT_SCHEMA,
-      expectedToolId: 'rc-column',
+      expectedToolId: COLUMN_PROJECT_TOOL,
       expectedVersion: 'V3.6',
       legacyVersions: LEGACY_REPLAY_VERSIONS,
       sourceKey: 'fields',

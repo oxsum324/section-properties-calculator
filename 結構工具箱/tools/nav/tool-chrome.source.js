@@ -56,14 +56,15 @@
     try { rootPath = decodePath(new URL('.', script.src).pathname); } catch (error) { return null; }
     const pagePath = decodePath(window.location.pathname);
     const relative = pagePath.startsWith(rootPath) ? pagePath.slice(rootPath.length) : '';
-    const exact = relative && manifest.tools.find(tool => tool.file === relative);
+    const allTools = manifest.tools.concat(manifest.previewTools || []);
+    const exact = relative && allTools.find(tool => tool.file === relative || tool.file === `${relative}.html`);
     if (exact) return exact;
-    const bySuffix = manifest.tools
+    const bySuffix = allTools
       .filter(tool => pagePath.endsWith(`/${tool.file}`))
       .sort((left, right) => right.file.length - left.file.length)[0];
     if (bySuffix) return bySuffix;
     // 本機 serve-local 與 vercel rewrite 會把 /section 這類路由直接改寫成檔案，路徑不含檔名時以路由比對。
-    if (relative && !relative.includes('/')) return manifest.tools.find(tool => tool.route === `/${relative}`) || null;
+    if (relative && !relative.includes('/')) return allTools.find(tool => tool.route === `/${relative}`) || null;
     return null;
   }
 

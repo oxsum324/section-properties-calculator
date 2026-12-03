@@ -14,7 +14,7 @@ const escape = value => String(value).replace(/[&<>"']/g, ch => ({ '&':'&amp;', 
 function generatedFragments(source) {
   const end = source.indexOf('  const state = {');
   if (end < 0) throw new Error('找不到首頁資料與互動的分界。');
-  const { categories, categoryIcons, categoryAllIcon, tools } = vm.runInNewContext(source.slice(0, end) + '\nreturn { categories, categoryIcons, categoryAllIcon, tools }; })();', {}, { timeout: 1000 });
+  const { categories, categoryIcons, categoryAllIcon, tools, previewTools } = vm.runInNewContext(source.slice(0, end) + '\nreturn { categories, categoryIcons, categoryAllIcon, tools, previewTools }; })();', {}, { timeout: 1000 });
   const count = category => category.id === 'all' ? tools.length : tools.filter(tool => tool.categories.includes(category.id)).length;
   const overview = categories.map(category => {
     const isAll = category.id === 'all';
@@ -23,11 +23,20 @@ function generatedFragments(source) {
       : `<span class="category-icon category-icon--${escape(category.icon)}" aria-hidden="true">${categoryIcons[category.icon] || ''}<span class="icon-mark">${escape(category.mark)}</span></span>`;
     return `<button type="button" class="category-card${isAll ? ' category-card--all is-active' : ''}" data-category-id="${escape(category.id)}" aria-label="篩選 ${escape(category.label)}" aria-pressed="${isAll}" disabled>${icon}<div class="category-card__body"><strong>${escape(category.label)}<span>${count(category)}</span></strong><p>${escape(category.summary)}</p></div></button>`;
   }).join('');
-  return { overview };
+  const groups = new Map();
+  for (const preview of previewTools) {
+    if (!groups.has(preview.component)) groups.set(preview.component, []);
+    groups.get(preview.component).push(preview);
+  }
+  const previews = Array.from(groups, ([component, entries]) => {
+    const links = entries.map(item => `<li><a href="${escape(item.file)}" data-preview-route="${escape(item.href)}" data-member="${escape(item.family)}">${escape(item.title)}</a></li>`).join('');
+    return `<div><strong>${escape(component)}</strong><ul>${links}</ul></div>`;
+  }).join('');
+  return { overview, previews };
 }
 function update(source, html) {
   const fragments = generatedFragments(source);
-  for (const [id, className, fragment] of [['categoryOverview','category-grid',fragments.overview]]) {
+  for (const [id, className, fragment] of [['categoryOverview','category-grid',fragments.overview], ['toolPreviewList','tool-preview__list',fragments.previews]]) {
     const marker = `<!-- home-initial:${id}:start -->`;
     const endMarker = `<!-- home-initial:${id}:end -->`;
     const generated = `${marker}<div id="${id}" class="${className}">${fragment}</div>${endMarker}`;

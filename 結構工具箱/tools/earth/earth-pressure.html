@@ -11,102 +11,264 @@
 <link rel="stylesheet" href="../../core/style.css">
 <link rel="stylesheet" href="../../core/direct-print-boundary.css">
 <link rel="stylesheet" href="../../core/report-readiness.css">
+<link rel="stylesheet" href="../../assets/hy/tool-ui-collapsible.css">
+<link rel="stylesheet" href="../../core/tool-shell.css">
 <style>
-  .badge-v { display:inline-block; margin-left:8px; padding:2px 8px; border-radius:10px;
-    background:#fef3c7; color:#92400e; font-size:0.58em; font-weight:800; vertical-align:middle; }
-  .header-links { display:flex; gap:8px 12px; flex-wrap:wrap; align-items:center; margin-top:8px; font-size:0.86em; }
-  .header-links a { color:#fff; text-decoration:none; opacity:0.95; }
+  .badge-v {
+    display:inline-flex; align-items:center; margin-left:10px; padding:2px 9px;
+    border-radius:var(--radius-sm); background:rgba(255,255,255,0.14);
+    border:1px solid rgba(255,255,255,0.34); color:var(--fg-on-navy);
+    font-family:var(--font-mono-tc); font-size:0.56em; font-weight:700;
+    letter-spacing:0.04em; vertical-align:middle;
+  }
+  .header-links { display:flex; gap:8px 12px; flex-wrap:wrap; align-items:center; margin-top:8px; font-size:0.84em; }
+  .header-links a { color:var(--fg-on-navy); text-decoration:none; opacity:0.92; }
   .header-links a:hover { text-decoration:underline; opacity:1; }
-  .hero-strip { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
-  .hero-chip { display:inline-flex; align-items:center; min-height:32px; padding:6px 12px; border-radius:999px;
-    background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.28); color:#fff; font-size:0.82em; font-weight:800; }
-  .earth-shell { display:grid; grid-template-columns:minmax(320px, 0.95fr) minmax(420px, 1.25fr); gap:18px; align-items:start; }
-  .earth-form-stack { display:grid; gap:18px; }
-  .earth-result-stack { display:grid; gap:18px; position:sticky; top:18px; }
+  .hero-strip { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .hero-chip {
+    display:inline-flex; align-items:center; min-height:26px; padding:3px 10px;
+    border-radius:var(--radius-sm); background:rgba(255,255,255,0.10);
+    border:1px solid rgba(255,255,255,0.24); color:var(--fg-on-navy);
+    font-size:0.78em; font-weight:600; letter-spacing:0.03em;
+  }
+  .earth-shell { display:grid; grid-template-columns:minmax(320px, 0.94fr) minmax(420px, 1.26fr); gap:18px; align-items:start; }
+  .earth-form-stack { display:grid; gap:14px; }
+  .earth-result-stack { display:grid; gap:14px; position:sticky; top:16px; }
+  .earth-form-stack .card,
+  .earth-result-stack .card {
+    border:1px solid var(--border-default);
+    border-radius:var(--radius-lg);
+    box-shadow:var(--shadow-sm);
+    margin-bottom:0;
+  }
+  .earth-form-stack .card h2,
+  .earth-result-stack .card h2 {
+    font-size:0.98em;
+    letter-spacing:0.02em;
+    border-bottom:1px solid var(--border-strong);
+    border-left:4px solid var(--hy-navy);
+    padding:2px 0 8px 10px;
+    margin-bottom:14px;
+    color:var(--hy-navy);
+  }
   .case-actions,
   .output-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .case-actions { flex:1 1 180px; justify-content:flex-end; margin-left:auto; }
   .case-actions .btn-secondary {
     flex:0 1 128px;
     width:auto;
-    min-height:40px;
+    min-height:38px;
     margin-top:0;
-    padding:8px 12px;
+    padding:7px 11px;
     justify-content:center;
+    font-size:0.86em;
   }
-  .action-card { border-top:3px solid var(--primary); }
+  .input-table-scroll { overflow-x:auto; }
+  #layerTable { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  #layerTable th, #layerTable td {
+    border:1px solid var(--border-strong); padding:5px 6px; text-align:center; font-size:0.82em;
+  }
+  #layerTable th {
+    background:var(--hy-navy-50); color:var(--hy-navy); font-weight:700;
+  }
+  #layerTable tbody tr:nth-child(even) { background:var(--bg-page); }
+  #layerTable .lyr-idx { font-weight:700; color:var(--hy-navy-500); font-family:var(--font-mono); }
+  #layerTable input, #layerTable select {
+    width:100%; box-sizing:border-box; font-size:0.94em; padding:3px 5px;
+    border:1px solid var(--border-strong); border-radius:var(--radius-sm);
+    font-family:var(--font-mono-tc);
+  }
+  #layerTable .lyr-del {
+    cursor:pointer; color:var(--hy-danger); background:none; border:none; font-weight:700; padding:2px 6px;
+  }
+  .action-card { border-top:3px solid var(--hy-navy); }
   .output-actions { margin-top:10px; }
   .output-actions .btn-calc,
   .output-actions .btn-print,
   .output-actions .btn-secondary {
     width:auto;
-    min-height:48px;
+    min-height:46px;
     margin-top:0;
     justify-content:center;
   }
-  .output-actions .btn-calc { flex:2 1 220px; }
+  .output-actions .btn-calc { flex:2 1 210px; }
   .output-actions .btn-print,
-  .output-actions .btn-secondary { flex:1 1 150px; }
-  .scope-box { padding:12px 14px; border-radius:10px; background:#fffbeb; border:1px solid #fcd34d; color:#78350f; font-size:0.84em; line-height:1.75; }
-  .scope-box strong { color:#92400e; }
-  .model-summary { margin-top:12px; }
-  input:disabled, select:disabled { background:#f1f5f9; color:#64748b; cursor:not-allowed; }
-  .tool-meta { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-  .tool-meta span { display:inline-flex; align-items:center; min-height:24px; padding:3px 8px; border-radius:999px; background:#fef3c7; color:#92400e; font-size:0.78em; font-weight:800; }
+  .output-actions .btn-secondary { flex:1 1 145px; }
+  .scope-box {
+    padding:11px 13px; border-radius:var(--radius-md);
+    background:var(--hy-warning-100);
+    border:1px solid color-mix(in srgb, var(--hy-warning) 42%, var(--bg-surface));
+    border-left:4px solid var(--hy-warning);
+    color:var(--hy-warning-ink); font-size:0.83em; line-height:1.7;
+  }
+  .scope-box strong { color:var(--hy-warning-ink); }
+  .model-summary {
+    margin-top:12px; padding:11px 13px; border-radius:var(--radius-md);
+    background:var(--hy-navy-50); border:1px solid var(--hy-navy-100);
+    border-left:4px solid var(--hy-navy); color:var(--fg-1);
+    font-size:0.83em; line-height:1.7;
+  }
+  .model-summary strong { color:var(--hy-navy); }
+  .model-summary__line { display:block; margin-top:3px; color:var(--fg-2); }
+  .model-summary__line:first-child { margin-top:0; color:var(--fg-1); }
+  input:disabled, select:disabled { background:var(--bg-subtle); color:var(--fg-disabled); cursor:not-allowed; }
+  .form-group input[type="number"] { font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+  .tool-meta { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .tool-meta span {
+    display:inline-flex; align-items:center; min-height:22px; padding:2px 8px;
+    border-radius:var(--radius-sm); background:var(--bg-surface);
+    border:1px solid color-mix(in srgb, var(--hy-warning) 45%, var(--bg-surface));
+    color:var(--hy-warning-ink); font-family:var(--font-mono-tc); font-size:0.76em; font-weight:700;
+  }
+  .banner-status {
+    padding:12px 14px; border-radius:var(--radius-md); font-weight:800; font-size:0.98em;
+    letter-spacing:0.02em; display:flex; align-items:center; justify-content:space-between; gap:10px;
+    border:1px solid var(--border-strong); border-left:5px solid var(--hy-navy);
+    background:var(--bg-page); color:var(--fg-1);
+  }
+  .banner-status.ok {
+    background:var(--hy-success-100); border-color:color-mix(in srgb, var(--hy-success) 38%, var(--bg-surface));
+    border-left-color:var(--hy-success); color:var(--hy-success);
+  }
+  .banner-status.warn {
+    background:var(--hy-warning-100); border-color:color-mix(in srgb, var(--hy-warning) 42%, var(--bg-surface));
+    border-left-color:var(--hy-warning); color:var(--hy-warning-ink);
+  }
+  .banner-status.fail {
+    background:var(--hy-danger-100); border-color:color-mix(in srgb, var(--hy-danger) 38%, var(--bg-surface));
+    border-left-color:var(--hy-danger); color:var(--hy-danger);
+  }
+  .banner-key {
+    display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:10px;
+  }
+  .banner-key .k {
+    border:1px solid var(--border-default); border-top:2px solid var(--hy-navy-300);
+    border-radius:var(--radius-md); background:var(--bg-page); padding:8px 10px; min-width:0;
+  }
+  .banner-key .k.ok { border-top-color:var(--hy-success); }
+  .banner-key .k.warn { border-top-color:var(--hy-warning); }
+  .banner-key .k.fail { border-top-color:var(--hy-danger); background:var(--hy-danger-100); }
+  .banner-key .k-label {
+    display:block; font-size:0.74em; font-weight:700; color:var(--fg-3);
+    letter-spacing:0.03em; margin-bottom:2px;
+  }
+  .banner-key .k-val {
+    display:block; font-family:var(--font-mono-tc); font-size:0.86em; font-weight:800;
+    color:var(--fg-1); font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+  }
   .metric-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
-  .metric { border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; padding:10px 12px; min-height:72px; }
-  .metric .label { display:block; font-size:0.78em; color:var(--text-light); margin-bottom:4px; line-height:1.45; }
-  .metric .value { font-weight:800; color:#0f172a; font-family:'Consolas',monospace; overflow-wrap:anywhere; }
-  .metric.ok { border-left:4px solid var(--accent); }
-  .metric.warn { border-left:4px solid var(--warn); }
-  .metric.fail { border-left:4px solid var(--danger); }
+  .metric {
+    border:1px solid var(--border-default); border-radius:var(--radius-md);
+    background:var(--bg-page); padding:10px 12px; min-height:76px;
+    border-left:4px solid var(--hy-navy);
+  }
+  .metric__head { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px; }
+  .metric .label { display:block; font-size:0.77em; font-weight:700; color:var(--fg-3); letter-spacing:0.02em; line-height:1.35; }
+  .metric .value {
+    display:block; font-weight:800; font-size:1.02em; color:var(--fg-1);
+    font-family:var(--font-mono-tc); font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+  }
+  .metric.ok { border-left-color:var(--hy-success); }
+  .metric.warn { border-left-color:var(--hy-warning); }
+  .metric.fail { border-left-color:var(--hy-danger); background:color-mix(in srgb, var(--hy-danger-100) 45%, var(--bg-surface)); }
+  .eng-pill {
+    display:inline-flex; align-items:center; justify-content:center;
+    padding:1px 7px; border-radius:var(--radius-sm);
+    font-family:var(--font-mono-tc); font-size:0.72em; font-weight:800;
+    letter-spacing:0.04em; white-space:nowrap; flex:0 0 auto;
+  }
+  .eng-pill.ok { background:var(--hy-success-100); color:var(--hy-success); border:1px solid color-mix(in srgb, var(--hy-success) 35%, var(--bg-surface)); }
+  .eng-pill.fail { background:var(--hy-danger-100); color:var(--hy-danger); border:1px solid color-mix(in srgb, var(--hy-danger) 35%, var(--bg-surface)); }
+  .eng-pill.info { background:var(--hy-navy-100); color:var(--hy-navy); border:1px solid var(--hy-navy-300); }
+  .eng-pill.warn { background:var(--hy-warning-100); color:var(--hy-warning-ink); border:1px solid color-mix(in srgb, var(--hy-warning) 42%, var(--bg-surface)); }
   .type-output { display:grid; gap:10px; }
-  .type-output__head { padding:12px 14px; border-radius:10px; background:#eef2ff; border:1px solid #c7d2fe; color:#1e1b4b; }
-  .type-output__head strong { display:block; margin-bottom:4px; color:#312e81; font-size:1.02em; }
-  .type-output__primary { margin-top:4px; font-family:'Consolas',monospace; font-weight:800; color:#0f172a; }
-  .type-output__grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
-  .type-output__item { min-height:92px; padding:10px 12px; border-radius:10px; border:1px solid #e2e8f0; background:#f8fafc; }
-  .type-output__item .k { display:block; margin-bottom:5px; color:#92400e; font-size:0.82em; font-weight:800; }
-  .type-output__item .v { display:block; color:#334155; font-size:0.84em; line-height:1.65; overflow-wrap:anywhere; }
+  .type-output__head {
+    padding:11px 13px; border-radius:var(--radius-md);
+    background:var(--hy-navy-50); border:1px solid var(--hy-navy-100);
+    border-left:4px solid var(--hy-navy); color:var(--fg-2); font-size:0.86em;
+  }
+  .type-output__head strong { display:block; margin-bottom:4px; color:var(--hy-navy); font-size:1.02em; }
+  .type-output__primary {
+    margin-top:6px; padding-top:6px; border-top:1px dashed var(--hy-navy-300);
+    font-family:var(--font-mono-tc); font-weight:800; color:var(--fg-1);
+    font-variant-numeric:tabular-nums;
+  }
+  .type-output__grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:9px; }
+  .type-output__item {
+    min-height:88px; padding:10px 11px; border-radius:var(--radius-md);
+    border:1px solid var(--border-default); border-top:2px solid var(--hy-navy-500);
+    background:var(--bg-page);
+  }
+  .type-output__item .k { display:block; margin-bottom:5px; color:var(--hy-navy); font-size:0.8em; font-weight:800; letter-spacing:0.02em; }
+  .type-output__item .v { display:block; color:var(--fg-2); font-size:0.82em; line-height:1.6; overflow-wrap:anywhere; }
   .diagram-card { overflow:hidden; }
-  .diagram-wrap { border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; padding:10px; }
+  .diagram-wrap {
+    border:1px solid var(--border-strong); border-radius:var(--radius-md);
+    background:var(--bg-surface); padding:8px;
+  }
   .pressure-diagram { display:block; width:100%; max-width:100%; height:auto; }
-  .pressure-diagram text { font-family:"Microsoft JhengHei",Arial,sans-serif; fill:#334155; font-size:13px; }
-  .pressure-diagram .small { font-size:11px; fill:#475569; }
-  .pressure-diagram .tiny { font-size:10px; fill:#475569; }
-  .pressure-diagram .label-strong { font-weight:800; fill:#0f172a; }
-  .pressure-diagram .label-panel { fill:#f8fafc; stroke:#e2e8f0; stroke-width:1; }
-  .pressure-diagram .wall { fill:#94a3b8; stroke:#475569; stroke-width:2; }
-  .pressure-diagram .wall-gravity { fill:#a8b2c1; }
-  .pressure-diagram .base { fill:#cbd5e1; stroke:#64748b; stroke-width:2; }
-  .pressure-diagram .toe-zone { fill:#e0f2fe; stroke:#7dd3fc; stroke-width:1; opacity:.72; }
-  .pressure-diagram .heel-zone { fill:#fef3c7; stroke:#fbbf24; stroke-width:1; opacity:.72; }
-  .pressure-diagram .soil { fill:#fef3c7; stroke:#d97706; stroke-width:1.4; }
-  .pressure-diagram .water { fill:#bae6fd; stroke:#0284c7; stroke-width:1.4; }
-  .pressure-diagram .surcharge { fill:#ddd6fe; stroke:#7c3aed; stroke-width:1.4; }
-  .pressure-diagram .arrow { stroke:#0f172a; stroke-width:2.2; marker-end:url(#arrowHead); fill:none; }
-  .pressure-diagram .load-arrow { stroke:#0f172a; stroke-width:2; marker-end:url(#arrowHead); fill:none; }
-  .pressure-diagram .dimension { stroke:#64748b; stroke-width:1.2; marker-start:url(#dimTick); marker-end:url(#dimTick); fill:none; }
-  .pressure-diagram .dimension-text { font-size:11px; fill:#334155; font-weight:700; }
-  .pressure-diagram .datum { stroke:#94a3b8; stroke-dasharray:4 4; stroke-width:1.2; }
-  .pressure-diagram .danger-line { stroke:#ef4444; stroke-width:1.6; }
-  .pressure-diagram .ok-line { stroke:#10b981; stroke-width:1.6; }
-  .pressure-diagram .reaction-fill { opacity:.92; }
-  .check-list { display:grid; gap:9px; }
-  .check-item { padding:10px 12px; border-radius:8px; background:#f8fafc; border-left:4px solid #cbd5e1; }
-  .check-item.ok { border-left-color:var(--accent); }
-  .check-item.warn { border-left-color:var(--warn); }
-  .check-item.fail { border-left-color:var(--danger); }
-  .check-item .k { display:block; color:var(--text-light); font-size:0.8em; font-weight:700; margin-bottom:2px; }
-  .check-item .v { display:block; color:var(--text); font-size:0.88em; line-height:1.6; }
-  .step-card { font-size:0.84em; line-height:1.8; color:#334155; }
-  .step-card .step-title { margin:10px 0 4px; font-weight:800; color:#92400e; }
-  .step-card code { font-family:'Consolas',monospace; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:1px 5px; }
-  .force-table { width:100%; border-collapse:collapse; font-size:0.84em; margin-top:8px; }
-  .force-table th, .force-table td { border:1px solid #e2e8f0; padding:6px 8px; text-align:right; }
-  .force-table th { background:#f8fafc; color:var(--primary); font-weight:700; text-align:center; }
-  .force-table td:first-child { text-align:left; color:var(--text-light); font-weight:700; }
-  .muted { color:var(--text-light); font-size:0.82em; line-height:1.65; }
+  .pressure-diagram text { font-family:var(--font-sans); fill:var(--fg-2); font-size:12.5px; }
+  .pressure-diagram .mono { font-family:var(--font-mono-tc); font-variant-numeric:tabular-nums; }
+  .pressure-diagram .small { font-size:11px; fill:var(--fg-2); }
+  .pressure-diagram .tiny { font-size:10px; fill:var(--fg-3); }
+  .pressure-diagram .label-strong { font-weight:800; fill:var(--hy-navy); }
+  .pressure-diagram .label-panel { fill:var(--bg-page); stroke:var(--border-strong); stroke-width:1; }
+  .pressure-diagram .wall { fill:url(#concreteHatch); stroke:var(--hy-navy); stroke-width:1.8; }
+  .pressure-diagram .wall-gravity { fill:url(#concreteHatch); stroke:var(--hy-navy); stroke-width:1.8; }
+  .pressure-diagram .base { fill:url(#concreteHatch); stroke:var(--hy-navy); stroke-width:1.8; }
+  .pressure-diagram .toe-zone { fill:var(--hy-navy-100); stroke:var(--hy-navy-300); stroke-width:1; opacity:.55; }
+  .pressure-diagram .heel-zone { fill:var(--hy-slate-100); stroke:var(--border-strong); stroke-width:1; opacity:.65; }
+  .pressure-diagram .soil { fill:var(--hy-warning-100); stroke:var(--hy-warning); stroke-width:1.5; }
+  .pressure-diagram .water { fill:var(--hy-navy-100); stroke:var(--hy-navy-500); stroke-width:1.5; }
+  .pressure-diagram .surcharge { fill:var(--hy-slate-100); stroke:var(--hy-navy-500); stroke-width:1.3; stroke-dasharray:3 2; }
+  .pressure-diagram .arrow { stroke:var(--hy-red); stroke-width:2.4; marker-end:url(#arrowHeadRed); fill:none; }
+  .pressure-diagram .load-arrow { stroke:var(--hy-navy); stroke-width:2; marker-end:url(#arrowHead); fill:none; }
+  .pressure-diagram .dimension { stroke:var(--fg-3); stroke-width:1.1; marker-start:url(#dimTick); marker-end:url(#dimTick); fill:none; }
+  .pressure-diagram .dimension-text { font-size:11px; fill:var(--fg-1); font-weight:700; font-family:var(--font-mono-tc); }
+  .pressure-diagram .datum { stroke:var(--border-strong); stroke-dasharray:4 3; stroke-width:1.1; }
+  .pressure-diagram .water-datum { stroke:var(--hy-navy-500); stroke-dasharray:5 3; stroke-width:1.3; }
+  .pressure-diagram .danger-line { stroke:var(--hy-danger); stroke-width:2; }
+  .pressure-diagram .ok-line { stroke:var(--hy-success); stroke-width:2; }
+  .pressure-diagram .reaction-fill { opacity:.88; }
+  .check-list { display:grid; gap:7px; }
+  .check-item {
+    display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+    padding:9px 12px; border-radius:var(--radius-md); background:var(--bg-page);
+    border:1px solid var(--border-default); border-left:4px solid var(--border-strong);
+  }
+  .check-item__body { min-width:0; flex:1 1 auto; }
+  .check-item.ok { border-left-color:var(--hy-success); }
+  .check-item.warn { border-left-color:var(--hy-warning); }
+  .check-item.fail { border-left-color:var(--hy-danger); background:color-mix(in srgb, var(--hy-danger-100) 40%, var(--bg-surface)); }
+  .check-item .k { display:block; color:var(--hy-navy); font-size:0.8em; font-weight:800; margin-bottom:2px; }
+  .check-item .v { display:block; color:var(--fg-2); font-size:0.85em; line-height:1.55; font-family:var(--font-mono-tc); font-variant-numeric:tabular-nums; }
+  .step-card { display:grid; gap:12px; font-size:0.84em; line-height:1.7; color:var(--fg-2); }
+  .step-block {
+    padding:10px 12px; border-radius:var(--radius-md);
+    background:var(--bg-page); border:1px solid var(--border-default);
+    border-left:3px solid var(--hy-navy-500);
+  }
+  .step-card .step-title {
+    margin:0 0 6px; font-weight:800; font-size:0.96em; color:var(--hy-navy);
+    letter-spacing:0.02em;
+  }
+  .step-eq {
+    display:block; margin:4px 0; padding:4px 8px;
+    background:var(--bg-surface); border:1px solid var(--border-default);
+    border-radius:var(--radius-sm); font-family:var(--font-mono-tc);
+    font-size:0.94em; color:var(--fg-1); font-variant-numeric:tabular-nums;
+    overflow-wrap:anywhere;
+  }
+  .step-eq.fail { color:var(--hy-danger); border-color:color-mix(in srgb, var(--hy-danger) 40%, var(--bg-surface)); background:var(--hy-danger-100); }
+  .force-table { width:100%; border-collapse:collapse; font-size:0.92em; margin-top:8px; background:var(--bg-surface); font-variant-numeric:tabular-nums; }
+  .force-table th, .force-table td { border:1px solid var(--border-strong); padding:6px 9px; text-align:right; font-family:var(--font-mono-tc); }
+  .force-table th { background:var(--hy-navy-50); color:var(--hy-navy); font-weight:700; text-align:center; font-family:var(--font-sans); }
+  .force-table td:first-child { text-align:left; color:var(--fg-2); font-weight:700; font-family:var(--font-sans); }
+  .force-table tr.total-row td {
+    background:var(--hy-navy-50); color:var(--hy-navy); font-weight:800;
+    border-top:2px solid var(--hy-navy);
+  }
+  .muted { color:var(--fg-3); font-size:0.79em; line-height:1.5; margin-top:3px; }
   @media (max-width:1080px) {
     .earth-shell { grid-template-columns:1fr; }
     .earth-result-stack { position:static; }
@@ -114,9 +276,10 @@
   @media (max-width:768px) {
     .header-links { font-size:0.82em; gap:4px 8px; }
     .header-links .sep { display:none; }
-    .hero-chip { font-size:0.76em; padding:5px 10px; }
-    .earth-shell, .earth-form-stack, .earth-result-stack { gap:14px; }
+    .hero-chip { font-size:0.74em; padding:3px 8px; }
+    .earth-shell, .earth-form-stack, .earth-result-stack { gap:12px; }
     .form-row, .metric-grid { grid-template-columns:1fr; }
+    .banner-key { grid-template-columns:repeat(2, minmax(0, 1fr)); }
     .type-output__grid { grid-template-columns:1fr; }
     .case-actions,
     .output-actions { flex-direction:column; align-items:stretch; width:100%; }
@@ -128,14 +291,15 @@
   }
   @media print {
     .page-only-report-status,
+    .page-only-tool-actions,
     .case-actions { display:none !important; }
   }
 </style>
 </head>
 <body class="local-quick-output-page" data-family="local-quick">
 <div class="tool-chrome-slot page-only-tool-chrome" data-tool-chrome-slot></div>
-<div class="local-quick-direct-print-boundary" aria-hidden="true"><strong>局部快算主頁列印已封鎖</strong><span>此頁是操作介面，不是計算書。請關閉列印視窗，使用頁面上的「列印計算書」按鈕產生只包含案件資料、採用輸入與計算結果的計算書；本頁不得作為附件。</span></div>
-<header>
+<div class="local-quick-direct-print-boundary" aria-hidden="true"><strong>局部快算主頁列印已封鎖</strong><span>此頁是操作介面，不是計算書。請關閉列印視窗，使用頁面上的「產生計算書」按鈕產生只包含案件資料、採用輸入與計算結果的計算書；本頁不得作為附件。</span></div>
+<header class="tool-shell-header">
   <h1>擋土土壓局部檢核 <span class="badge-v">V0.7 正式檢核</span></h1>
   <p>擋土牆型式、牆體位移條件、Rankine 主動 / 靜止土壓、均佈超載、水壓與簡化穩定檢核 ｜ 單位：m, tf, tf/m²</p>
   <p class="header-links">
@@ -154,37 +318,44 @@
 
 <div class="container" role="main">
   <div class="card mode-bar print-meta">
-    <strong class="mode-bar__label">計畫資訊：</strong>
     <div class="mode-bar__proj">
-      <input type="text" id="projName" class="w-name" placeholder="計畫名稱">
-      <input type="text" id="projNo" class="w-no" placeholder="編號">
-      <input type="text" id="projDesigner" class="w-des" placeholder="整理人">
+      <details class="collapsible-details project-details page-only-tool-actions" id="quickProjectDetails">
+        <summary><span class="details-title">計算書頁首資料</span><span class="details-summary-badge" data-details-value="#projName, #projNo, #projDesigner">選填</span></summary>
+        <div class="details-body details-project-fields">
+          <input type="text" id="projName" class="w-name" placeholder="計畫名稱">
+          <input type="text" id="projNo" class="w-no" placeholder="編號">
+          <input type="text" id="projDesigner" class="w-des" placeholder="整理人">
+        </div>
+        <div data-details-project-profile></div>
+      </details>
     </div>
     <div class="case-actions" aria-label="案例管理">
-      <button class="btn-secondary" id="btnSaveProject" type="button">存檔 JSON</button>
-      <button class="btn-secondary" id="btnImportJson" type="button">讀取 JSON</button>
+      <button class="btn-secondary" id="btnSaveProject" type="button">匯出案件 JSON</button>
+      <button class="btn-secondary" id="btnImportJson" type="button">匯入案件 JSON</button>
       <input type="file" id="jsonFile" accept=".json,application/json" style="display:none">
       <button class="btn-secondary" id="btnSaveDraft" type="button">暫存</button>
       <button class="btn-secondary" id="btnLoadDraft" type="button">讀取暫存</button>
-      <button class="btn-secondary" id="btnReset" type="button">恢復預設值</button>
+      <button class="btn-secondary" id="btnReset" type="button">重設預設值</button>
     </div>
   </div>
 
   <div class="main-layout earth-shell">
     <div class="earth-form-stack">
-      <div class="card">
-        <h2>適用範圍</h2>
-        <div class="scope-box">
-          <strong>本頁是土壓與簡化穩定初估，不是完整擋土牆設計。</strong><br>
-          可依本次條件採 Rankine 主動／靜止土壓、Coulomb 主動土壓、Mononobe-Okabe 地震主動土壓，或分層砂／黏土 Rankine 有效應力路線；並可加入均佈超載、地下水壓與簡化牆體穩定檢核。
-          排水與滲流場、被動土壓動員位移、牆身／趾踵版結構配筋及正式施工支撐分析仍不在本頁範圍。
-          <div class="tool-meta" aria-label="工具版本與責任邊界">
-            <span>頁面 V0.7</span>
-            <span id="coreVersion">Core v—</span>
-            <span>正式核算 / 局部</span>
+      <details class="card collapsible-details page-only-tool-actions" id="quickScopeDetails">
+        <summary><span class="details-title">適用範圍</span><span class="details-summary-badge">擋土與穩定</span></summary>
+        <div class="details-body">
+          <div class="scope-box">
+            <strong>本頁是土壓與簡化穩定初估，不是完整擋土牆設計。</strong><br>
+            可依本次條件採 Rankine 主動／靜止土壓、Coulomb 主動土壓、Mononobe-Okabe 地震主動土壓，或分層砂／黏土 Rankine 有效應力路線；並可加入均佈超載、地下水壓與簡化牆體穩定檢核。
+            排水與滲流場、被動土壓動員位移、牆身／趾踵版結構配筋及正式施工支撐分析仍不在本頁範圍。
+            <div class="tool-meta" aria-label="工具版本與責任邊界">
+              <span>頁面 V0.7</span>
+              <span id="coreVersion">Core v—</span>
+              <span>正式核算 / 局部</span>
+            </div>
           </div>
         </div>
-      </div>
+      </details>
 
       <div class="card">
         <h2>① 土壓模型與假設</h2>
@@ -231,7 +402,7 @@
             </select>
           </div>
         </div>
-        <div id="modelSummary" class="scope-box model-summary">請先確認牆體位移條件與地下水處理。</div>
+        <div id="modelSummary" class="model-summary">請先確認牆體位移條件與地下水處理。</div>
       </div>
 
       <div class="card">
@@ -268,76 +439,81 @@
         </div>
       </div>
 
-      <div class="card">
-        <h2>②b 進階土壓理論（選用）</h2>
-        <div class="form-row">
-          <div class="form-group">
-            <label>土壓理論</label>
-            <select id="pressureTheory">
-              <option value="rankine">Rankine（水平背填、垂直光滑牆背）</option>
-              <option value="coulomb">Coulomb（含牆摩擦 δ、牆背傾角 θ、背填傾角 β）</option>
-            </select>
+      <details class="card collapsible-details" id="earthTheoryDetails">
+        <summary><span class="details-title">②b 進階土壓理論（選用）</span><span class="details-summary-badge" data-details-value="#pressureTheory">Rankine</span></summary>
+        <div class="details-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label>土壓理論</label>
+              <select id="pressureTheory">
+                <option value="rankine">Rankine（水平背填、垂直光滑牆背）</option>
+                <option value="coulomb">Coulomb（含牆摩擦 δ、牆背傾角 θ、背填傾角 β）</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>牆摩擦角 δ (deg)</label>
+              <input type="number" id="deltaDeg" value="0" step="1" min="0">
+            </div>
           </div>
-          <div class="form-group">
-            <label>牆摩擦角 δ (deg)</label>
-            <input type="number" id="deltaDeg" value="0" step="1" min="0">
+          <div class="form-row">
+            <div class="form-group">
+              <label>背填傾角 β，自水平 (deg)</label>
+              <input type="number" id="betaDeg" value="0" step="1" min="0">
+            </div>
+            <div class="form-group">
+              <label>牆背傾角 θ，自鉛直 (deg)</label>
+              <input type="number" id="thetaDeg" value="0" step="1" min="-30" max="30">
+            </div>
           </div>
+          <div class="form-row">
+            <div class="form-group" style="flex-basis:100%;">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
+                <input type="checkbox" id="seismicEnable" style="width:auto;"> 加做地震時主動土壓（Mononobe-Okabe）
+              </label>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>地震水平係數 k<sub>h</sub></label>
+              <input type="number" id="kh" value="0.15" step="0.01" min="0">
+            </div>
+            <div class="form-group">
+              <label>地震垂直係數 k<sub>v</sub></label>
+              <input type="number" id="kv" value="0.00" step="0.01">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>地震抗滑需求 FS</label>
+              <input type="number" id="fsSlideReqSeismic" value="1.20" step="0.05" min="0.1">
+            </div>
+            <div class="form-group">
+              <label>地震抗傾覆需求 FS</label>
+              <input type="number" id="fsOverReqSeismic" value="1.20" step="0.05" min="0.1">
+            </div>
+          </div>
+          <div class="scope-box">Coulomb 僅適用主動狀態（受約束 / 靜止仍採 Rankine K<sub>0</sub>），水平分量計入穩定。地震採 Mononobe-Okabe：靜態土壓作用於 H/3、動態增量作用於 0.6H（Seed-Whitman），kh=kv=0 時退化為靜態 Coulomb。</div>
         </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>背填傾角 β，自水平 (deg)</label>
-            <input type="number" id="betaDeg" value="0" step="1" min="0">
-          </div>
-          <div class="form-group">
-            <label>牆背傾角 θ，自鉛直 (deg)</label>
-            <input type="number" id="thetaDeg" value="0" step="1" min="-30" max="30">
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group" style="flex-basis:100%;">
-            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
-              <input type="checkbox" id="seismicEnable" style="width:auto;"> 加做地震時主動土壓（Mononobe-Okabe）
-            </label>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>地震水平係數 k<sub>h</sub></label>
-            <input type="number" id="kh" value="0.15" step="0.01" min="0">
-          </div>
-          <div class="form-group">
-            <label>地震垂直係數 k<sub>v</sub></label>
-            <input type="number" id="kv" value="0.00" step="0.01">
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>地震抗滑需求 FS</label>
-            <input type="number" id="fsSlideReqSeismic" value="1.20" step="0.05" min="0.1">
-          </div>
-          <div class="form-group">
-            <label>地震抗傾覆需求 FS</label>
-            <input type="number" id="fsOverReqSeismic" value="1.20" step="0.05" min="0.1">
-          </div>
-        </div>
-        <div class="scope-box">Coulomb 僅適用主動狀態（受約束 / 靜止仍採 Rankine K<sub>0</sub>），水平分量計入穩定。地震採 Mononobe-Okabe：靜態土壓作用於 H/3、動態增量作用於 0.6H（Seed-Whitman），kh=kv=0 時退化為靜態 Coulomb。</div>
-      </div>
+      </details>
 
-      <div class="card">
-        <style>#layerTable th,#layerTable td{border:1px solid #cbd5e1;padding:4px 6px;text-align:center;font-size:0.82em;}#layerTable input,#layerTable select{width:100%;box-sizing:border-box;font-size:0.95em;padding:2px 3px;}#layerTable .lyr-del{cursor:pointer;color:#b91c1c;background:none;border:none;font-weight:700;}</style>
-        <h2>②c 分層土（選用）</h2>
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;margin-bottom:8px;">
-          <input type="checkbox" id="layeredMode" style="width:auto;"> 啟用分層土：逐層砂 / 黏土 Rankine 主動土壓（覆蓋單層與 Coulomb / 地震）
-        </label>
-        <div id="layeredInputs" style="display:none;">
-          <table id="layerTable" style="width:100%;border-collapse:collapse;">
-            <thead><tr><th>#</th><th>土性</th><th>層厚 h (m)</th><th>γ (tf/m³)</th><th>φ (°)</th><th>c (tf/m²)</th><th></th></tr></thead>
-            <tbody></tbody>
-          </table>
-          <button type="button" id="btnAddLayer" style="margin-top:8px;font-size:0.82em;padding:6px 12px;cursor:pointer;border:1px solid #94a3b8;border-radius:6px;background:#f1f5f9;">＋ 增加一層</button>
-          <div class="scope-box" style="margin-top:8px;">由頂面往下逐層輸入；各層厚度總和須等於擋土高度 H。砂土 c=0；黏土可填 c（φ 可為 0 代表不排水）。超載併入各層 σ<sub>v</sub>，地下水以有效應力＋靜水壓處理，黏土頂部張力自動截斷為裂縫。分層模式不套用 Coulomb 與地震 M-O。</div>
+      <details class="card collapsible-details" id="earthLayeredDetails">
+        <summary><span class="details-title">②c 分層土（選用）</span><span class="details-summary-badge" data-details-value="#layeredMode">未啟用</span></summary>
+        <div class="details-body">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;margin-bottom:8px;">
+            <input type="checkbox" id="layeredMode" style="width:auto;"> 啟用分層土：逐層砂 / 黏土 Rankine 主動土壓（覆蓋單層與 Coulomb / 地震）
+          </label>
+          <div id="layeredInputs" style="display:none;">
+            <div class="input-table-scroll" tabindex="0" role="region" aria-label="分層土資料表，可左右捲動">
+              <table id="layerTable">
+                <thead><tr><th>#</th><th>土性</th><th>層厚 h (m)</th><th>γ (tf/m³)</th><th>φ (°)</th><th>c (tf/m²)</th><th></th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <button type="button" id="btnAddLayer" style="margin-top:8px;font-size:0.82em;padding:6px 12px;cursor:pointer;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--bg-subtle);color:var(--hy-navy);font-weight:700;">＋ 增加一層</button>
+            <div class="scope-box" style="margin-top:8px;">由頂面往下逐層輸入；各層厚度總和須等於擋土高度 H。砂土 c=0；黏土可填 c（φ 可為 0 代表不排水）。超載併入各層 σ<sub>v</sub>，地下水以有效應力＋靜水壓處理，黏土頂部張力自動截斷為裂縫。分層模式不套用 Coulomb 與地震 M-O。</div>
+          </div>
         </div>
-      </div>
+      </details>
 
       <div class="card">
         <h2>③ 簡化穩定參數</h2>
@@ -393,25 +569,33 @@
 
       <div class="card action-card">
         <h2>④ 計算與輸出</h2>
-        <div class="scope-box">所有模型假設、土壓、地下水與穩定參數確認後，再執行計算、列印計算書或下載本案 JSON。</div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>計算書模式</label>
-            <select id="reportMode">
-              <option value="detailed">詳算式（公式逐步）</option>
-              <option value="summary">簡易結果（摘要）</option>
-            </select>
+        <details class="collapsible-details page-only-tool-actions" id="quickReportModeDetails">
+          <summary><span class="details-title">計算書模式</span><span class="details-summary-badge" data-details-value="#reportMode">詳算式</span></summary>
+          <div class="details-body">
+            <div class="scope-box">所有模型假設、土壓、地下水與穩定參數確認後，再執行計算、列印計算書或下載本案 JSON。</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>計算書模式</label>
+                <select id="reportMode">
+                  <option value="detailed">詳算式（公式逐步）</option>
+                  <option value="summary">簡易結果（摘要）</option>
+                </select>
+              </div>
+            </div>
           </div>
-        </div>
+        </details>
         <div class="output-actions" aria-label="計算與輸出">
           <button class="btn-calc" id="btnCalc" type="button">計算土壓初估</button>
-          <button class="btn-print" id="btnPrint" type="button">列印計算書</button>
+          <button class="btn-print" id="btnPrint" type="button">產生計算書</button>
           <button class="btn-secondary" id="btnJson" type="button">下載 JSON</button>
         </div>
       </div>
-      <div class="card page-only-report-status">
-        <div class="report-readiness blocked" id="earthReportReadiness" role="status" aria-live="polite"></div>
-      </div>
+      <details class="card collapsible-details page-only-report-status" id="quickReadinessDetails">
+        <summary><span class="details-title">產報前閱讀狀態</span><span class="details-summary-badge" data-details-value=".report-readiness-badge">尚未計算</span></summary>
+        <div class="details-body">
+          <div class="report-readiness blocked" id="earthReportReadiness" role="status" aria-live="polite" data-details-refresh></div>
+        </div>
+      </details>
     </div>
 
     <div class="earth-result-stack">
@@ -603,7 +787,7 @@
     const tb = $('layerTable').querySelector('tbody');
     tb.innerHTML = layerData.map(function (L, i) {
       return `<tr>
-        <td style="font-weight:700;color:#0369a1;">${i + 1}</td>
+        <td class="lyr-idx">${i + 1}</td>
         <td><select data-i="${i}" data-f="type">
           <option value="sand"${L.type === 'sand' ? ' selected' : ''}>砂土</option>
           <option value="clay"${L.type === 'clay' ? ' selected' : ''}>黏土</option>
@@ -728,16 +912,16 @@
     const result = r || Core.calculate(gatherInputs());
     const passiveText = `${result.passiveModeLabel}；Rp 採用值 = ${fmt(result.effectivePassive)} tf/m`;
     $('modelSummary').innerHTML = `
-      <strong>模型摘要：</strong>${escapeHtml(result.wallTypeLabel)}；${escapeHtml(result.wallConditionLabel)}，${escapeHtml(result.theoryLabel)}。<br>
-      ${escapeHtml(result.backfillModelLabel)}；${escapeHtml(result.waterModelLabel)}；${escapeHtml(passiveText)}。<br>
-      ${escapeHtml(waterStressBasis(result))}
+      <span class="model-summary__line"><strong>模型摘要：</strong>${escapeHtml(result.wallTypeLabel)} ｜ ${escapeHtml(result.wallConditionLabel)} ｜ ${escapeHtml(result.theoryLabel)}</span>
+      <span class="model-summary__line">${escapeHtml(result.backfillModelLabel)}；${escapeHtml(result.waterModelLabel)}；${escapeHtml(passiveText)}。</span>
+      <span class="model-summary__line">${escapeHtml(waterStressBasis(result))}</span>
     `;
   }
 
   function renderBanner(r) {
     const banner = $('bannerStatus');
     banner.className = `banner-status ${r.overallOk ? 'ok' : 'fail'}`;
-    banner.textContent = r.overallOk ? '土壓局部穩定檢核通過' : '土壓或穩定條件需修正 / 詳算';
+    banner.innerHTML = `<span>${r.overallOk ? '土壓局部穩定檢核通過' : '土壓或穩定條件需修正 / 詳算'}</span><span class="eng-pill ${r.overallOk ? 'ok' : 'fail'}">${r.overallOk ? 'PASS' : 'NG'}</span>`;
     const items = [
       ['牆型', r.wallTypeLabel, true],
       ['K', pressureCoefficientText(r), true],
@@ -776,22 +960,28 @@
 
   function renderMetrics(r) {
     const metrics = [
-      ['土壓係數', pressureCoefficientText(r), r.theoryLabel, true],
-      ['側向合力', `${fmt(r.totalForce)} tf/m`, `作用高度 ${fmt(r.resultantHeight)} m`, true],
-      ['傾覆力矩', `${fmt(r.overturningMoment)} tf·m/m`, 'about toe / base', r.overOk],
-      ['抗滑 FS', fmt(r.fsSlide, 2), `R=μV+Rp採用=${fmt(r.slideResistance)} tf/m`, r.slideOk],
-      ['基底壓', `${fmt(r.qmax)} / ${fmt(r.qmin)} tf/m²`, `e=${fmt(r.e, 3)} m；B/6=${fmt(r.kernLimit, 3)} m`, r.bearingOk],
-      ['抗傾覆 FS', fmt(r.fsOver, 2), `Mr=${fmt(r.resistingMoment)} tf·m/m`, r.overOk]
+      ['土壓係數', pressureCoefficientText(r), r.theoryLabel, true, '參數'],
+      ['側向合力', `${fmt(r.totalForce)} tf/m`, `作用高度 ${fmt(r.resultantHeight)} m`, true, '合力'],
+      ['傾覆力矩', `${fmt(r.overturningMoment)} tf·m/m`, `Mo (about toe) ｜ Mr = ${fmt(r.resistingMoment)} tf·m/m`, r.overOk, r.overOk ? 'OK' : 'NG'],
+      ['抗滑 FS', `${fmt(r.fsSlide, 2)} (req ${fmt(r.fsSlideReq, 2)})`, `R = μV + Rp採用 = ${fmt(r.slideResistance)} tf/m`, r.slideOk, r.slideOk ? 'OK' : 'NG'],
+      ['基底壓 qmax / qmin', `${fmt(r.qmax)} / ${fmt(r.qmin)} tf/m²`, `e = ${fmt(r.e, 3)} m；B/6 = ${fmt(r.kernLimit, 3)} m；qa = ${fmt(r.qa)} tf/m²`, r.bearingOk, r.bearingOk ? 'OK' : 'NG'],
+      ['抗傾覆 FS', `${fmt(r.fsOver, 2)} (req ${fmt(r.fsOverReq, 2)})`, `Mr / Mo = ${fmt(r.resistingMoment)} / ${fmt(r.overturningMoment)}`, r.overOk, r.overOk ? 'OK' : 'NG']
     ];
     if (r.useCoulomb && r.coulombValid) {
-      metrics.push(['Coulomb Ka', fmt(r.effectiveSoilCoef, 4), `δ=${fmt(r.deltaDeg, 0)}°、β=${fmt(r.betaDeg, 0)}°、θ=${fmt(r.thetaDeg, 0)}°`, true]);
+      metrics.push(['Coulomb Ka', fmt(r.effectiveSoilCoef, 4), `δ=${fmt(r.deltaDeg, 0)}°、β=${fmt(r.betaDeg, 0)}°、θ=${fmt(r.thetaDeg, 0)}°`, true, '進階']);
     }
     if (r.seismic && r.seismic.valid) {
-      metrics.push(['地震 Kae (M-O)', fmt(r.seismic.Kae, 4), `ΔPae=${fmt(r.seismic.deltaPae)} tf/m`, r.seismic.seismicSlideOk && r.seismic.seismicOverOk]);
+      const seisOk = r.seismic.seismicSlideOk && r.seismic.seismicOverOk;
+      metrics.push(['地震 Kae (M-O)', fmt(r.seismic.Kae, 4), `ΔPae = ${fmt(r.seismic.deltaPae)} tf/m；FS滑=${fmt(r.seismic.seismicFsSlide, 2)}`, seisOk, seisOk ? 'OK' : 'NG']);
     }
     $('metricGrid').innerHTML = metrics.map(function (m) {
-      return `<div class="metric ${statusClass(m[3])}">
-        <span class="label">${m[0]}</span>
+      const cls = statusClass(m[3]);
+      const pillCls = m[4] === 'OK' ? 'ok' : (m[4] === 'NG' ? 'fail' : 'info');
+      return `<div class="metric ${cls}">
+        <div class="metric__head">
+          <span class="label">${m[0]}</span>
+          <span class="eng-pill ${pillCls}">${m[4]}</span>
+        </div>
         <span class="value">${m[1]}</span>
         <div class="muted">${m[2]}</div>
       </div>`;
@@ -803,13 +993,13 @@
   }
 
   function buildPressureDiagramSvg(r) {
-    const top = 58;
+    const top = 82;
     const bottom = 278;
     const height = bottom - top;
     const wallX = 158;
     const wallW = 26;
-    const pressureX = wallX + wallW + 16;
-    const soilPanelW = 190;
+    const pressureX = wallX + wallW + 14;
+    const soilPanelW = 204;
     const H = Math.max(r.H, 0.001);
     const yAt = h => bottom - clamp(h / H, 0, 1) * height;
     const waterTop = yAt(r.waterDepth);
@@ -818,110 +1008,156 @@
     const surchargePressure = r.K * r.surcharge;
     const waterBottomPressure = r.gammaWater * r.waterDepth;
     const pressureMax = Math.max(soilBottomPressure, surchargePressure, waterBottomPressure, 0.001);
-    const pressureScale = 84 / pressureMax;
-    const soilW = clamp(soilBottomPressure * pressureScale, 7, 84);
-    const surchargeW = r.surcharge > 0 ? clamp(surchargePressure * pressureScale, 7, 84) : 0;
-    const waterW = r.waterDepth > 0 ? clamp(waterBottomPressure * pressureScale, 7, 84) : 0;
-    const totalW = Math.max(soilW, surchargeW, waterW, 20);
-    const arrowStartX = Math.min(pressureX + totalW + 78, 414);
-    const dimX = 112;
-    const baseX = 74;
+    const pressureScale = 86 / pressureMax;
+    const soilW = clamp(soilBottomPressure * pressureScale, 8, 86);
+    const surchargeW = r.surcharge > 0 ? clamp(surchargePressure * pressureScale, 8, 86) : 0;
+    const waterW = r.waterDepth > 0 ? clamp(waterBottomPressure * pressureScale, 8, 86) : 0;
+    const totalW = Math.max(soilW, surchargeW, waterW, 24);
+    const arrowStartX = Math.min(pressureX + totalW + 86, 412);
+    const dimX = 104;
+    const baseX = 76;
     const baseY = bottom;
-    const baseW = 224;
-    const baseH = 32;
-    const qBaseY = 410;
-    const qScale = 56 / Math.max(Math.abs(r.qmax), Math.abs(r.qmin), 1);
-    const qMaxY = clamp(qBaseY - r.qmax * qScale, 336, 430);
-    const qMinY = clamp(qBaseY - r.qmin * qScale, 336, 430);
+    const baseW = 228;
+    const baseH = 28;
+    const qBaseY = 414;
+    const qMaxRef = Math.max(Math.abs(r.qmax), Math.abs(r.qmin), r.qa || 0, 1);
+    const qScale = 52 / qMaxRef;
+    const qMaxY = clamp(qBaseY - r.qmax * qScale, 344, 428);
+    const qMinY = clamp(qBaseY - r.qmin * qScale, 344, 428);
+    const qaLineY = clamp(qBaseY - (r.qa || 0) * qScale, 344, 428);
     const qStatusClass = r.bearingOk ? 'ok-line' : 'danger-line';
-    const qFill = r.bearingOk ? '#dcfce7' : '#fee2e2';
+    const qFill = r.bearingOk ? '#e3f1ea' : '#fce5e5';
     const isGravity = r.wallType === 'gravity';
     const toeWidth = wallX - baseX;
     const heelWidth = baseX + baseW - wallX - wallW;
     const wallShape = isGravity
-      ? `<path class="wall wall-gravity" d="M ${wallX - 18} ${top} L ${wallX + wallW + 10} ${top} L ${wallX + wallW + 44} ${bottom} L ${wallX - 44} ${bottom} Z"></path>
-         <text class="tiny" x="${wallX - 30}" y="${top + 18}">重力式塊體</text>`
-      : `<rect class="wall" x="${wallX}" y="${top}" width="${wallW}" height="${height}"></rect>
-         <text class="tiny" x="${wallX - 8}" y="${top + 18}">牆身</text>
-         <text class="tiny" x="${baseX + 17}" y="${baseY + 22}">趾版 toe</text>
-         <text class="tiny" x="${wallX + wallW + 36}" y="${baseY + 22}">踵版 heel</text>`;
+      ? `<path class="wall wall-gravity" d="M ${wallX - 16} ${top} L ${wallX + wallW + 10} ${top} L ${wallX + wallW + 42} ${bottom} L ${wallX - 42} ${bottom} Z" />
+         <text class="tiny" x="${wallX - 24}" y="${top + 20}" font-weight="700">重力式塊體</text>`
+      : `<rect class="wall" x="${wallX}" y="${top}" width="${wallW}" height="${height}" />
+         <text class="tiny" x="${wallX - 28}" y="${top + 14}" font-weight="700">牆身</text>
+         <text class="tiny" x="${baseX + 12}" y="${baseY + 18}" font-weight="700" fill="#002060">趾版 toe</text>
+         <text class="tiny" x="${wallX + wallW + 26}" y="${baseY + 18}" font-weight="700" fill="#002060">踵版 heel</text>`;
     const baseZones = isGravity
       ? ''
-      : `<rect class="toe-zone" x="${baseX}" y="${baseY}" width="${toeWidth}" height="${baseH}"></rect>
-         <rect class="heel-zone" x="${wallX + wallW}" y="${baseY}" width="${heelWidth}" height="${baseH}"></rect>`;
+      : `<rect class="toe-zone" x="${baseX}" y="${baseY}" width="${toeWidth}" height="${baseH}" />
+         <rect class="heel-zone" x="${wallX + wallW}" y="${baseY}" width="${heelWidth}" height="${baseH}" />`;
+    const surchargeArrows = r.surcharge > 0
+      ? [0, 1, 2, 3].map(idx => {
+          const sx = pressureX + 18 + idx * 46;
+          return `<line x1="${sx}" y1="${top - 22}" x2="${sx}" y2="${top - 3}" stroke="#2e4c94" stroke-width="1.4" marker-end="url(#arrowHeadBlue)" />`;
+        }).join('') + `<line x1="${pressureX + 14}" y1="${top - 22}" x2="${pressureX + 160}" y2="${top - 22}" stroke="#2e4c94" stroke-width="1.4" />
+         <text class="tiny mono" x="${pressureX + 166}" y="${top - 16}" fill="#2e4c94" font-weight="700">q=${fmt(r.surcharge)}</text>`
+      : '';
     const waterLine = r.waterDepth > 0
-      ? `<line class="datum" x1="${pressureX - 12}" y1="${waterTop}" x2="${pressureX + soilPanelW}" y2="${waterTop}"></line>
-         <text class="small" x="${pressureX + soilPanelW - 82}" y="${waterTop - 6}">水位 hw=${fmt(r.waterDepth)} m</text>`
+      ? `<line class="water-datum" x1="${pressureX - 10}" y1="${waterTop}" x2="${pressureX + soilPanelW}" y2="${waterTop}" />
+         <polygon points="${pressureX + soilPanelW - 22},${waterTop - 8} ${pressureX + soilPanelW - 12},${waterTop - 8} ${pressureX + soilPanelW - 17},${waterTop}" fill="#2e4c94" />
+         <line x1="${pressureX + soilPanelW - 23}" y1="${waterTop + 3}" x2="${pressureX + soilPanelW - 11}" y2="${waterTop + 3}" stroke="#2e4c94" stroke-width="1" />
+         <text class="tiny mono" x="${pressureX + soilPanelW - 106}" y="${waterTop - 5}" fill="#2e4c94" font-weight="700">hw=${fmt(r.waterDepth)} m</text>`
       : '';
     const waterShape = r.waterDepth > 0
-      ? `<polygon class="water" opacity="0.72" points="${pressureX},${waterTop} ${pressureX},${bottom} ${pressureX + waterW},${bottom}"></polygon>
-         <text class="tiny" x="${pressureX + waterW + 8}" y="${bottom - 20}">Pw=${fmt(r.waterForce)} tf/m</text>`
+      ? `<polygon class="water" opacity="0.62" points="${pressureX},${waterTop} ${pressureX},${bottom} ${pressureX + waterW},${bottom}" />
+         <text class="tiny mono" x="${pressureX + waterW + 6}" y="${bottom - 10}" fill="#2e4c94">Pw=${fmt(r.waterForce)} tf/m</text>`
       : '';
     const surchargeShape = r.surcharge > 0
-      ? `<rect class="surcharge" opacity="0.54" x="${pressureX}" y="${top}" width="${surchargeW}" height="${height}"></rect>
-         <text class="tiny" x="${pressureX + surchargeW + 8}" y="${top + 66}">Pq=${fmt(r.surchargeForce)} tf/m</text>`
+      ? `<rect class="surcharge" opacity="0.48" x="${pressureX}" y="${top}" width="${surchargeW}" height="${height}" />
+         <text class="tiny mono" x="${pressureX + surchargeW + 6}" y="${top + 56}" fill="#2e4c94">Pq=${fmt(r.surchargeForce)} tf/m</text>`
       : '';
-    const contactNote = r.fullContact ? '全壓縮' : '偏心超出核心或有拉力';
+    const contactNote = r.fullContact ? '全壓縮 (e ≤ B/6)' : '偏心超出核心 / 拉力區';
+    const slideColor = r.slideOk ? '#1f7a4d' : '#e00000';
+    const overColor = r.overOk ? '#1f7a4d' : '#e00000';
+    const bearColor = r.bearingOk ? '#1f7a4d' : '#e00000';
 
     return `
-<svg class="pressure-diagram" data-diagram-role="pressure-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" role="img" aria-label="擋土土壓與基底壓計算示意圖">
+<svg class="pressure-diagram" data-diagram-role="pressure-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 470" role="img" aria-label="擋土土壓與基底壓計算示意圖">
   <defs>
+    <pattern id="concreteHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#e6e8ec" />
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#9aa9cb" stroke-width="1.2" />
+    </pattern>
+    <pattern id="soilHatch" width="12" height="12" patternUnits="userSpaceOnUse">
+      <rect width="12" height="12" fill="#fbf8f1" />
+      <circle cx="3" cy="3" r="0.7" fill="#d4c4a1" />
+      <circle cx="9" cy="8" r="0.65" fill="#d4c4a1" />
+      <line x1="0" y1="11" x2="4" y2="11" stroke="#e4d7ba" stroke-width="0.8" />
+    </pattern>
     <marker id="arrowHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#0f172a"></path>
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#002060" />
     </marker>
-    <marker id="dimTick" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-      <path d="M 5 0 L 5 10" stroke="#64748b" stroke-width="1.4"></path>
+    <marker id="arrowHeadBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2e4c94" />
+    </marker>
+    <marker id="arrowHeadRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#e00000" />
+    </marker>
+    <marker id="dimTick" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 5 0 L 5 10" stroke="#3f4653" stroke-width="1.4" />
     </marker>
   </defs>
-  <rect x="18" y="18" width="724" height="424" rx="12" fill="#ffffff" stroke="#e2e8f0"></rect>
-  <text class="label-strong" x="38" y="40">土壓與穩定示意 - ${escapeHtml(r.wallTypeLabel)}</text>
-
-  <rect x="${pressureX}" y="${top}" width="${soilPanelW}" height="${height}" fill="#fffbeb" stroke="#fde68a"></rect>
-  <text class="small" x="${pressureX + 12}" y="${top + 20}">${escapeHtml(r.modeLabel)}</text>
-  <text class="tiny" x="${pressureX + 12}" y="${top + 45}">${escapeHtml(r.wallConditionLabel)}</text>
-  ${wallShape}
+  <rect x="12" y="12" width="736" height="446" rx="4" fill="#ffffff" stroke="#002060" stroke-width="1.4" />
+  <rect x="12" y="12" width="736" height="30" rx="4" fill="#f3f5fa" stroke="#002060" stroke-width="1.4" />
+  <line x1="12" y1="42" x2="748" y2="42" stroke="#002060" stroke-width="1" />
+  <text class="label-strong" x="26" y="31" font-size="13">土壓與穩定示意圖 — ${escapeHtml(r.wallTypeLabel)}</text>
+  <text class="tiny mono" x="734" y="31" text-anchor="end">單位：m, tf, tf/m²</text>
+  <rect x="${pressureX}" y="${top}" width="${soilPanelW}" height="${height}" fill="url(#soilHatch)" stroke="#d4c4a1" stroke-width="1" />
+  <line x1="${pressureX}" y1="${top}" x2="${pressureX + soilPanelW}" y2="${top}" stroke="#3f4653" stroke-width="1.6" />
+  ${surchargeArrows}
+  <text class="small" x="${pressureX + 10}" y="${top + 18}" font-weight="700">${escapeHtml(r.modeLabel)}</text>
+  <text class="tiny" x="${pressureX + 10}" y="${top + 34}">${escapeHtml(r.wallConditionLabel)}</text>
+  <rect class="base" x="${baseX}" y="${baseY}" width="${baseW}" height="${baseH}" />
   ${baseZones}
-  <rect class="base" x="${baseX}" y="${baseY}" width="${baseW}" height="${baseH}"></rect>
-
-  <line class="dimension" x1="${dimX}" y1="${top}" x2="${dimX}" y2="${bottom}"></line>
-  <line class="datum" x1="${dimX + 8}" y1="${top}" x2="${wallX - 6}" y2="${top}"></line>
-  <line class="datum" x1="${dimX + 8}" y1="${bottom}" x2="${baseX + baseW + 6}" y2="${bottom}"></line>
-  <text class="dimension-text" x="${dimX - 48}" y="${(top + bottom) / 2}">H=${fmt(r.H)} m</text>
-  <line class="dimension" x1="${baseX}" y1="${baseY + 48}" x2="${baseX + baseW}" y2="${baseY + 48}"></line>
-  <text class="dimension-text" x="${baseX + baseW / 2 - 23}" y="${baseY + 66}">B=${fmt(r.baseB)} m</text>
+  ${wallShape}
+  <line class="dimension" x1="${dimX}" y1="${top}" x2="${dimX}" y2="${bottom}" />
+  <line class="datum" x1="${dimX + 4}" y1="${top}" x2="${wallX - 4}" y2="${top}" />
+  <line class="datum" x1="${dimX + 4}" y1="${bottom}" x2="${baseX + baseW + 4}" y2="${bottom}" />
+  <text class="dimension-text" x="${dimX - 8}" y="${(top + bottom) / 2 + 4}" text-anchor="end">H=${fmt(r.H)}m</text>
+  <line class="dimension" x1="${baseX}" y1="${baseY + 42}" x2="${baseX + baseW}" y2="${baseY + 42}" />
+  <line class="datum" x1="${baseX}" y1="${baseY + baseH + 2}" x2="${baseX}" y2="${baseY + 48}" />
+  <line class="datum" x1="${baseX + baseW}" y1="${baseY + baseH + 2}" x2="${baseX + baseW}" y2="${baseY + 48}" />
+  <text class="dimension-text" x="${baseX + baseW / 2}" y="${baseY + 57}" text-anchor="middle">B = ${fmt(r.baseB)} m</text>
   ${waterLine}
-
-  <polygon class="soil" opacity="0.78" points="${pressureX},${top} ${pressureX},${bottom} ${pressureX + soilW},${bottom}"></polygon>
+  <polygon class="soil" opacity="0.72" points="${pressureX},${top} ${pressureX},${bottom} ${pressureX + soilW},${bottom}" />
   ${surchargeShape}
   ${waterShape}
-  <text class="tiny" x="${pressureX + soilW + 8}" y="${bottom - 46}">Pa=${fmt(r.soilForce)} tf/m</text>
-  <line class="arrow" data-diagram-role="earth-pressure-arrow" x1="${arrowStartX}" y1="${resultantY}" x2="${pressureX + 8}" y2="${resultantY}"></line>
-  <text class="label-strong" x="${arrowStartX - 8}" y="${resultantY - 8}" text-anchor="end">P=${fmt(r.totalForce)} tf/m</text>
-  <text class="small" x="${arrowStartX - 8}" y="${resultantY + 12}" text-anchor="end">h=${fmt(r.resultantHeight)} m</text>
-  <line class="load-arrow" x1="${wallX + wallW + 8}" y1="${top - 28}" x2="${wallX + wallW + 8}" y2="${top + 6}"></line>
-  <text class="small" x="${pressureX + soilPanelW + 8}" y="${top - 12}">V=${fmt(r.verticalLoad)} tf/m</text>
-
-  <rect class="label-panel" x="438" y="58" width="274" height="128" rx="10"></rect>
-  <text class="label-strong" x="456" y="82">計算值</text>
-  <text class="small" x="456" y="106">K=${fmt(r.K, 4)}；Mo=${fmt(r.overturningMoment)} tf·m/m</text>
-  <text class="small" x="456" y="128">FS滑=${fmt(r.fsSlide, 2)} / ${fmt(r.fsSlideReq, 2)}</text>
-  <text class="small" x="456" y="150">FS傾=${fmt(r.fsOver, 2)} / ${fmt(r.fsOverReq, 2)}</text>
-  <text class="small" x="456" y="172">e=${fmt(r.e, 3)} m；B/6=${fmt(r.kernLimit, 3)} m</text>
-
-  <rect class="label-panel" x="438" y="204" width="274" height="80" rx="10"></rect>
-  <text class="label-strong" x="456" y="228">圖例</text>
-  <rect class="soil" x="456" y="244" width="14" height="10"></rect><text class="tiny" x="476" y="253">土壓 Pa</text>
-  <rect class="surcharge" x="548" y="244" width="14" height="10"></rect><text class="tiny" x="568" y="253">超載 Pq</text>
-  <rect class="water" x="640" y="244" width="14" height="10"></rect><text class="tiny" x="660" y="253">水壓 Pw</text>
-  <line class="${qStatusClass}" x1="456" y1="270" x2="482" y2="270"></line><text class="tiny" x="490" y="274">基底反力 / 接觸狀態</text>
-
-  <text class="label-strong" x="330" y="348">基底反力示意</text>
-  <line class="datum" x1="${baseX}" y1="${qBaseY}" x2="${baseX + baseW}" y2="${qBaseY}"></line>
-  <polygon class="reaction-fill" data-diagram-role="base-reaction" points="${baseX},${qBaseY} ${baseX},${qMaxY} ${baseX + baseW},${qMinY} ${baseX + baseW},${qBaseY}" fill="${qFill}" stroke="none"></polygon>
-  <line class="${qStatusClass}" x1="${baseX}" y1="${qMaxY}" x2="${baseX + baseW}" y2="${qMinY}"></line>
-  <text class="small" x="${baseX - 14}" y="${qMaxY - 8}">qmax=${fmt(r.qmax)} tf/m²</text>
-  <text class="small" x="${baseX + baseW - 8}" y="${qMinY - 8}" text-anchor="end">qmin=${fmt(r.qmin)} tf/m²</text>
-  <text class="small" x="${baseX}" y="438">qa=${fmt(r.qa)} tf/m²；${contactNote}</text>
+  <text class="tiny mono" x="${pressureX + soilW + 6}" y="${bottom - 30}">Pa=${fmt(r.soilForce)} tf/m</text>
+  <line class="arrow" data-diagram-role="earth-pressure-arrow" x1="${arrowStartX}" y1="${resultantY}" x2="${pressureX + 6}" y2="${resultantY}" />
+  <text class="mono" x="${arrowStartX - 6}" y="${resultantY - 8}" text-anchor="end" fill="#e00000" font-weight="800" font-size="12">P=${fmt(r.totalForce)} tf/m</text>
+  <text class="tiny mono" x="${arrowStartX - 6}" y="${resultantY + 12}" text-anchor="end" fill="#3f4653">h=${fmt(r.resultantHeight)} m</text>
+  <line class="load-arrow" x1="${wallX + wallW / 2}" y1="${top - 22}" x2="${wallX + wallW / 2}" y2="${top - 3}" />
+  <text class="tiny mono" x="${wallX + wallW / 2}" y="${top - 26}" text-anchor="middle" fill="#002060" font-weight="700">V=${fmt(r.verticalLoad)} tf/m</text>
+  <rect class="label-panel" x="436" y="56" width="296" height="162" rx="3" />
+  <rect x="436" y="56" width="296" height="24" rx="3" fill="#002060" />
+  <text x="448" y="72" fill="#ffffff" font-size="11.5" font-weight="700">檢核摘要（每公尺牆長）</text>
+  <line x1="436" y1="106" x2="732" y2="106" stroke="#e6e8ec" stroke-width="1" />
+  <line x1="436" y1="132" x2="732" y2="132" stroke="#e6e8ec" stroke-width="1" />
+  <line x1="436" y1="158" x2="732" y2="158" stroke="#e6e8ec" stroke-width="1" />
+  <line x1="436" y1="184" x2="732" y2="184" stroke="#e6e8ec" stroke-width="1" />
+  <text class="small" x="448" y="97">土壓係數 K / 傾覆矩 Mo</text>
+  <text class="small mono" x="722" y="97" text-anchor="end" font-weight="700">${fmt(r.K, 4)} / ${fmt(r.overturningMoment)}</text>
+  <text class="small" x="448" y="123">抗滑安全係數 FS滑</text>
+  <text class="small mono" x="722" y="123" text-anchor="end" fill="${slideColor}" font-weight="800">${fmt(r.fsSlide, 2)} / ${fmt(r.fsSlideReq, 2)} ${r.slideOk ? 'OK' : 'NG'}</text>
+  <text class="small" x="448" y="149">抗傾覆安全係數 FS傾</text>
+  <text class="small mono" x="722" y="149" text-anchor="end" fill="${overColor}" font-weight="800">${fmt(r.fsOver, 2)} / ${fmt(r.fsOverReq, 2)} ${r.overOk ? 'OK' : 'NG'}</text>
+  <text class="small" x="448" y="175">偏心距 e / 核心 B/6</text>
+  <text class="small mono" x="722" y="175" text-anchor="end" font-weight="700">${fmt(r.e, 3)} / ${fmt(r.kernLimit, 3)} m</text>
+  <text class="small" x="448" y="203">最大基底壓 qmax / qa</text>
+  <text class="small mono" x="722" y="203" text-anchor="end" fill="${bearColor}" font-weight="800">${fmt(r.qmax)} / ${fmt(r.qa)} ${r.bearingOk ? 'OK' : 'NG'}</text>
+  <rect class="label-panel" x="436" y="232" width="296" height="74" rx="3" />
+  <text class="label-strong" x="448" y="250" font-size="11.5">圖例 LEGEND</text>
+  <rect class="soil" x="448" y="262" width="14" height="10" /><text class="tiny" x="468" y="271">土壓 Pa</text>
+  <rect class="surcharge" x="542" y="262" width="14" height="10" /><text class="tiny" x="562" y="271">超載 Pq</text>
+  <rect class="water" x="636" y="262" width="14" height="10" /><text class="tiny" x="656" y="271">水壓 Pw</text>
+  <line class="arrow" x1="448" y1="290" x2="474" y2="290" /><text class="tiny" x="480" y="294">側向合力 P</text>
+  <line class="${qStatusClass}" x1="560" y1="290" x2="586" y2="290" /><text class="tiny" x="592" y="294">基底反力分佈</text>
+  <line x1="26" y1="326" x2="734" y2="326" stroke="#e6e8ec" stroke-width="1" />
+  <text class="label-strong" x="330" y="346" font-size="12">基底反力示意</text>
+  <line class="datum" x1="${baseX}" y1="${qBaseY}" x2="${baseX + baseW}" y2="${qBaseY}" />
+  <line x1="${baseX}" y1="${qaLineY}" x2="${baseX + baseW}" y2="${qaLineY}" stroke="#9aa9cb" stroke-dasharray="3 3" stroke-width="1" />
+  <text class="tiny mono" x="${baseX + baseW + 8}" y="${qaLineY + 3}" fill="#2e4c94">qa=${fmt(r.qa)}</text>
+  <polygon class="reaction-fill" data-diagram-role="base-reaction" points="${baseX},${qBaseY} ${baseX},${qMaxY} ${baseX + baseW},${qMinY} ${baseX + baseW},${qBaseY}" fill="${qFill}" stroke="none" />
+  <line class="${qStatusClass}" x1="${baseX}" y1="${qMaxY}" x2="${baseX + baseW}" y2="${qMinY}" />
+  <text class="small mono" x="${baseX}" y="${qMaxY - 7}" font-weight="700" fill="${bearColor}">qmax=${fmt(r.qmax)} tf/m²</text>
+  <text class="small mono" x="${baseX + baseW}" y="${qMinY - 7}" text-anchor="end" font-weight="700">qmin=${fmt(r.qmin)} tf/m²</text>
+  <text class="small" x="${baseX}" y="440">容許地耐力 qa = ${fmt(r.qa)} tf/m² ｜ 接觸狀態：${contactNote}</text>
 </svg>`;
   }
 
@@ -931,89 +1167,93 @@
 
   function renderChecks(r) {
     const checks = [
-      ['土壓模型', true, `${r.selectedModeReason} ${r.backfillModelLabel}。`],
-      ['基底全壓縮', r.fullContact, `e = ${fmt(r.e, 3)} m ${r.fullContact ? '≤' : '>'} B/6 = ${fmt(r.kernLimit, 3)} m`],
-      ['容許基底壓', r.bearingOk, `qmax = ${fmt(r.qmax)} tf/m² ${r.bearingOk ? '≤' : '>'} qa = ${fmt(r.qa)} tf/m²`],
-      ['抗滑', r.slideOk, `FS = (μV + Rp採用) / P = ${fmt(r.fsSlide, 2)} ${r.slideOk ? '≥' : '<'} ${fmt(r.fsSlideReq, 2)}；${r.passiveModeLabel}，Rp採用=${fmt(r.effectivePassive)} tf/m`],
-      ['抗傾覆', r.overOk, `FS = Mr / Mo = ${fmt(r.fsOver, 2)} ${r.overOk ? '≥' : '<'} ${fmt(r.fsOverReq, 2)}`]
+      ['土壓模型', null, `${r.selectedModeReason} ${r.backfillModelLabel}。`, '資訊'],
+      ['基底全壓縮', r.fullContact, `e = ${fmt(r.e, 3)} m ${r.fullContact ? '≤' : '>'} B/6 = ${fmt(r.kernLimit, 3)} m`, r.fullContact ? 'OK' : 'NG'],
+      ['容許基底壓', r.bearingOk, `qmax = ${fmt(r.qmax)} tf/m² ${r.bearingOk ? '≤' : '>'} qa = ${fmt(r.qa)} tf/m²`, r.bearingOk ? 'OK' : 'NG'],
+      ['抗滑穩定', r.slideOk, `FS = (μV + Rp採用) / P = ${fmt(r.fsSlide, 2)} ${r.slideOk ? '≥' : '<'} ${fmt(r.fsSlideReq, 2)}；${r.passiveModeLabel}，Rp採用=${fmt(r.effectivePassive)} tf/m`, r.slideOk ? 'OK' : 'NG'],
+      ['抗傾覆穩定', r.overOk, `FS = Mr / Mo = ${fmt(r.fsOver, 2)} ${r.overOk ? '≥' : '<'} ${fmt(r.fsOverReq, 2)}`, r.overOk ? 'OK' : 'NG']
     ];
     if (r.useLayered && r.layered) {
       const L = r.layered;
       const layerLines = L.byLayer.map(function (ly, idx) {
         return `第${idx + 1}層 ${ly.typeLabel.split('（')[0]}：h=${fmt(ly.h, 2)}m、Ka=${fmt(ly.Ka, 3)}、Pa=${fmt(ly.force, 2)} tf/m`;
       }).join('；');
-      checks.push(['分層土主動土壓', true, `${L.layerCount} 層，Σ有效土壓 = ${fmt(L.soilForce, 2)} tf/m${L.waterForce > 0 ? `、靜水壓 = ${fmt(L.waterForce, 2)} tf/m` : ''}。${layerLines}`]);
+      checks.push(['分層土主動土壓', null, `${L.layerCount} 層，Σ有效土壓 = ${fmt(L.soilForce, 2)} tf/m${L.waterForce > 0 ? `、靜水壓 = ${fmt(L.waterForce, 2)} tf/m` : ''}。${layerLines}`, '分層']);
       if (L.tensionCrackDepth > 0) {
-        checks.push(['黏土張力裂縫', true, `頂部張力裂縫深 ≈ ${fmt(L.tensionCrackDepth, 2)} m（該深度以上不計主動土壓；裂縫若積水須另計水壓）。`]);
+        checks.push(['黏土張力裂縫', null, `頂部張力裂縫深 ≈ ${fmt(L.tensionCrackDepth, 2)} m（該深度以上不計主動土壓；裂縫若積水須另計水壓）。`, '提示']);
       }
     }
     if (r.waterModel === 'hydrostatic' && r.waterDepth > 0) {
-      checks.push(['地下水壓提示', true, `已加入 hw=${fmt(r.waterDepth)} m 之靜水壓；排水與滲流仍需另行判斷。`]);
+      checks.push(['地下水壓提示', null, `已加入 hw=${fmt(r.waterDepth)} m 之靜水壓；排水與滲流仍需另行判斷。`, '提示']);
     } else if (r.waterModel === 'none') {
-      checks.push(['地下水壓提示', true, '本次不納入地下水壓；須確認排水條件或設計水位。']);
+      checks.push(['地下水壓提示', null, '本次不納入地下水壓；須確認排水條件或設計水位。', '提示']);
     }
     if (r.useCoulomb && !r.useLayered) {
       checks.push(['Coulomb 土壓', r.coulombValid, r.coulombValid
         ? `Ka(Coulomb)=${fmt(r.effectiveSoilCoef, 4)}；δ=${fmt(r.deltaDeg, 0)}°、β=${fmt(r.betaDeg, 0)}°、θ=${fmt(r.thetaDeg, 0)}°；水平分量係數 cos(δ+θ)=${fmt(r.horizontalFactor, 3)}`
-        : (r.theoryNote || 'Coulomb 主動解不成立，已暫退回 Rankine')]);
+        : (r.theoryNote || 'Coulomb 主動解不成立，已暫退回 Rankine'), r.coulombValid ? 'OK' : 'NG']);
     }
     if (r.seismicEnable) {
       if (r.seismic && r.seismic.valid) {
-        checks.push(['地震時抗滑 (M-O)', r.seismic.seismicSlideOk, `Kae=${fmt(r.seismic.Kae, 4)}（ψ=${fmt(r.seismic.psiDeg, 1)}°）；ΔPae=${fmt(r.seismic.deltaPae)} tf/m；FS=${fmt(r.seismic.seismicFsSlide, 2)} ${r.seismic.seismicSlideOk ? '≥' : '<'} ${fmt(r.seismic.fsSlideReqSeismic, 2)}`]);
-        checks.push(['地震時抗傾覆 (M-O)', r.seismic.seismicOverOk, `FS=${fmt(r.seismic.seismicFsOver, 2)} ${r.seismic.seismicOverOk ? '≥' : '<'} ${fmt(r.seismic.fsOverReqSeismic, 2)}；地震土壓作用高 ${fmt(r.seismic.seismicSoilHeight)} m`]);
+        checks.push(['地震時抗滑 (M-O)', r.seismic.seismicSlideOk, `Kae=${fmt(r.seismic.Kae, 4)}（ψ=${fmt(r.seismic.psiDeg, 1)}°）；ΔPae=${fmt(r.seismic.deltaPae)} tf/m；FS=${fmt(r.seismic.seismicFsSlide, 2)} ${r.seismic.seismicSlideOk ? '≥' : '<'} ${fmt(r.seismic.fsSlideReqSeismic, 2)}`, r.seismic.seismicSlideOk ? 'OK' : 'NG']);
+        checks.push(['地震時抗傾覆 (M-O)', r.seismic.seismicOverOk, `FS=${fmt(r.seismic.seismicFsOver, 2)} ${r.seismic.seismicOverOk ? '≥' : '<'} ${fmt(r.seismic.fsOverReqSeismic, 2)}；地震土壓作用高 ${fmt(r.seismic.seismicSoilHeight)} m`, r.seismic.seismicOverOk ? 'OK' : 'NG']);
       } else {
-        checks.push(['地震時主動土壓 (M-O)', false, r.seismic ? r.seismic.reason : 'Mononobe-Okabe 解不成立']);
+        checks.push(['地震時主動土壓 (M-O)', false, r.seismic ? r.seismic.reason : 'Mononobe-Okabe 解不成立', 'NG']);
       }
     }
     $('checkList').innerHTML = checks.map(function (c) {
-      return `<div class="check-item ${statusClass(c[1])}">
-        <span class="k">${c[0]}</span>
-        <span class="v">${c[2]}</span>
+      const itemCls = c[1] === true ? 'ok' : (c[1] === false ? 'fail' : '');
+      const pillCls = c[3] === 'OK' ? 'ok' : (c[3] === 'NG' ? 'fail' : (c[3] === '提示' ? 'warn' : 'info'));
+      return `<div class="check-item ${itemCls}">
+        <div class="check-item__body">
+          <span class="k">${c[0]}</span>
+          <span class="v">${c[2]}</span>
+        </div>
+        <span class="eng-pill ${pillCls}">${c[3]}</span>
       </div>`;
     }).join('');
   }
 
   function renderSteps(r) {
     const rows = [
-      ['土壓', fmt(r.soilForce), fmt(r.soilMoment)],
-      ['均佈超載', fmt(r.surchargeForce), fmt(r.surchargeMoment)],
-      ['水壓', fmt(r.waterForce), fmt(r.waterMoment)],
-      ['合計', fmt(r.totalForce), fmt(r.overturningMoment)]
-    ].map(row => `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td></tr>`).join('');
+      ['主動 / 靜止土壓 Pa', fmt(r.soilForce), fmt(r.soilMoment), false],
+      ['均佈超載 Pq', fmt(r.surchargeForce), fmt(r.surchargeMoment), false],
+      ['靜水壓 Pw', fmt(r.waterForce), fmt(r.waterMoment), false],
+      ['合計 Total', fmt(r.totalForce), fmt(r.overturningMoment), true]
+    ].map(row => `<tr${row[3] ? ' class="total-row"' : ''}><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td></tr>`).join('');
     $('stepBody').innerHTML = `
-      <div class="step-title">1. 模型與土壓係數</div>
-      <div>
-        <code>${escapeHtml(r.wallConditionLabel)}；${escapeHtml(r.selectedModeReason)}</code><br>
-        <code>${escapeHtml(r.backfillModelLabel)}；${escapeHtml(r.waterModelLabel)}</code><br>
-        ${r.useLayered ? '<code>各層 Ka 依該層 φ 計算。</code><br>' : (r.coulombValid
-          ? '<code>Coulomb Ka = cos²(φ−θ)/[cos²θ·cos(δ+θ)·(1+√(sin(φ+δ)·sin(φ−β)/(cos(δ+θ)·cos(θ−β))))²]</code><br>'
-          : `<code>Ka = (1 - sinφ) / (1 + sinφ) = ${fmt(r.Ka, 4)}；K0 = 1 - sinφ = ${fmt(r.K0, 4)}</code><br>`)}
-        <code>本次採用 ${escapeHtml(pressureCoefficientText(r))}</code>
-        ${r.useCoulomb && !r.useLayered && !r.coulombValid ? `<br><code>${escapeHtml(r.theoryNote)}</code>` : ''}
+      <div class="step-block">
+        <div class="step-title">STEP 1｜模型與土壓係數</div>
+        <div class="step-eq">${escapeHtml(r.wallConditionLabel)}；${escapeHtml(r.selectedModeReason)}</div>
+        <div class="step-eq">${escapeHtml(r.backfillModelLabel)}；${escapeHtml(r.waterModelLabel)}</div>
+        ${r.useLayered ? '<div class="step-eq">各層 Ka 依該層 φ 計算。</div>' : (r.coulombValid
+          ? '<div class="step-eq">Coulomb Ka = cos²(φ−θ) / [cos²θ·cos(δ+θ)·(1+√(sin(φ+δ)·sin(φ−β)/(cos(δ+θ)·cos(θ−β))))²]</div>'
+          : `<div class="step-eq">Ka = (1 − sinφ) / (1 + sinφ) = ${fmt(r.Ka, 4)}；K0 = 1 − sinφ = ${fmt(r.K0, 4)}</div>`)}
+        <div class="step-eq">本次採用：${escapeHtml(pressureCoefficientText(r))}</div>
+        ${r.useCoulomb && !r.useLayered && !r.coulombValid ? `<div class="step-eq fail">${escapeHtml(r.theoryNote)}</div>` : ''}
       </div>
-      <div class="step-title">2. 側向力與傾覆力矩</div>
-      <div>
-        <code>${escapeHtml(lateralForceEquations(r))}</code><br>
-        <code>Pw = 1/2 · γw · hw² = ${fmt(r.waterForce)} tf/m</code>
-        <table class="force-table"><thead><tr><th>來源</th><th>P (tf/m)</th><th>M (tf·m/m)</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="step-block">
+        <div class="step-title">STEP 2｜側向力與傾覆力矩（每公尺牆長）</div>
+        <div class="step-eq">${escapeHtml(lateralForceEquations(r))}</div>
+        <div class="step-eq">Pw = ½ · γw · hw² = ${fmt(r.waterForce)} tf/m</div>
+        <table class="force-table"><thead><tr><th>側壓來源</th><th>水平合力 P (tf/m)</th><th>傾覆力矩 M (tf·m/m)</th></tr></thead><tbody>${rows}</tbody></table>
       </div>
-      <div class="step-title">3. 簡化穩定</div>
-      <div>
-        <code>Rp採用 = ${fmt(r.passive)} × ${fmt(r.passiveFactor, 2)} = ${fmt(r.effectivePassive)} tf/m（${escapeHtml(r.passiveModeLabel)}）</code><br>
-        <code>FSslide = (μV + Rp採用) / Ptotal = (${fmt(r.mu)}×${fmt(r.verticalLoad)} + ${fmt(r.effectivePassive)}) / ${fmt(r.totalForce)} = ${fmt(r.fsSlide, 2)}</code><br>
-        <code>FSover = V·B/2 / Mo = ${fmt(r.resistingMoment)} / ${fmt(r.overturningMoment)} = ${fmt(r.fsOver, 2)}</code><br>
-        <code>e = Mo / V = ${fmt(r.e, 4)} m；qmax/min = V/B · (1 ± 6e/B)</code>
+      <div class="step-block">
+        <div class="step-title">STEP 3｜簡化穩定檢核</div>
+        <div class="step-eq">Rp採用 = ${fmt(r.passive)} × ${fmt(r.passiveFactor, 2)} = ${fmt(r.effectivePassive)} tf/m（${escapeHtml(r.passiveModeLabel)}）</div>
+        <div class="step-eq">FS_slide = (μV + Rp採用) / Ptotal = (${fmt(r.mu)}×${fmt(r.verticalLoad)} + ${fmt(r.effectivePassive)}) / ${fmt(r.totalForce)} = ${fmt(r.fsSlide, 2)} ${r.slideOk ? '≥' : '<'} ${fmt(r.fsSlideReq, 2)} (${r.slideOk ? 'OK' : 'NG'})</div>
+        <div class="step-eq">FS_over = (V·B/2) / Mo = ${fmt(r.resistingMoment)} / ${fmt(r.overturningMoment)} = ${fmt(r.fsOver, 2)} ${r.overOk ? '≥' : '<'} ${fmt(r.fsOverReq, 2)} (${r.overOk ? 'OK' : 'NG'})</div>
+        <div class="step-eq">e = Mo / V = ${fmt(r.e, 4)} m（B/6 = ${fmt(r.kernLimit, 3)} m）；qmax / qmin = ${fmt(r.qmax)} / ${fmt(r.qmin)} tf/m² (${r.bearingOk ? 'OK' : 'NG'})</div>
       </div>
-      ${r.seismic ? `<div class="step-title">4. 地震時主動土壓（Mononobe-Okabe）</div>
-      <div>
-        ${r.seismic.valid ? `<code>ψ = atan(kh/(1−kv)) = atan(${fmt(r.kh, 3)}/${fmt(1 - r.kv, 3)}) = ${fmt(r.seismic.psiDeg, 2)}°</code><br>
-        <code>Kae = ${fmt(r.seismic.Kae, 4)}（M-O，含 1−kv）</code><br>
-        <code>Pae(水平) = 1/2·Kae·γ·H²·(1−kv)·cos(δ+θ) = ${fmt(r.seismic.seismicSoilForce)} tf/m</code><br>
-        <code>ΔPae = Pae − Pa(靜態) = ${fmt(r.seismic.deltaPae)} tf/m（增量作用於 0.6H）</code><br>
-        <code>FSslide(地震) = ${fmt(r.seismic.seismicFsSlide, 2)} ${r.seismic.seismicSlideOk ? '≥' : '<'} ${fmt(r.seismic.fsSlideReqSeismic, 2)}；FSover(地震) = ${fmt(r.seismic.seismicFsOver, 2)} ${r.seismic.seismicOverOk ? '≥' : '<'} ${fmt(r.seismic.fsOverReqSeismic, 2)}</code>`
-        : `<code style="color:#b91c1c;">${escapeHtml(r.seismic.reason)}</code>`}
+      ${r.seismic ? `<div class="step-block">
+        <div class="step-title">STEP 4｜地震時主動土壓（Mononobe-Okabe）</div>
+        ${r.seismic.valid ? `<div class="step-eq">ψ = atan(kh / (1 − kv)) = atan(${fmt(r.kh, 3)} / ${fmt(1 - r.kv, 3)}) = ${fmt(r.seismic.psiDeg, 2)}°；Kae = ${fmt(r.seismic.Kae, 4)}</div>
+        <div class="step-eq">Pae(水平) = ½·Kae·γ·H²·(1−kv)·cos(δ+θ) = ${fmt(r.seismic.seismicSoilForce)} tf/m</div>
+        <div class="step-eq">ΔPae = Pae − Pa(靜態) = ${fmt(r.seismic.deltaPae)} tf/m（增量作用於 0.6H）</div>
+        <div class="step-eq">FS_slide(地震) = ${fmt(r.seismic.seismicFsSlide, 2)} ${r.seismic.seismicSlideOk ? '≥' : '<'} ${fmt(r.seismic.fsSlideReqSeismic, 2)}；FS_over(地震) = ${fmt(r.seismic.seismicFsOver, 2)} ${r.seismic.seismicOverOk ? '≥' : '<'} ${fmt(r.seismic.fsOverReqSeismic, 2)}</div>`
+        : `<div class="step-eq fail">${escapeHtml(r.seismic.reason)}</div>`}
       </div>` : ''}
-      <div class="scope-box" style="margin-top:12px;">
+      <div class="scope-box">
         ${escapeHtml(reportScopeNote(r))}
       </div>`;
   }
@@ -1271,83 +1511,154 @@
     });
     const diagramHtml = buildPressureDiagramSvg(r);
     const forceRows = [
-      ['土壓', fmt(r.soilForce), fmt(r.soilMoment)],
-      ['均佈超載', fmt(r.surchargeForce), fmt(r.surchargeMoment)],
-      ['水壓', fmt(r.waterForce), fmt(r.waterMoment)],
-      ['合計', fmt(r.totalForce), fmt(r.overturningMoment)]
-    ].map(row => `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td></tr>`).join('');
+      ['主動 / 靜止土壓 Pa', fmt(r.soilForce), fmt(r.soilMoment), false],
+      ['均佈超載 Pq', fmt(r.surchargeForce), fmt(r.surchargeMoment), false],
+      ['靜水壓 Pw', fmt(r.waterForce), fmt(r.waterMoment), false],
+      ['合計 Total', fmt(r.totalForce), fmt(r.overturningMoment), true]
+    ].map(row => `<tr${row[3] ? ' class="total-row"' : ''}><td>${row[0]}</td><td class="num">${row[1]}</td><td class="num">${row[2]}</td></tr>`).join('');
+    const stamp = ok => `<span class="stamp ${ok ? 'stamp-ok' : 'stamp-ng'}">${ok ? 'OK' : 'NG'}</span>`;
+    const checkTableRows = [
+      ['抗滑穩定 FS_slide', fmt(r.fsSlide, 2), `≥ ${fmt(r.fsSlideReq, 2)}`, `(${fmt(r.mu)}×${fmt(r.verticalLoad)} + ${fmt(r.effectivePassive)}) / ${fmt(r.totalForce)}`, r.slideOk],
+      ['抗傾覆穩定 FS_over', fmt(r.fsOver, 2), `≥ ${fmt(r.fsOverReq, 2)}`, `Mr / Mo = ${fmt(r.resistingMoment)} / ${fmt(r.overturningMoment)}`, r.overOk],
+      ['基底偏心檢核 e', `${fmt(r.e, 3)} m`, `≤ ${fmt(r.kernLimit, 3)} m`, r.fullContact ? '全壓縮 (e ≤ B/6)' : '偏心超出核心', r.fullContact],
+      ['容許基底壓 qmax', `${fmt(r.qmax)} tf/m²`, `≤ ${fmt(r.qa)} tf/m²`, `qmin = ${fmt(r.qmin)} tf/m²`, r.bearingOk]
+    ];
+    if (r.seismic && r.seismic.valid) {
+      checkTableRows.push(
+        ['地震抗滑 FS_slide(E)', fmt(r.seismic.seismicFsSlide, 2), `≥ ${fmt(r.seismic.fsSlideReqSeismic, 2)}`, `M-O Kae = ${fmt(r.seismic.Kae, 4)}；ΔPae = ${fmt(r.seismic.deltaPae)} tf/m`, r.seismic.seismicSlideOk],
+        ['地震抗傾覆 FS_over(E)', fmt(r.seismic.seismicFsOver, 2), `≥ ${fmt(r.seismic.fsOverReqSeismic, 2)}`, `作用高 ${fmt(r.seismic.seismicSoilHeight)} m`, r.seismic.seismicOverOk]
+      );
+    }
+    const checkSummaryHtml = `<table class="check-table"><thead><tr><th>檢核項目</th><th class="num">計算值</th><th class="num">需求 / 容許值</th><th>檢核依據與說明</th><th class="ctr">判定</th></tr></thead><tbody>${checkTableRows.map(row => `<tr><td>${escapeHtml(row[0])}</td><td class="num">${escapeHtml(row[1])}</td><td class="num">${escapeHtml(row[2])}</td><td>${escapeHtml(row[3])}</td><td class="ctr">${stamp(row[4])}</td></tr>`).join('')}</tbody></table>`;
+    const conclusionHtml = `
+<div class="conclusion ${r.overallOk ? 'is-ok' : 'is-ng'}">
+  <div class="conclusion__main">
+    <span class="stamp-lg ${r.overallOk ? 'stamp-ok' : 'stamp-ng'}">${r.overallOk ? 'PASS' : 'NG'}</span>
+    <span>${r.overallOk ? '土壓局部穩定檢核通過' : '需修正尺寸 / 載重，或改採正式詳算'}</span>
+  </div>
+  <div class="conclusion__meta">FS滑 = ${fmt(r.fsSlide, 2)} / ${fmt(r.fsSlideReq, 2)} ｜ FS傾 = ${fmt(r.fsOver, 2)} / ${fmt(r.fsOverReq, 2)} ｜ qmax = ${fmt(r.qmax)} / ${fmt(r.qa)} tf/m² ｜ e = ${fmt(r.e, 3)} m</div>
+</div>`;
+    const extraInputRows = inputRows.filter(row => row[0] !== '擋土牆型式' && row[0] !== '土壓模式');
     const detailedBodyHtml = `
-<h2>計算示意圖</h2><div class="report-diagram">${diagramHtml}</div>
+<h2>設計條件</h2>
+<table class="spec-table">${reportRows(basisRows.concat(extraInputRows))}</table>
+<h2>計算示意圖</h2>
+<figure class="report-diagram">${diagramHtml}<figcaption>圖 1　擋土土壓分佈與基底反力計算示意圖（${escapeHtml(r.wallTypeLabel)}）</figcaption></figure>
 <h2>計算內容</h2>
-<h3>1. 擋土牆型式與土壓係數（${r.useLayered ? '分層 Rankine' : (r.coulombValid ? 'Coulomb' : 'Rankine')}）</h3>
-<p>擋土牆型式：${escapeHtml(r.wallTypeLabel)}；${escapeHtml(r.wallConditionLabel)}；${escapeHtml(r.selectedModeReason)}。${escapeHtml(r.backfillModelLabel)}；${escapeHtml(r.waterModelLabel)}。</p>
-<p><code>本次採用 ${escapeHtml(pressureCoefficientText(r))}</code></p>
-${r.useLayered ? '' : (r.coulombValid ? `<p><code>Coulomb Ka = cos²(φ−θ)/[cos²θ·cos(δ+θ)·(1+√(sin(φ+δ)·sin(φ−β)/(cos(δ+θ)·cos(θ−β))))²]，δ=${fmt(r.deltaDeg,0)}°、β=${fmt(r.betaDeg,0)}°、θ=${fmt(r.thetaDeg,0)}°。</code></p>` : `<p><code>Ka = (1−sinφ)/(1+sinφ) = ${fmt(r.Ka,4)}；K0 = 1−sinφ = ${fmt(r.K0,4)}</code> ${escapeHtml(r.theoryNote)}</p>`)}
-<h3>2. 側向力與傾覆力矩</h3>
-<p><code>${escapeHtml(lateralForceEquations(r))}</code><br>${escapeHtml(waterStressBasis(r))}</p>
-<table><thead><tr><th>來源</th><th>P (tf/m)</th><th>M (tf·m/m)</th></tr></thead><tbody>${forceRows}</tbody></table>
-<h3>3. 簡化穩定（每公尺牆長）</h3>
-<p><code>Rp採用 = ${fmt(r.passive)} × ${fmt(r.passiveFactor, 2)} = ${fmt(r.effectivePassive)} tf/m（${escapeHtml(r.passiveModeLabel)}）</code></p>
-<p><code>FS_slide = (μV + Rp)/Ptotal = (${fmt(r.mu)}×${fmt(r.verticalLoad)} + ${fmt(r.effectivePassive)})/${fmt(r.totalForce)} = ${fmt(r.fsSlide, 2)}</code></p>
-<p><code>FS_over = Mr/Mo = ${fmt(r.resistingMoment)}/${fmt(r.overturningMoment)} = ${fmt(r.fsOver, 2)}；e = Mo/V = ${fmt(r.e, 4)} m；qmax/min = ${fmt(r.qmax)}/${fmt(r.qmin)} tf/m²</code></p>
-${r.seismic ? `<h3>4. 地震時主動土壓（Mononobe-Okabe）</h3>
-${r.seismic.valid ? `<p><code>ψ = atan(kh/(1−kv)) = atan(${fmt(r.kh, 3)}/${fmt(1 - r.kv, 3)}) = ${fmt(r.seismic.psiDeg, 2)}°；Kae = ${fmt(r.seismic.Kae, 4)}</code></p>
-<p><code>Pae(水平) = ½·Kae·γ·H²·(1−kv)·cos(δ+θ) = ${fmt(r.seismic.seismicSoilForce)} tf/m；ΔPae = Pae − Pa(靜態) = ${fmt(r.seismic.deltaPae)} tf/m（增量作用於 0.6H，土壓合力作用高 ${fmt(r.seismic.seismicSoilHeight)} m）</code></p>
-<p><code>FS_slide(地震) = ${fmt(r.seismic.seismicFsSlide, 2)} / 需求 ${fmt(r.seismic.fsSlideReqSeismic, 2)}；FS_over(地震) = ${fmt(r.seismic.seismicFsOver, 2)} / 需求 ${fmt(r.seismic.fsOverReqSeismic, 2)}</code></p>`
-: `<p><code style="color:#b91c1c;">${escapeHtml(r.seismic.reason)}</code></p>`}` : ''}
-<h2>牆型工作輸出</h2><table>${reportRows(wallTypeRows)}</table>
-<div class="note">${escapeHtml(reportScopeNote(r))}</div>
-<h2>檢核結論</h2><div class="conclusion">${r.overallOk ? '土壓局部穩定檢核通過' : '需修正尺寸 / 載重，或改採正式詳算'}</div>`;
+<div class="calc-section">
+  <h3>1. 擋土牆型式與土壓係數（${r.useLayered ? '分層 Rankine' : (r.coulombValid ? 'Coulomb' : 'Rankine')}）</h3>
+  <p class="calc-desc">擋土牆型式：${escapeHtml(r.wallTypeLabel)}；${escapeHtml(r.wallConditionLabel)}；${escapeHtml(r.selectedModeReason)}。${escapeHtml(r.backfillModelLabel)}；${escapeHtml(r.waterModelLabel)}。</p>
+  <div class="calc-eq">本次採用：${escapeHtml(pressureCoefficientText(r))}</div>
+  ${r.useLayered ? '' : (r.coulombValid ? `<div class="calc-eq">Coulomb Ka = cos²(φ−θ) / [cos²θ·cos(δ+θ)·(1+√(sin(φ+δ)·sin(φ−β)/(cos(δ+θ)·cos(θ−β))))²]，δ=${fmt(r.deltaDeg,0)}°、β=${fmt(r.betaDeg,0)}°、θ=${fmt(r.thetaDeg,0)}°</div>` : `<div class="calc-eq">Ka = (1 − sinφ) / (1 + sinφ) = ${fmt(r.Ka,4)}；K0 = 1 − sinφ = ${fmt(r.K0,4)}${r.theoryNote ? `（${escapeHtml(r.theoryNote)}）` : ''}</div>`)}
+</div>
+<div class="calc-section">
+  <h3>2. 側向力與傾覆力矩</h3>
+  <div class="calc-eq">${escapeHtml(lateralForceEquations(r))}</div>
+  <p class="calc-desc">${escapeHtml(waterStressBasis(r))}</p>
+  <table class="force-table"><thead><tr><th>側壓來源</th><th class="num">水平合力 P (tf/m)</th><th class="num">傾覆力矩 M (tf·m/m)</th></tr></thead><tbody>${forceRows}</tbody></table>
+</div>
+<div class="calc-section">
+  <h3>3. 簡化穩定檢核（每公尺牆長）</h3>
+  <div class="calc-eq">Rp採用 = ${fmt(r.passive)} × ${fmt(r.passiveFactor, 2)} = ${fmt(r.effectivePassive)} tf/m（${escapeHtml(r.passiveModeLabel)}）</div>
+  <div class="calc-eq">FS_slide = (μV + Rp) / Ptotal = (${fmt(r.mu)}×${fmt(r.verticalLoad)} + ${fmt(r.effectivePassive)}) / ${fmt(r.totalForce)} = ${fmt(r.fsSlide, 2)} ${r.slideOk ? '≥' : '<'} ${fmt(r.fsSlideReq, 2)} ${stamp(r.slideOk)}</div>
+  <div class="calc-eq">FS_over = Mr / Mo = ${fmt(r.resistingMoment)} / ${fmt(r.overturningMoment)} = ${fmt(r.fsOver, 2)} ${r.overOk ? '≥' : '<'} ${fmt(r.fsOverReq, 2)} ${stamp(r.overOk)}</div>
+  <div class="calc-eq">e = Mo / V = ${fmt(r.e, 4)} m（B/6 = ${fmt(r.kernLimit, 3)} m）；qmax / qmin = ${fmt(r.qmax)} / ${fmt(r.qmin)} tf/m² ${stamp(r.bearingOk)}</div>
+</div>
+${r.seismic ? `<div class="calc-section">
+  <h3>4. 地震時主動土壓（Mononobe-Okabe）</h3>
+  ${r.seismic.valid ? `<div class="calc-eq">ψ = atan(kh / (1−kv)) = atan(${fmt(r.kh, 3)} / ${fmt(1 - r.kv, 3)}) = ${fmt(r.seismic.psiDeg, 2)}°；Kae = ${fmt(r.seismic.Kae, 4)}</div>
+  <div class="calc-eq">Pae(水平) = ½·Kae·γ·H²·(1−kv)·cos(δ+θ) = ${fmt(r.seismic.seismicSoilForce)} tf/m；ΔPae = Pae − Pa(靜態) = ${fmt(r.seismic.deltaPae)} tf/m（增量作用於 0.6H，合力作用高 ${fmt(r.seismic.seismicSoilHeight)} m）</div>
+  <div class="calc-eq">FS_slide(地震) = ${fmt(r.seismic.seismicFsSlide, 2)} / 需求 ${fmt(r.seismic.fsSlideReqSeismic, 2)} ${stamp(r.seismic.seismicSlideOk)}；FS_over(地震) = ${fmt(r.seismic.seismicFsOver, 2)} / 需求 ${fmt(r.seismic.fsOverReqSeismic, 2)} ${stamp(r.seismic.seismicOverOk)}</div>`
+  : `<div class="calc-eq is-fail">${escapeHtml(r.seismic.reason)}</div>`}
+</div>` : ''}
+<h2>穩定檢核總表</h2>
+${checkSummaryHtml}
+<h2>牆型工作輸出</h2>
+<table class="spec-table">${reportRows(wallTypeRows)}</table>
+<div class="note"><strong>計算條件與限制：</strong>${escapeHtml(reportScopeNote(r))}</div>
+<h2>檢核結論</h2>
+${conclusionHtml}`;
     const summaryBodyHtml = `
-<h2>設計條件</h2><table>${reportRows(basisRows.concat([inputRows[1], inputRows[3], inputRows[4]]))}</table>
-<h2>計算示意圖</h2><div class="report-diagram">${diagramHtml}</div>
-<h2>牆型工作輸出</h2><table>${reportRows(wallTypeRows)}</table>
-<h2>控制結果</h2><table>${reportRows(resultRows)}</table>
-<div class="note">${escapeHtml(reportScopeNote(r))}</div>
-<h2>檢核結論</h2><div class="conclusion">${r.overallOk ? '土壓局部穩定檢核通過' : '需修正尺寸 / 載重，或改採正式詳算'}</div>`;
+<h2>設計條件</h2><table class="spec-table">${reportRows(basisRows.concat([inputRows[1], inputRows[3], inputRows[4]]))}</table>
+<h2>計算示意圖</h2><figure class="report-diagram">${diagramHtml}<figcaption>圖 1　擋土土壓分佈與基底反力計算示意圖（${escapeHtml(r.wallTypeLabel)}）</figcaption></figure>
+<h2>牆型工作輸出</h2><table class="spec-table">${reportRows(wallTypeRows)}</table>
+<h2>控制結果</h2><table class="spec-table">${reportRows(resultRows)}</table>
+<div class="note"><strong>計算條件與限制：</strong>${escapeHtml(reportScopeNote(r))}</div>
+<h2>檢核結論</h2>
+${conclusionHtml}`;
     const body = mode === 'summary' ? summaryBodyHtml : detailedBodyHtml;
     const reportHtml = `<!DOCTYPE html>
-<html lang="zh-TW"><head><meta charset="UTF-8"><title>擋土土壓局部檢核計算書</title>
+<html lang="zh-TW"><head><meta charset="UTF-8"><title>擋土土壓局部穩定檢核計算書</title>
 <style>
-body{font-family:"Microsoft JhengHei",Arial,sans-serif;background:#f8fafc;color:#111827;margin:0;line-height:1.65;}
-.toolbar{position:sticky;top:0;background:#0f172a;color:#fff;padding:10px 16px;display:flex;gap:8px;z-index:2;}
-.toolbar button{padding:8px 12px;border:0;border-radius:6px;font-weight:700;cursor:pointer;}
-.paper{max-width:860px;margin:20px auto;background:#fff;padding:30px 34px;box-shadow:0 2px 12px rgba(15,23,42,.12);}
-h1{font-size:1.4rem;margin:0 0 8px;color:#0f172a;} h2{font-size:1.05rem;border-bottom:2px solid #e5e7eb;padding-bottom:6px;margin-top:22px;color:#92400e;}
-h3{font-size:0.96rem;margin:14px 0 4px;color:#92400e;}
-.case-head{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.9rem;color:#334155;border-bottom:1px solid #e5e7eb;padding-bottom:8px;margin-bottom:4px;}
-code{font-family:Consolas,monospace;background:#f1f5f9;padding:1px 5px;border-radius:4px;} p{margin:4px 0;}
-table{width:100%;border-collapse:collapse;font-size:.92rem;margin-top:8px;} th,td{border:1px solid #d1d5db;padding:7px 9px;text-align:left;vertical-align:top;} th{background:#f9fafb;width:32%;}
-.conclusion{padding:12px 14px;border-radius:8px;border:2px solid ${r.overallOk ? '#10b981' : '#ef4444'};background:${r.overallOk ? '#ecfdf5' : '#fef2f2'};font-weight:800;}
-.note{margin-top:14px;padding:10px 12px;border-left:4px solid #f59e0b;background:#fffbeb;color:#78350f;font-size:.9rem;}
-.report-diagram{border:1px solid #d1d5db;border-radius:8px;background:#f8fafc;padding:8px;margin-top:8px;}
+@page{size:A4 portrait;margin:14mm 14mm 16mm 14mm;}
+*{box-sizing:border-box;}
+body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",Arial,sans-serif;background:#eef1f6;color:#111316;margin:0;line-height:1.6;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.toolbar{position:sticky;top:0;background:#f3f5fa;color:#111316;padding:10px 18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;z-index:5;border-bottom:2px solid #002060;box-shadow:0 2px 6px rgba(0,32,96,.08);}
+.toolbar button{padding:7px 14px;border:1px solid #002060;border-radius:4px;background:#002060;color:#fff;font-weight:700;font-size:.86rem;cursor:pointer;font-family:inherit;}
+.toolbar button:hover{background:#0a2d7a;}
+.paper{max-width:860px;margin:20px auto;background:#fff;padding:30px 36px 34px;border:1px solid #d4d7dc;box-shadow:0 4px 18px rgba(0,32,96,.10);counter-reset:sec;}
+.doc-masthead{border-top:4px solid #002060;border-bottom:1.5px solid #002060;padding:12px 0 10px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;}
+.doc-masthead h1{font-family:"Noto Serif TC","PMingLiU","Microsoft JhengHei",serif;font-size:1.42rem;font-weight:900;margin:0;color:#002060;letter-spacing:.04em;}
+.doc-masthead .doc-sub{font-size:.82rem;color:#3f4653;font-weight:600;letter-spacing:.02em;}
+.case-head{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:.82rem;color:#2a2e36;background:#f7f8fa;border:1px solid #d4d7dc;border-left:4px solid #002060;padding:8px 12px;margin:8px 0 14px;font-family:"JetBrains Mono",Consolas,"Microsoft JhengHei",monospace;font-variant-numeric:tabular-nums;}
+h2{font-size:1.02rem;font-weight:800;color:#002060;border-left:4px solid #002060;border-bottom:1px solid #9aa9cb;padding:2px 0 5px 10px;margin:20px 0 10px;letter-spacing:.03em;page-break-after:avoid;break-after:avoid;counter-increment:sec;}
+h2::before{content:counter(sec,decimal-leading-zero) "｜";font-family:"JetBrains Mono",Consolas,monospace;font-size:.86em;color:#2e4c94;margin-right:2px;}
+h3{font-size:.92rem;font-weight:800;margin:0 0 6px;color:#0a2d7a;letter-spacing:.02em;}
+p{margin:4px 0;font-size:.88rem;}
+.calc-section{margin:10px 0;padding:10px 12px;background:#fafbfd;border:1px solid #e6e8ec;border-left:3px solid #2e4c94;border-radius:3px;break-inside:avoid;page-break-inside:avoid;}
+.calc-desc{color:#3f4653;font-size:.85rem;margin:0 0 6px;}
+.calc-eq{font-family:"JetBrains Mono",Consolas,"Microsoft JhengHei",monospace;font-size:.84rem;font-variant-numeric:tabular-nums;background:#fff;border:1px solid #e6e8ec;padding:5px 9px;margin:4px 0;border-radius:2px;color:#111316;line-height:1.55;}
+.calc-eq.is-fail{color:#b30000;background:#fce5e5;border-color:#f5b7b7;}
+table{width:100%;border-collapse:collapse;font-size:.86rem;margin-top:8px;font-variant-numeric:tabular-nums;break-inside:avoid;page-break-inside:avoid;}
+th,td{border:1px solid #cfd5df;padding:6px 9px;text-align:left;vertical-align:top;line-height:1.5;}
+thead th{background:#f3f5fa;color:#002060;font-weight:800;border-bottom:1.5px solid #002060;}
+.spec-table th{background:#f3f5fa;color:#002060;font-weight:700;width:28%;}
+.spec-table tr:nth-child(even) td{background:#fafbfd;}
+.force-table th.num,.force-table td.num,.check-table th.num,.check-table td.num{text-align:right;font-family:"JetBrains Mono",Consolas,"Microsoft JhengHei",monospace;}
+.check-table th.ctr,.check-table td.ctr{text-align:center;width:62px;}
+.force-table tr.total-row td{background:#f3f5fa;color:#002060;font-weight:800;border-top:2px solid #002060;}
+.stamp{display:inline-block;padding:1px 7px;border-radius:2px;font-family:"JetBrains Mono",Consolas,monospace;font-size:.76rem;font-weight:800;letter-spacing:.04em;vertical-align:middle;}
+.stamp-lg{display:inline-block;padding:2px 10px;border-radius:3px;font-family:"JetBrains Mono",Consolas,monospace;font-size:.86rem;font-weight:900;letter-spacing:.06em;}
+.stamp-ok{background:#e3f1ea;color:#1f7a4d;border:1px solid #8fc7a9;}
+.stamp-ng{background:#fce5e5;color:#e00000;border:1px solid #f09c9c;}
+.conclusion{padding:12px 15px;border-radius:4px;border:1.5px solid ${r.overallOk ? '#1f7a4d' : '#e00000'};border-left:5px solid ${r.overallOk ? '#1f7a4d' : '#e00000'};background:${r.overallOk ? '#e3f1ea' : '#fce5e5'};break-inside:avoid;page-break-inside:avoid;}
+.conclusion__main{display:flex;align-items:center;gap:10px;font-weight:800;font-size:.98rem;color:${r.overallOk ? '#1f7a4d' : '#b30000'};}
+.conclusion__meta{margin-top:6px;padding-top:6px;border-top:1px dashed ${r.overallOk ? '#8fc7a9' : '#f09c9c'};font-family:"JetBrains Mono",Consolas,"Microsoft JhengHei",monospace;font-size:.82rem;color:#2a2e36;font-variant-numeric:tabular-nums;}
+.note{margin-top:14px;padding:9px 12px;border:1px solid #e5d29c;border-left:4px solid #b8860b;background:#fbf2db;color:#7a5700;font-size:.84rem;line-height:1.6;break-inside:avoid;page-break-inside:avoid;}
+.report-diagram{margin:8px 0 0;border:1px solid #cfd5df;border-radius:4px;background:#fff;padding:10px 10px 8px;break-inside:avoid;page-break-inside:avoid;}
+.report-diagram figcaption{margin-top:6px;text-align:center;font-size:.8rem;color:#3f4653;font-weight:700;letter-spacing:.02em;}
 .pressure-diagram{width:100%;height:auto;display:block;}
-.pressure-diagram text{font-family:"Microsoft JhengHei",Arial,sans-serif;fill:#334155;font-size:13px;}
-.pressure-diagram .small{font-size:11px;fill:#475569;}
-.pressure-diagram .tiny{font-size:10px;fill:#475569;}
-.pressure-diagram .label-strong{font-weight:800;fill:#0f172a;}
-.pressure-diagram .label-panel{fill:#f8fafc;stroke:#e2e8f0;stroke-width:1;}
-.pressure-diagram .wall{fill:#94a3b8;stroke:#475569;stroke-width:2;}
-.pressure-diagram .wall-gravity{fill:#a8b2c1;}
-.pressure-diagram .base{fill:#cbd5e1;stroke:#64748b;stroke-width:2;}
-.pressure-diagram .toe-zone{fill:#e0f2fe;stroke:#7dd3fc;stroke-width:1;opacity:.72;}
-.pressure-diagram .heel-zone{fill:#fef3c7;stroke:#fbbf24;stroke-width:1;opacity:.72;}
-.pressure-diagram .soil{fill:#fef3c7;stroke:#d97706;stroke-width:1.4;}
-.pressure-diagram .water{fill:#bae6fd;stroke:#0284c7;stroke-width:1.4;}
-.pressure-diagram .surcharge{fill:#ddd6fe;stroke:#7c3aed;stroke-width:1.4;}
-.pressure-diagram .arrow{stroke:#0f172a;stroke-width:2.2;marker-end:url(#arrowHead);fill:none;}
-.pressure-diagram .load-arrow{stroke:#0f172a;stroke-width:2;marker-end:url(#arrowHead);fill:none;}
-.pressure-diagram .dimension{stroke:#64748b;stroke-width:1.2;marker-start:url(#dimTick);marker-end:url(#dimTick);fill:none;}
-.pressure-diagram .dimension-text{font-size:11px;fill:#334155;font-weight:700;}
-.pressure-diagram .datum{stroke:#94a3b8;stroke-dasharray:4 4;stroke-width:1.2;}
-.pressure-diagram .danger-line{stroke:#ef4444;stroke-width:1.6;}
-.pressure-diagram .ok-line{stroke:#10b981;stroke-width:1.6;}
-.pressure-diagram .reaction-fill{opacity:.92;}
-@media print{.toolbar{display:none}.paper{box-shadow:none;margin:0;max-width:none}body{background:#fff}}
+.pressure-diagram text{font-family:"Noto Sans TC","Microsoft JhengHei",Arial,sans-serif;fill:#3f4653;font-size:12.5px;}
+.pressure-diagram .mono{font-family:"JetBrains Mono",Consolas,"Microsoft JhengHei",monospace;font-variant-numeric:tabular-nums;}
+.pressure-diagram .small{font-size:11px;fill:#3f4653;}
+.pressure-diagram .tiny{font-size:10px;fill:#6b7280;}
+.pressure-diagram .label-strong{font-weight:800;fill:#002060;}
+.pressure-diagram .label-panel{fill:#f7f8fa;stroke:#d4d7dc;stroke-width:1;}
+.pressure-diagram .wall{fill:url(#concreteHatch);stroke:#002060;stroke-width:1.8;}
+.pressure-diagram .wall-gravity{fill:url(#concreteHatch);stroke:#002060;stroke-width:1.8;}
+.pressure-diagram .base{fill:url(#concreteHatch);stroke:#002060;stroke-width:1.8;}
+.pressure-diagram .toe-zone{fill:#e6eaf3;stroke:#9aa9cb;stroke-width:1;opacity:.55;}
+.pressure-diagram .heel-zone{fill:#f1f2f5;stroke:#d4d7dc;stroke-width:1;opacity:.65;}
+.pressure-diagram .soil{fill:#fbf2db;stroke:#b8860b;stroke-width:1.5;}
+.pressure-diagram .water{fill:#e6eaf3;stroke:#2e4c94;stroke-width:1.5;}
+.pressure-diagram .surcharge{fill:#f1f2f5;stroke:#2e4c94;stroke-width:1.3;stroke-dasharray:3 2;}
+.pressure-diagram .arrow{stroke:#e00000;stroke-width:2.4;marker-end:url(#arrowHeadRed);fill:none;}
+.pressure-diagram .load-arrow{stroke:#002060;stroke-width:2;marker-end:url(#arrowHead);fill:none;}
+.pressure-diagram .dimension{stroke:#6b7280;stroke-width:1.1;marker-start:url(#dimTick);marker-end:url(#dimTick);fill:none;}
+.pressure-diagram .dimension-text{font-size:11px;fill:#111316;font-weight:700;font-family:"JetBrains Mono",Consolas,"Microsoft JhengHei",monospace;}
+.pressure-diagram .datum{stroke:#d4d7dc;stroke-dasharray:4 3;stroke-width:1.1;}
+.pressure-diagram .water-datum{stroke:#2e4c94;stroke-dasharray:5 3;stroke-width:1.3;}
+.pressure-diagram .danger-line{stroke:#e00000;stroke-width:2;}
+.pressure-diagram .ok-line{stroke:#1f7a4d;stroke-width:2;}
+.pressure-diagram .reaction-fill{opacity:.88;}
+@media print{.toolbar{display:none!important}.paper{box-shadow:none;border:none;margin:0;padding:0;max-width:none}body{background:#fff}}
 </style></head><body>
 <div class="toolbar"><button onclick="window.print()">列印 / 存 PDF</button><button onclick="window.close()">關閉</button></div>
 <main class="paper">
-<h1>擋土土壓局部穩定檢核計算書</h1>
+<div class="doc-masthead">
+  <h1>擋土土壓局部穩定檢核計算書</h1>
+  <div class="doc-sub">每公尺牆長土壓與簡化穩定檢核 ｜ 單位：m, tf, tf/m²</div>
+</div>
 ${documentStateReport.html}
 <div class="case-head">${proj.name ? `<span>計畫：${escapeHtml(proj.name)}</span>` : ''}${proj.no ? `<span>編號：${escapeHtml(proj.no)}</span>` : ''}${proj.designer ? `<span>整理人：${escapeHtml(proj.designer)}</span>` : ''}<span>產出工具：${escapeHtml(reportTrace.sourceTrace.tool)}</span><span>工具版本：${escapeHtml(PUBLIC_TOOL_VERSION)}</span><span>計算引擎：${escapeHtml(Core.version)}</span><span>輸出時間：${escapeHtml(reportTrace.generatedAt)}</span><span>計算指紋：${escapeHtml(reportTrace.calculationFingerprint)}</span></div>
 ${body}
@@ -1426,6 +1737,8 @@ ${body}
 <script src="../../../tool-nav.manifest.js" defer></script>
 <script src="../../../tool-chrome.js" defer></script>
 <script src="../../../tool-page-a11y.js" defer></script>
+<script src="../../assets/hy/tool-ui-collapsible-summary.js" defer></script>
+<script src="../../../結構工具箱/assets/hy/tool-draft-guard.js" data-draft-actions="#btnReset, #btnLoadDraft" defer></script>
 <script src="../project-meta-profile.js"></script>
 </body>
 </html>

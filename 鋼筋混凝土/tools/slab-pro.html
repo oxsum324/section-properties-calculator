@@ -1,0 +1,3781 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>板設計（工程專業試做版） — RC 工具箱 V3.5 Pro</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../tool-chrome.css">
+<link rel="stylesheet" href="../../結構工具箱/assets/hy/colors_and_type.css">
+<link rel="stylesheet" href="../shared/style.css">
+<link rel="stylesheet" href="../shared/tool-page.css">
+<link rel="stylesheet" href="../shared/direct-print-boundary.css">
+<link rel="stylesheet" href="../../結構工具箱/assets/hy/tool-ui-collapsible.css">
+<style>
+  .moment-table { width:100%; border-collapse:collapse; font-size: var(--fs-sm); margin-top:8px; }
+  .moment-table th, .moment-table td { border:1px solid var(--border-strong); padding:6px 8px; text-align:center; }
+  .moment-table th { background:var(--hy-navy); color:var(--bg-surface); font-weight:600; font-size: var(--fs-sm); }
+  .moment-table tr.ok td { background:var(--hy-success-100); }
+  .moment-table tr.ng td { background:var(--hy-danger-100); }
+  .moment-table tr.info td { background:var(--bg-subtle); color:var(--hy-slate-500); font-style:italic; }
+  .table-wrap { overflow-x:auto; }
+  .load-tabs { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+  .load-tabs button { flex:1 1 120px; padding:8px 12px; border:1px solid var(--border-strong);
+                       background:var(--bg-surface); cursor:pointer; border-radius: var(--radius-lg);
+                       font-family:inherit; font-weight:600; }
+  .load-tabs button.active { background:var(--primary); color:var(--bg-surface); border-color:var(--primary); }
+  .load-mode-panel { display:none; }
+  .load-mode-panel.active { display:block; }
+  .ratio-tag { display:inline-block; padding:2px 10px; border-radius: var(--radius-xl);
+                font-size: var(--fs-xs); font-weight:700; margin-left:6px; }
+  .ratio-one { background:var(--hy-warning-100); color:var(--rc-warning-ink); border:1px solid var(--hy-warning); }
+  .ratio-two { background:var(--hy-success-100); color:var(--hy-success); border:1px solid var(--hy-success); }
+
+  .advanced-grid { display:grid; grid-template-columns:1fr; gap:10px; }
+
+
+  @media (min-width: 900px) {
+    .advanced-grid.two-col { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+  @media (max-width: 768px) {
+    .mode-bar__proj {
+      display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%;
+    }
+    .mode-bar__proj .w-name,
+    .mode-bar__proj .w-des,
+    .mode-bar__proj .mode-bar__actions,
+    .mode-bar__proj .mode-bar__report {
+      grid-column:1 / -1;
+    }
+    .mode-bar__hint { display:block; width:100%; margin-top:8px; line-height:1.45; }
+
+  }
+  .future-note { margin-top:14px; padding:10px 14px; background:var(--bg-subtle);
+                  border-left:3px solid var(--hy-slate-400); border-radius: var(--radius-md);
+                  font-size: var(--fs-sm); color:var(--hy-slate-500); }
+</style>
+<link rel="stylesheet" href="../../結構工具箱/assets/hy/tool-sticky-summary.css">
+
+<style id="hySlabProStyle">
+  /* === 弘一工程專業風格（slab-pro.html 獨立試做版，完全不影響原 slab.html） === */
+  header { border-bottom: 3px solid var(--hy-navy-deep); }
+  .hy-header-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+  .hy-header-title-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .hy-trial-badge {
+    display: inline-flex; align-items: center; padding: 2px 8px; font-size: var(--fs-xs); font-weight: 700;
+    letter-spacing: 0.04em; color: var(--hy-navy-deep); background: var(--hy-navy-100);
+    border: 1px solid var(--hy-navy-300); border-radius: var(--radius-sm);
+  }
+  .hy-legacy-link {
+    display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; font-size: var(--fs-xs); font-weight: 600;
+    color: var(--bg-surface); background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.5);
+    border-radius: var(--radius-sm); text-decoration: none; white-space: nowrap;
+  }
+  .hy-legacy-link:hover { background: rgba(255,255,255,0.24); border-color: var(--bg-surface); color: var(--bg-surface); }
+
+  /* ── 即時工程摘要列 ── */
+  .hy-telemetry-bar {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px;
+    margin: 0 0 14px; padding: 10px 12px; background: var(--bg-surface);
+    border: 1px solid var(--hy-navy-300); border-top: 3px solid var(--hy-navy);
+    border-radius: var(--radius-md); box-shadow: 0 1px 3px rgba(0, 32, 96, 0.06);
+  }
+  .hy-tele-cell {
+    display: flex; flex-direction: column; gap: 2px; padding: 6px 9px;
+    background: var(--hy-slate-50); border: 1px solid var(--border); border-radius: var(--radius-sm); min-width: 0;
+  }
+  .hy-tele-label { font-size: 11px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hy-tele-val { font-family: var(--font-mono-tc); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; color: var(--hy-navy-deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hy-tele-sub { font-family: var(--font-mono-tc); font-variant-numeric: tabular-nums; font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hy-tele-cell.is-ok { border-left: 3px solid var(--hy-success); background: var(--bg-surface); }
+  .hy-tele-cell.is-ok .hy-tele-val { color: var(--hy-success); }
+  .hy-tele-cell.is-ng { border-left: 3px solid var(--hy-red); background: var(--bg-surface); }
+  .hy-tele-cell.is-ng .hy-tele-val { color: var(--hy-red); }
+  .hy-tele-cell.is-verdict { justify-content: center; align-items: flex-start; }
+
+  .hy-stamp {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+    font-family: var(--font-mono-tc); font-size: 12px; font-weight: 800; letter-spacing: 0.05em;
+    border-radius: var(--radius-sm); border: 1.5px solid currentColor;
+  }
+  .hy-stamp--ok { color: var(--hy-success); background: var(--hy-navy-50); }
+  .hy-stamp--ng { color: var(--hy-red); background: var(--bg-surface); }
+  .hy-stamp--wait { color: var(--text-muted); background: var(--hy-slate-50); }
+
+  /* ── 設計 vs 檢核雙模式橫幅 ── */
+  .hy-mode-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin: 0 0 12px; padding: 8px 11px; border-radius: var(--radius-sm); font-size: 12px; line-height: 1.45;
+  }
+  body[data-slab-mode="design"] .hy-mode-banner {
+    background: var(--hy-navy-50); border: 1px solid var(--hy-navy-300); border-left: 4px solid var(--hy-navy); color: var(--hy-navy-deep);
+  }
+  body[data-slab-mode="check"] .hy-mode-banner {
+    background: var(--hy-warning-100); border: 1px solid var(--hy-warning); border-left: 4px solid var(--hy-warning-ink); color: var(--hy-warning-ink);
+  }
+  .hy-mode-pill {
+    flex: 0 0 auto; padding: 2px 7px; font-family: var(--font-mono-tc); font-size: 11px; font-weight: 800;
+    letter-spacing: 0.05em; border-radius: var(--radius-sm); color: var(--bg-surface);
+  }
+  body[data-slab-mode="design"] .hy-mode-pill { background: var(--hy-navy); }
+  body[data-slab-mode="check"] .hy-mode-pill { background: var(--hy-warning-ink); }
+  body[data-slab-mode="design"] #barSpXBot, body[data-slab-mode="design"] #barSpYBot,
+  body[data-slab-mode="design"] #barSpXTop, body[data-slab-mode="design"] #barSpYTop {
+    background: var(--hy-navy-50) !important; border: 1px dashed var(--hy-navy-300) !important;
+    color: var(--hy-navy-deep) !important; font-weight: 700;
+  }
+  body[data-slab-mode="check"] #barSpXBot, body[data-slab-mode="check"] #barSpYBot,
+  body[data-slab-mode="check"] #barSpXTop, body[data-slab-mode="check"] #barSpYTop {
+    background: var(--bg-surface) !important; border: 1.5px solid var(--hy-navy-500) !important;
+    color: var(--hy-navy-deep) !important; font-weight: 700;
+  }
+
+  /* ── 工程容量比儀表板 ── */
+  .hy-dc-card { padding: 14px 16px; }
+  .hy-dc-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .hy-dc-header h2 { margin: 0; flex: 1 1 auto; }
+  .hy-dc-grid { display: flex; flex-direction: column; gap: 8px; }
+  .hy-dc-row {
+    display: grid; grid-template-columns: 118px 1fr 142px 54px; align-items: center; gap: 10px;
+    padding: 6px 10px; background: var(--hy-slate-50); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  }
+  .hy-dc-name { font-size: 12px; font-weight: 700; color: var(--hy-navy-deep); }
+  .hy-dc-track { position: relative; height: 10px; background: var(--hy-navy-100); border-radius: 2px; overflow: hidden; }
+  .hy-dc-fill { height: 100%; width: 0%; background: var(--hy-success); transition: width 0.2s ease; }
+  .hy-dc-fill.is-tight { background: var(--hy-warning); }
+  .hy-dc-fill.is-ng { background: var(--hy-red); }
+  .hy-dc-nums { font-family: var(--font-mono-tc); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; color: var(--hy-navy-deep); text-align: right; white-space: nowrap; }
+  .hy-dc-tag { display: inline-flex; justify-content: center; align-items: center; padding: 2px 6px; font-family: var(--font-mono-tc); font-size: 11px; font-weight: 800; border-radius: 2px; border: 1px solid currentColor; }
+  .hy-dc-tag.is-ok { color: var(--hy-success); background: var(--bg-surface); }
+  .hy-dc-tag.is-ng { color: var(--hy-red); background: var(--bg-surface); }
+  .hy-dc-summary-line {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px;
+    margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border);
+    font-family: var(--font-mono-tc); font-size: 12px; color: var(--text-muted);
+  }
+  .hy-dc-summary-line strong { color: var(--hy-navy-deep); }
+  .hy-quick-checks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); }
+  .hy-qpill {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;
+    font-family: var(--font-mono-tc); font-size: 11px; font-weight: 600; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong); background: var(--hy-slate-50); color: var(--hy-navy-deep);
+  }
+  .hy-qpill.is-ok { border-color: var(--hy-success); color: var(--hy-success); background: var(--bg-surface); }
+  .hy-qpill.is-ng { border-color: var(--hy-red); color: var(--hy-red); background: var(--bg-surface); }
+
+  /* ── 雙圖 CAD 工程圖板 ── */
+  .hy-cad-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .hy-cad-header h2 { margin: 0; flex: 1 1 auto; }
+  .hy-cad-tabs { display: inline-flex; gap: 4px; }
+  .hy-cad-tab {
+    padding: 3px 10px; font-size: 11px; font-weight: 700; border: 1px solid var(--hy-navy-300);
+    border-radius: var(--radius-sm); background: var(--bg-surface); color: var(--hy-navy-700); cursor: pointer; width: auto;
+  }
+  .hy-cad-tab.active { background: var(--hy-navy); color: var(--bg-surface); border-color: var(--hy-navy); }
+  .hy-cad-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .hy-cad-grid.is-dual { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hy-cad-frame { background: var(--bg-surface); border: 1px solid var(--hy-navy-300); border-radius: var(--radius-md); padding: 8px; }
+  .hy-cad-frame canvas { width: 100%; height: auto; display: block; border-radius: 2px; }
+  .hy-cad-caption {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--border);
+    font-family: var(--font-mono-tc); font-size: 11px; color: var(--text-muted);
+  }
+
+  /* ── 案例與輔助折疊抽屜 ── */
+  details.hy-adv-drawer {
+    border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg-surface); overflow: hidden; margin-top: 10px;
+  }
+  details.hy-adv-drawer > summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; cursor: pointer; list-style: none; background: var(--hy-slate-50);
+    color: var(--hy-navy-deep); font-size: var(--fs-sm); font-weight: 700; user-select: none;
+  }
+  details.hy-adv-drawer > summary::-webkit-details-marker { display: none; }
+  details.hy-adv-drawer > summary::before { content: '▸'; margin-right: 6px; color: var(--hy-navy); display: inline-block; transition: transform 0.15s ease; }
+  details.hy-adv-drawer[open] > summary::before { transform: rotate(90deg); }
+  details.hy-adv-drawer[open] > summary { background: var(--hy-navy-50); border-bottom: 1px solid var(--hy-navy-100); }
+  .hy-adv-body { padding: 10px 12px; }
+
+  /* ── 專業工程卡片與緊湊數值 ── */
+  .card { border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: 0 1px 2px rgba(0,32,96,0.04); }
+  .card h2 { border-left: 4px solid var(--hy-navy); padding-left: 10px; padding-bottom: 7px; border-bottom: 1px solid var(--border); color: var(--hy-navy-deep); }
+  input[type="number"], .result-item .value, .moment-table td { font-family: var(--font-mono-tc); font-variant-numeric: tabular-nums; }
+  .results-grid .result-item { padding-top: 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--border); }
+  .results-grid .result-item:last-child { border-bottom: none; }
+  .mode-bar__btn.active { background: var(--hy-navy); color: var(--bg-surface); border-color: var(--hy-navy); }
+  .card.steps-card { background: var(--bg-surface); border: 1px solid var(--hy-navy-300); border-left: 4px solid var(--hy-navy); }
+  .card.steps-card .steps-body { background: var(--hy-slate-50); border: 1px solid var(--border); border-left: 3px solid var(--hy-navy-500); font-family: var(--font-mono-tc); }
+
+  @media (max-width: 1080px) {
+    .hy-telemetry-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .hy-cad-grid.is-dual { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .hy-dc-row { grid-template-columns: 96px 1fr 118px 50px; gap: 6px; padding: 6px 8px; }
+  }
+  @media (max-width: 640px) {
+    .hy-telemetry-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px; gap: 6px; }
+    .hy-dc-row { grid-template-columns: 1fr auto; gap: 4px 8px; }
+    .hy-dc-track { grid-column: 1 / -1; }
+    .hy-header-top { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+
+</head>
+<body class="rc-formal-output-page" data-family="rc" data-rc-preview>
+<div class="tool-chrome-slot page-only-tool-chrome" data-tool-chrome-slot></div>
+<p class="note page-only-tool-actions">試做版供功能試用及內部複核。正式檢核請使用對應正式工具。</p>
+<div class="rc-direct-print-boundary" aria-hidden="true"><strong>RC 工具主頁列印已封鎖</strong><span>此頁是操作介面，不是計算書。請關閉列印視窗，使用頁面上的「計算書」按鈕產生可列印的內部審閱版，並可在預覽視窗核可為正式附件；本頁不得作為附件。</span></div>
+<header>
+  <div class="hy-header-top">
+    <div class="hy-header-title-group">
+      <h1>板 Slab 設計／檢核 <span data-ui="version">V3.5</span></h1>
+      <span class="hy-trial-badge">工程專業試做版</span>
+    </div>
+    <a class="hy-legacy-link" href="./slab.html" title="切換回原始保留版本">← 返回舊版 (slab.html)</a>
+  </div>
+  <p><a class="back" href="../../結構工具箱/index.html">← 回主選單</a> ｜ 單向／雙向／無梁板設計與檢核・CAD 斷面配筋與應變應力雙圖說・2×2 四象限專業計算書</p>
+</header>
+
+<div class="container" role="main">
+
+  <!-- 模式列 -->
+  <div class="card mode-bar">
+    <strong class="mode-bar__label">作業模式</strong>
+    <div class="mode-bar__group">
+      <button class="mode-bar__btn active" data-mode="design">設計</button>
+      <button class="mode-bar__btn" data-mode="check">檢核</button>
+    </div>
+    <span class="mode-bar__hint" id="modeHint">設計模式：給定載重與跨距，反算需求並建議鋼筋配置。</span>
+    <div class="mode-bar__proj">
+      <details class="collapsible-details project-details no-print" data-rc-details="project">
+        <summary><span class="details-title">案件與計算書頁首</span><span class="details-summary-badge" data-details-value="#projName, #projNo, #projDesigner">未填寫</span></summary>
+        <div class="details-body details-project-fields">
+          <input type="text" id="projName" class="w-name" placeholder="計畫名稱">
+          <input type="text" id="projNo" class="w-no" placeholder="編號">
+          <input type="text" id="projDesigner" class="w-des" placeholder="設計人">
+        </div>
+        <div data-details-project-profile></div>
+      </details>
+      <label data-ui="compact-option">
+        <input type="checkbox" id="showSteps"> 顯示計算過程
+      </label>
+      <div class="mode-bar__actions" aria-label="板專案存讀檔">
+        <button id="btnSaveSlabProject" class="mode-bar__action" type="button" title="下載板專案 JSON 檔">匯出案件 JSON</button>
+        <button id="btnLoadSlabProject" class="mode-bar__action" type="button" title="讀取板專案 JSON 檔">匯入案件 JSON</button>
+        <button id="btnSaveSlabDraft" class="mode-bar__action" type="button" title="存到此瀏覽器的暫存">暫存</button>
+        <button id="btnLoadSlabDraft" class="mode-bar__action" type="button" title="讀取此瀏覽器的暫存">讀暫存</button>
+        <input id="slabProjectFile" class="mode-bar__file" type="file" accept=".json,application/json">
+      </div>
+      <button class="mode-bar__report btn-calc" id="btnPreviewCalculate" type="button" onclick="runSlabWorkflowCalculation()">開始計算</button>
+      <button class="mode-bar__report" id="btnReport" type="button">產生計算書</button>
+      <button class="mode-bar__report" id="btnPrintReport" type="button">列印／另存 PDF</button>
+      <span id="slabProjectStatus" class="mode-bar__project-status" aria-live="polite"></span>
+    </div>
+    <details class="hy-adv-drawer page-only-case-tools" style="width:100%;">
+      <summary><span>範例載入與進階說明開關（可選）</span></summary>
+      <div class="hy-adv-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label>內建案例</label>
+            <select id="testCaseSelect">
+              <option value="">請選擇案例</option>
+              <option value="one_basic">單向板基本例</option>
+              <option value="two_basic">雙向有梁板基本例</option>
+              <option value="flat_interior">無梁板內柱初估例</option>
+              <option value="flat_interior_pass_warn">無梁板內柱數值通過待確認例</option>
+              <option value="flat_edge_cons">無梁板邊柱保守例</option>
+              <option value="flat_corner_cons">無梁板角柱保守例</option>
+            </select>
+          </div>
+          <div class="form-group" data-ui="aligned-action">
+            <button type="button" id="btnApplyCase" class="mode-bar__report">載入範例</button>
+          </div>
+        </div>
+        <div class="tool-toggle">
+          <label data-ui="option"><input type="checkbox" id="showDetailHelp"> 顯示詳細說明與假設</label>
+        </div>
+        <div class="tool-toggle">
+          <label data-ui="option"><input type="checkbox" id="showCaseTools"> 顯示進階案例工具（JSON / 比較 / 基準報告）</label>
+        </div>
+        <div class="hint" id="testCaseHint">可一鍵帶入標準範例，用於自我檢查與改版比對。</div>
+      </div>
+    </details>
+  </div>
+
+  <!-- 即時工程關鍵指標列 -->
+  <section class="hy-telemetry-bar" id="slabTelemetryBar" aria-label="樓板斷面即時檢核摘要">
+    <div class="hy-tele-cell" id="tele-slab-geom">
+      <span class="hy-tele-label">板型 / 厚度</span>
+      <span class="hy-tele-val" id="tele-slab-geom-val">—</span>
+      <span class="hy-tele-sub" id="tele-slab-geom-sub">Lx × Ly</span>
+    </div>
+    <div class="hy-tele-cell" id="tele-slab-rebar">
+      <span class="hy-tele-label">底層 / 頂層主筋 (X)</span>
+      <span class="hy-tele-val" id="tele-slab-rebar-val">—</span>
+      <span class="hy-tele-sub" id="tele-slab-rebar-sub">dX / As,min</span>
+    </div>
+    <div class="hy-tele-cell" id="tele-slab-h">
+      <span class="hy-tele-label">板厚 h / hmin</span>
+      <span class="hy-tele-val" id="tele-slab-h-val">—</span>
+      <span class="hy-tele-sub" id="tele-slab-h-sub">最小厚度檢核</span>
+    </div>
+    <div class="hy-tele-cell" id="tele-slab-flex">
+      <span class="hy-tele-label">主控撓曲 Mu / φMn</span>
+      <span class="hy-tele-val" id="tele-slab-flex-val">—</span>
+      <span class="hy-tele-sub" id="tele-slab-flex-sub">最大需求比 D/C</span>
+    </div>
+    <div class="hy-tele-cell" id="tele-slab-shear">
+      <span class="hy-tele-label">剪力 Vu / φVc</span>
+      <span class="hy-tele-val" id="tele-slab-shear-val">—</span>
+      <span class="hy-tele-sub" id="tele-slab-shear-sub">單向／衝剪</span>
+    </div>
+    <div class="hy-tele-cell is-verdict" id="tele-slab-verdict">
+      <span class="hy-tele-label">綜合檢核判定</span>
+      <span class="hy-stamp hy-stamp--wait" id="tele-slab-verdict-stamp">待計算</span>
+      <span class="hy-tele-sub" id="tele-slab-verdict-sub">模式：設計</span>
+    </div>
+  </section>
+
+  <div class="main-layout">
+    <div>
+
+      <!-- A. 幾何與類型 -->
+      <div class="card">
+        <h2>A. 幾何與類型</h2>
+        <div class="hy-mode-banner" id="hySlabModeBanner">
+          <span id="hySlabModeBannerText">設計模式：輸入跨距、板厚與設計載重 wu，系統自動反算主筋間距與溫度筋。</span>
+          <span class="hy-mode-pill" id="hySlabModePill">DESIGN</span>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>板類型</label>
+            <select id="slabType">
+              <option value="auto" selected>自動 (依 Ly/Lx 判斷)</option>
+              <option value="one">單向板</option>
+              <option value="two">雙向板 (有梁)</option>
+              <option value="flat">無梁版</option>
+              <option value="flatDrop">無梁版 (有柱頭板)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>判定 <span id="ratioTag" class="ratio-tag ratio-two">—</span></label>
+            <div id="ratioInfo" data-ui="field-caption">Ly/Lx = —</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>短向跨距 Lx (cm)</label><input type="number" id="Lx" value="350"></div>
+          <div class="form-group"><label>長向跨距 Ly (cm)</label><input type="number" id="Ly" value="500"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>板厚 h (cm)</label><input type="number" id="h" value="15"></div>
+          <div class="form-group"><label>保護層 (cm)</label><input type="number" id="cover" value="2"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>fc' (kgf/cm²)</label><input type="number" id="fc" value="280"></div>
+          <div class="form-group"><label>fy 主筋 (kgf/cm²)</label><input type="number" id="fy" value="2800"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>fyt 溫度筋 (kgf/cm²)</label>
+            <select id="fyT">
+              <option value="2800" selected>SD280W (2800)</option>
+              <option value="4200">SD420W (4200)</option>
+              <option value="5600">SD550W (5600)</option>
+            </select>
+          </div>
+          <div class="form-group"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>短向代表跨類型 (Lx)</label>
+            <select id="supportX">
+              <option value="simple">簡支代表跨</option>
+              <option value="oneEnd">端跨 (一端外端)</option>
+              <option value="bothEnd" selected>內跨 (兩端連續)</option>
+              <option value="cantilever">懸臂</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>長向代表跨類型 (Ly)</label>
+            <select id="supportY">
+              <option value="simple">簡支代表跨</option>
+              <option value="oneEnd">端跨 (一端外端)</option>
+              <option value="bothEnd" selected>內跨 (兩端連續)</option>
+              <option value="cantilever">懸臂</option>
+            </select>
+          </div>
+        </div>
+        <p class="hint detail-help">連續板係數法請以「代表跨」理解；端跨與內跨應分別選擇，且相鄰跨距與載重差異不宜過大。</p>
+        <div class="form-row">
+          <div class="form-group">
+            <label>支承寬度 c (cm)</label>
+            <input type="number" id="supW" value="30" step="1">
+            <span class="hint detail-help" data-ui="detail-caption">梁寬或柱寬，用以推算淨跨 ℓn = L − c</span>
+          </div>
+          <div class="form-group" id="alphaFmGroup" style="display:none;">
+            <label>α_fm (有梁雙向板)</label>
+            <input type="number" id="alphaFm" value="1.0" step="0.1">
+            <span class="hint detail-help" data-ui="detail-caption">四邊梁之撓曲勁度比平均值；無梁=0</span>
+          </div>
+          <div class="form-group" id="panelPosGroup" style="display:none;">
+            <label>無梁版位置</label>
+            <select id="panelPos">
+              <option value="interior" selected>內版 (Interior)</option>
+              <option value="extWithBeam">外版 (有邊梁)</option>
+              <option value="extNoBeam">外版 (無邊梁)</option>
+            </select>
+          </div>
+        </div>
+        <div id="slabEdgeGroup" hidden>
+          <details class="collapsible-details" data-rc-details="slab-edge">
+            <summary><span class="details-title">不連續板緣與邊梁勁度</span><span class="details-summary-badge" data-details-value="#slabEdgeType">待確認</span></summary>
+            <div class="form-row details-body">
+              <div class="form-group">
+                <label for="slabEdgeType">有梁雙向板的不連續板緣</label>
+                <select id="slabEdgeType">
+                  <option value="">待確認</option>
+                  <option value="continuous">無不連續板緣</option>
+                  <option value="discontinuous">有不連續板緣</option>
+                </select>
+              </div>
+              <div class="form-group" id="slabEdgeAlphaGroup" hidden>
+                <label for="slabEdgeAlpha">不連續板緣的最低邊梁 α_f</label>
+                <input type="number" id="slabEdgeAlpha" min="0" step="any" placeholder="無邊梁輸入 0">
+              </div>
+            </div>
+          </details>
+          <p id="slabEdgeNote" class="hint" role="status" style="grid-column:1/-1;"></p>
+        </div>
+      </div>
+
+      <!-- B. 載重 -->
+      <div class="card">
+        <h2>B. 載重與內力</h2>
+        <div class="load-tabs">
+          <button class="load-mode-btn active" data-load="simple">直接 wu</button>
+          <button class="load-mode-btn" data-load="dlll">DL + LL</button>
+          <button class="load-mode-btn" data-load="combo">完整載重組合</button>
+        </div>
+
+        <div class="load-mode-panel active" data-load="simple">
+          <div class="form-group">
+            <label>因數化均佈載重 wu (tf/m²)</label>
+            <input type="number" id="wuManual" value="1.20" step="0.05">
+          </div>
+          <p class="hint detail-help">直接輸入已因數化的設計載重，跳過載重組合計算。</p>
+        </div>
+
+        <div class="load-mode-panel" data-load="dlll">
+          <div class="checkbox-row">
+            <input type="checkbox" id="autoSelfWt" checked>
+            <label for="autoSelfWt">自動計算自重 (h × 2.4 tf/m³)</label>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="rigorousDL">
+            <label for="rigorousDL">嚴謹模式：於計算書中分列 1.2D 與 1.6L 對 Mu 之貢獻</label>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>自重 (tf/m²)</label><input type="number" id="dlSelf" value="0.432" step="0.01" readonly></div>
+            <div class="form-group"><label>附加靜載 SDL (tf/m²)</label><input type="number" id="dlSDL" value="0.15" step="0.05"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>用途別建議 LL</label>
+              <select id="llPreset">
+                <option value="0.20">住宅 (200 kgf/m²)</option>
+                <option value="0.30" selected>辦公 / 教室 (300)</option>
+                <option value="0.50">商場 / 集會 (500)</option>
+                <option value="0">自訂 (依下方輸入)</option>
+              </select>
+            </div>
+            <div class="form-group"><label>活載 LL (tf/m²)</label><input type="number" id="llVal" value="0.30" step="0.05"></div>
+          </div>
+          <div class="hint" id="dlllSummary">wu = 1.2D + 1.6L = —</div>
+        </div>
+
+        <div class="load-mode-panel" data-load="combo">
+          <div id="lcSlabPanel"></div>
+          <div class="form-group" data-ui-space="section">
+            <label>組合結果 wu_combo (tf/m²)</label>
+            <input type="number" id="wuCombo" value="1.20" step="0.05" readonly>
+          </div>
+          <p class="hint detail-help">由完整載重組合產生器計算 wu，套用至下方分析。</p>
+        </div>
+        <div class="hint" id="wuSourceSummary">分析採用 wu_used = —</div>
+      </div>
+
+      <!-- C. 分析方法 -->
+      <div class="card">
+        <h2>C. 分析方法 <span class="hint" id="analysisName">—</span></h2>
+        <p class="hint detail-help" id="analysisDesc">—</p>
+        <div id="supportModelHint" class="detail-help">
+          <div data-ui="model-title">代表跨模型示意</div>
+          <div id="supportModelText" class="hint" data-ui="hint-before">—</div>
+          <div id="supportModelSketch" data-ui="scroll-region"></div>
+        </div>
+      </div>
+
+      <!-- D. 撓曲鋼筋 -->
+      <div class="card">
+        <h2>D. 撓曲鋼筋 <span class="hint" id="flexModeHint">—</span></h2>
+        <div class="form-row">
+          <div class="form-group">
+            <label>鋼筋層配置</label>
+            <select id="layerMode">
+              <option value="auto" selected>自動 (h ≤ 12 cm → 單層；否則雙層)</option>
+              <option value="thin">薄板單層 (兩向)</option>
+              <option value="thick">厚板雙層 (頂層+底層，各兩向)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>判定 <span id="layerTag" class="ratio-tag ratio-two">—</span></label>
+            <div id="layerInfo" data-ui="field-caption">—</div>
+          </div>
+        </div>
+
+        <!-- 底層 (薄板時為單層) -->
+        <div id="botLayerWrap">
+          <h3 data-ui="section-heading" id="botLayerTitle">底層鋼筋 (承 +M 中跨底)</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>短向主筋號數</label>
+              <select id="barNoXBot"><option selected>#3</option><option>#4</option><option>#5</option><option>#6</option><option>#7</option><option>#8</option></select>
+            </div>
+            <div class="form-group"><label>短向間距 sX (cm)</label><input type="number" id="barSpXBot" value="20"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>長向主筋號數</label>
+              <select id="barNoYBot"><option selected>#3</option><option>#4</option><option>#5</option><option>#6</option><option>#7</option><option>#8</option></select>
+            </div>
+            <div class="form-group"><label>長向間距 sY (cm)</label><input type="number" id="barSpYBot" value="20"></div>
+          </div>
+        </div>
+
+        <!-- 頂層 (僅厚板) -->
+        <div id="topLayerWrap">
+          <h3 data-ui="section-heading">頂層鋼筋 (承 −M 連續端頂)</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>短向主筋號數</label>
+              <select id="barNoXTop"><option selected>#3</option><option>#4</option><option>#5</option><option>#6</option><option>#7</option><option>#8</option></select>
+            </div>
+            <div class="form-group"><label>短向間距 sX (cm)</label><input type="number" id="barSpXTop" value="20"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>長向主筋號數</label>
+              <select id="barNoYTop"><option selected>#3</option><option>#4</option><option>#5</option><option>#6</option><option>#7</option><option>#8</option></select>
+            </div>
+            <div class="form-group"><label>長向間距 sY (cm)</label><input type="number" id="barSpYTop" value="20"></div>
+          </div>
+        </div>
+
+        <p class="hint detail-help">短向筋置於外層 (有效深較大)；長向筋置於內層。薄板單層時同一組鋼筋於 +M 區位於底、−M 區位於頂 (彎起／截斷)。</p>
+        <p class="hint detail-help">「單層 / 雙層」為工具預設配置策略，非規範強制判定；實際仍應依施工性、保護層、發展長度與負筋配置另行調整。</p>
+      </div>
+
+      <!-- E. 雙向衝剪 -->
+      <div class="card" id="punchCard">
+        <h2>E. 雙向衝剪 (僅平版 / 無梁版)</h2>
+        <div class="form-row">
+          <div class="form-group"><label>柱寬 c1 (cm)</label><input type="number" id="c1" value="50"></div>
+          <div class="form-group"><label>柱深 c2 (cm)</label><input type="number" id="c2" value="50"></div>
+        </div>
+        <div class="form-group">
+          <label>柱位置</label>
+          <select id="colPos">
+            <option value="interior" selected>內柱 (αs=40)</option>
+            <option value="edge">邊柱 (αs=30)</option>
+            <option value="corner">角柱 (αs=20)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="punchMode">衝剪需求模式</label>
+          <select id="punchMode">
+            <option value="prelim" selected>初估模式</option>
+            <option value="conservative">保守放大模式</option>
+            <option value="section-loads">內柱偏心｜輸入分析內力</option>
+          </select>
+        </div>
+        <p class="hint detail-help" id="punchModeHint">柱反力 Vu 由 tributary area 自動估算。保守放大模式會依柱位加乘需求剪力，但仍未納入不平衡彎矩正式分布。</p>
+        <div id="punchSectionInputs" hidden>
+          <p class="hint" id="punchSectionHelp">限非預力、等厚無梁板的矩形內柱，並採柱上頂筋受拉。須確認完整四邊臨界周界，且無影響周界的開孔、柱頭板或衝剪補強。</p>
+          <label><input type="checkbox" id="punchSectionConfirmed" aria-describedby="punchSectionHelp"> 已核對上述條件與柱的局部 X／Y 軸</label>
+          <div class="form-group">
+            <label for="punchLoadSource">分析來源與載重組合</label>
+            <input type="text" id="punchLoadSource" maxlength="160" placeholder="例如：樓板分析 R02／組合 U3">
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="punchNetVu">斷面淨 Vu (tf)</label><input type="number" id="punchNetVu" min="0" step="any"></div>
+            <div class="form-group"><label for="punchMscX">繞 X 軸 Msc,x (tf·m)</label><input type="number" id="punchMscX" step="any"></div>
+            <div class="form-group"><label for="punchMscY">繞 Y 軸 Msc,y (tf·m)</label><input type="number" id="punchMscY" step="any"></div>
+          </div>
+          <p class="hint">Vu 填同組合經臨界斷面的淨剪力，並依分析扣除周界內的載重效應。彎矩以斷面中心為準，+Mx 增加 +Y 側，+My 增加 −X 側的剪應力。c1 對應 X、c2 對應 Y。無彎矩請填 0。</p>
+          <details id="punchTransferInputs" class="collapsible-details" data-rc-details="punch-transfer">
+            <summary><span class="details-title">有效板寬撓曲傳遞</span><span class="details-summary-badge" data-details-value="#punchTransferSource">未填寫</span></summary>
+            <p class="hint">輸入柱面至四方板緣的距離。依同一組合及實際受拉面，填有效板寬內已核對伸展的設計強度 φMn。繞 X 軸採沿 Y 受拉筋，繞 Y 軸採沿 X 受拉筋。</p>
+            <div class="form-row">
+              <div class="form-group"><label for="punchEdgeXM">−X 柱面至板緣 (cm)</label><input id="punchEdgeXM" type="number" min="0" step="any"></div>
+              <div class="form-group"><label for="punchEdgeXP">+X 柱面至板緣 (cm)</label><input id="punchEdgeXP" type="number" min="0" step="any"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label for="punchEdgeYM">−Y 柱面至板緣 (cm)</label><input id="punchEdgeYM" type="number" min="0" step="any"></div>
+              <div class="form-group"><label for="punchEdgeYP">+Y 柱面至板緣 (cm)</label><input id="punchEdgeYP" type="number" min="0" step="any"></div>
+            </div>
+            <div class="form-group"><label for="punchTransferSource">有效寬度內配筋、伸展與設計強度依據</label><input id="punchTransferSource" type="text" maxlength="160"></div>
+            <div class="form-row">
+              <div class="form-group"><label for="punchFaceX">繞 X 軸實際受拉面</label><select id="punchFaceX"><option value="">請選擇</option><option value="top">頂面</option><option value="bottom">底面</option></select></div>
+              <div class="form-group"><label for="punchTransferX">繞 X 軸可用 φMn (tf·m)</label><input id="punchTransferX" type="number" min="0" step="any"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label for="punchFaceY">繞 Y 軸實際受拉面</label><select id="punchFaceY"><option value="">請選擇</option><option value="top">頂面</option><option value="bottom">底面</option></select></div>
+              <div class="form-group"><label for="punchTransferY">繞 Y 軸可用 φMn (tf·m)</label><input id="punchTransferY" type="number" min="0" step="any"></div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+    </div>
+
+    <div>
+
+      <!-- 樓板容量比儀表板 (D/C Meters + 核心規範速查) -->
+      <div class="card hy-dc-card" id="hySlabDcDashboard">
+        <div class="hy-dc-header">
+          <h2 id="hySlabDcTitle">樓板斷面容量檢核儀表板（D/C 比）</h2>
+          <span class="hy-stamp hy-stamp--wait" id="hySlabDcOverallStamp">待計算</span>
+        </div>
+        <div class="hy-dc-grid">
+          <div class="hy-dc-row">
+            <span class="hy-dc-name">板厚比 hmin/h</span>
+            <div class="hy-dc-track"><div class="hy-dc-fill" id="slab-dc-bar-h"></div></div>
+            <span class="hy-dc-nums" id="slab-dc-num-h">—</span>
+            <span class="hy-dc-tag is-ok" id="slab-dc-tag-h">—</span>
+          </div>
+          <div class="hy-dc-row">
+            <span class="hy-dc-name">主控撓曲 Mu/φMn</span>
+            <div class="hy-dc-track"><div class="hy-dc-fill" id="slab-dc-bar-m"></div></div>
+            <span class="hy-dc-nums" id="slab-dc-num-m">—</span>
+            <span class="hy-dc-tag is-ok" id="slab-dc-tag-m">—</span>
+          </div>
+          <div class="hy-dc-row">
+            <span class="hy-dc-name">單向剪力 Vu/φVc</span>
+            <div class="hy-dc-track"><div class="hy-dc-fill" id="slab-dc-bar-v"></div></div>
+            <span class="hy-dc-nums" id="slab-dc-num-v">—</span>
+            <span class="hy-dc-tag is-ok" id="slab-dc-tag-v">—</span>
+          </div>
+          <div class="hy-dc-row" id="slab-dc-row-punch" style="display:none;">
+            <span class="hy-dc-name">雙向衝剪 Vu/φVc</span>
+            <div class="hy-dc-track"><div class="hy-dc-fill" id="slab-dc-bar-p"></div></div>
+            <span class="hy-dc-nums" id="slab-dc-num-p">—</span>
+            <span class="hy-dc-tag is-ok" id="slab-dc-tag-p">—</span>
+          </div>
+        </div>
+        <div class="hy-dc-summary-line">
+          <span>設計載重 wu：<strong id="slab-dc-wu">—</strong></span>
+          <span>有效深 dX/dY：<strong id="slab-dc-dxy">—</strong></span>
+          <span>最小鋼筋 As,min：<strong id="slab-dc-asmin">—</strong></span>
+        </div>
+        <div class="hy-quick-checks" id="hySlabQuickChecks" aria-label="樓板核心規範速查"></div>
+      </div>
+
+      <!-- 雙圖 CAD 工程圖板（100cm 單位寬樓板斷面配筋圖 + 應變相容與應力塊圖） -->
+      <div class="card" id="hySlabCadCard">
+        <div class="hy-cad-header">
+          <h2>工程圖說（CAD 樓板斷面配筋／應變與應力塊）</h2>
+          <div class="hy-cad-tabs" role="group" aria-label="樓板圖說檢視切換">
+            <button type="button" class="hy-cad-tab active" data-slab-cad-view="dual">雙圖並列</button>
+            <button type="button" class="hy-cad-tab" data-slab-cad-view="section">斷面圖</button>
+            <button type="button" class="hy-cad-tab" data-slab-cad-view="strain">應變應力圖</button>
+          </div>
+        </div>
+        <div class="hy-cad-grid is-dual" id="hySlabCadGrid">
+          <div class="hy-cad-frame" id="hySlabCadSectionFrame">
+            <canvas id="slabSectionCanvas" width="840" height="560"></canvas>
+            <div class="hy-cad-caption">
+              <span>圖 1｜RC 樓板單位寬斷面配筋詳圖 (b=100 cm)</span>
+              <span>單位：cm</span>
+            </div>
+          </div>
+          <div class="hy-cad-frame" id="hySlabCadStrainFrame">
+            <canvas id="slabStrainCanvas" width="840" height="560"></canvas>
+            <div class="hy-cad-caption">
+              <span>圖 2｜樓板撓曲應變相容與 Whitney 應力塊</span>
+              <span>εcu = 0.003</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 結論 -->
+      <div class="card">
+        <h2>綜合結論</h2>
+        <div id="bannerStatus" class="banner-status">尚未計算</div>
+        <div id="bannerKey" class="banner-key"></div>
+      </div>
+      <div class="card report-readiness-card" id="slabAttachmentReadinessCard">
+        <details class="collapsible-details no-print" data-rc-details="readiness">
+          <summary><span class="details-title">產報前檢查</span><span class="details-summary-badge" data-details-value="#slabAttachmentReadiness .report-readiness-badge">尚未計算</span></summary>
+          <div class="details-body">
+            <div id="slabAttachmentReadiness" data-details-refresh role="status" aria-live="polite">尚未計算。</div>
+          </div>
+        </details>
+      </div>
+
+      <!-- 1. 載重 → wu -->
+      <div class="card">
+        <h2>1. 載重 → wu</h2>
+        <div class="results-grid">
+          <div class="result-item" id="r-wu"><span class="label">設計載重 wu</span><span><span class="value">—</span><span class="unit">tf/m²</span></span></div>
+        </div>
+      </div>
+
+      <!-- 2. 板厚檢核 -->
+      <div class="card">
+        <h2>2. 板厚檢核</h2>
+        <div class="results-grid">
+          <div class="result-item" id="r-hmin"><span class="label">最小板厚 hmin</span><span><span class="value">—</span><span class="unit">cm</span></span></div>
+          <div class="result-item" id="r-h"><span class="label">採用板厚</span><span><span class="value">—</span><span class="unit">cm</span></span></div>
+          <div class="result-item" id="c-h"><span class="label">h ≥ hmin</span><span class="value">—</span></div>
+        </div>
+      </div>
+
+      <!-- 3. 內力分析 -->
+      <div class="card">
+        <h2>3. 內力分析 (各方向、各位置)</h2>
+        <div id="methodBanner">
+          <b>採用方法：</b><span id="methodBannerName">—</span>
+          <div id="methodBannerDist">—</div>
+        </div>
+        <table class="moment-table" id="momentTable">
+          <thead><tr><th>方向 / 位置</th><th>係數</th><th>Mu (tf·m/m)</th><th>Vu (tf/m)</th></tr></thead>
+          <tbody><tr class="info"><td colspan="4">輸入後自動計算</td></tr></tbody>
+        </table>
+      </div>
+
+      <!-- 4. 撓曲鋼筋檢核 -->
+      <div class="card">
+        <h2 id="flexCheckHeading">4. 撓曲鋼筋檢核</h2>
+        <div class="table-wrap" role="region" aria-labelledby="flexCheckHeading" tabindex="0">
+          <table class="moment-table" id="flexTable">
+            <thead><tr><th>層／位置</th><th>Mu</th><th>bar</th><th>s (cm)</th><th>As 需求</th><th>As 配置</th><th>φMn</th><th>OK</th></tr></thead>
+            <tbody><tr class="info"><td colspan="8">輸入後自動計算</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 5. 剪力 -->
+      <div class="card">
+        <h2 id="shearTitle">5. 剪力與衝剪</h2>
+        <p class="hint detail-help" id="shearDesc">—</p>
+        <div class="results-grid">
+          <div class="result-item" id="r-VuX"><span class="label">短向 Vu</span><span><span class="value">—</span><span class="unit">tf/m</span></span></div>
+          <div class="result-item" id="r-VuY"><span class="label">長向 Vu</span><span><span class="value">—</span><span class="unit">tf/m</span></span></div>
+          <div class="result-item" id="r-phiVc1"><span class="label">短向 φVc (Vs=0)</span><span><span class="value">—</span><span class="unit">tf/m</span></span></div>
+          <div class="result-item" id="r-phiVc1Y"><span class="label">長向 φVc (Vs=0)</span><span><span class="value">—</span><span class="unit">tf/m</span></span></div>
+          <div class="result-item" id="c-v1X"><span class="label">短向 φVc ≥ Vu</span><span class="value">—</span></div>
+          <div class="result-item" id="c-v1Y"><span class="label">長向 φVc ≥ Vu</span><span class="value">—</span></div>
+          <div class="result-item" id="r-Vs1X"><span class="label">短向 Vs (剪力鋼筋)</span><span><span class="value">—</span><span class="unit">tf/m</span></span></div>
+          <div class="result-item" id="r-phiVn1X"><span class="label">短向 φVn=φ(Vc+Vs)</span><span><span class="value">—</span><span class="unit">tf/m</span></span></div>
+          <div class="result-item" id="c-vn1X"><span class="label">短向 φVn ≥ Vu (含Vs)</span><span class="value">—</span></div>
+          <div class="result-item" id="r-Vs1Y"><span class="label">長向 Vs (剪力鋼筋)</span><span><span class="value">—</span><span class="unit">tf/m</span></span></div>
+          <div class="result-item" id="r-phiVn1Y"><span class="label">長向 φVn=φ(Vc+Vs)</span><span><span class="value">—</span><span class="unit">tf/m</span></span></div>
+          <div class="result-item" id="c-vn1Y"><span class="label">長向 φVn ≥ Vu (含Vs)</span><span class="value">—</span></div>
+          <div class="result-item" id="c-vsLim"><span class="label">Vs ≤ 2.12√fc·b·d</span><span class="value">—</span></div>
+          <div class="result-item" id="c-swSp"><span class="label">箍筋間距 ≤ 上限</span><span class="value">—</span></div>
+          <div class="result-item" id="r-VuPunch"><span class="label">柱衝剪 Vu</span><span><span class="value">—</span><span class="unit">tf</span></span></div>
+          <div class="result-item" id="r-phiVc2"><span class="label">φVc 衝剪 (Vs=0)</span><span><span class="value">—</span><span class="unit">tf</span></span></div>
+          <div class="result-item" id="r-vsPunch"><span class="label">衝剪 vs (剪力鋼筋)</span><span><span class="value">—</span><span class="unit">kgf/cm²</span></span></div>
+          <div class="result-item" id="r-phiVn2"><span class="label">φVn=φ(Vc+Vs) 衝剪</span><span><span class="value">—</span><span class="unit">tf</span></span></div>
+          <div class="result-item" id="c-v2"><span class="label">φVn ≥ Vu (衝剪)</span><span class="value">—</span></div>
+          <div class="result-item" id="c-vn2Max"><span class="label">vn ≤ 上限 (衝剪)</span><span class="value">—</span></div>
+          <div class="result-item" id="c-puSp"><span class="label">衝剪筋徑向間距 ≤ 上限</span><span class="value">—</span></div>
+        </div>
+        <p class="hint" id="punchSectionResult" role="status" hidden></p>
+        <p class="hint" id="punchTransferResult" role="status" hidden></p>
+      </div>
+
+      <!-- 5b. 剪力鋼筋補強 (Vs，選用) -->
+      <div class="card">
+        <h2>5b. 剪力鋼筋補強 (Vs，選用)</h2>
+        <p class="hint detail-help">板依規範以混凝土單獨抵抗剪力為原則，不足時首選加厚；若確需以剪力鋼筋通過，依規範 22.5(單向)／22.6(衝剪) 計入 Vs，並把關 Vs 上限、間距與板厚錨定條件。薄板(h&lt;25cm)箍筋難有效錨定，不建議。</p>
+        <div class="checkbox-row">
+          <input type="checkbox" id="swEnable">
+          <label for="swEnable">配置單向剪力鋼筋（計入 Vs，規範 22.5）</label>
+        </div>
+        <div id="swInputs" style="display:none;">
+          <div class="form-row">
+            <div class="form-group"><label>箍筋號數</label>
+              <select id="swBar"><option>#3</option><option selected>#4</option><option>#5</option></select>
+            </div>
+            <div class="form-group"><label>fyt (kgf/cm²)</label><input type="number" id="swFyt" value="2800"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>沿跨間距 s (cm)</label><input type="number" id="swS" value="15"></div>
+            <div class="form-group"><label>橫向間距 st (cm)</label><input type="number" id="swSt" value="20"></div>
+          </div>
+          <div class="form-group"><label>每組肢數 nLeg</label><input type="number" id="swLeg" value="2"></div>
+        </div>
+        <div class="checkbox-row" data-ui-space="section">
+          <input type="checkbox" id="puEnable">
+          <label for="puEnable">配置衝剪鋼筋（柱旁強度試算）</label>
+        </div>
+        <div id="puInputs" style="display:none;">
+          <div class="form-row">
+            <div class="form-group"><label>型式</label>
+              <select id="puType"><option value="stirrup" selected>閉合箍筋</option><option value="stud">剪力釘（須核對專案依據）</option></select>
+            </div>
+            <div class="form-group"><label>箍筋／釘 號數</label>
+              <select id="puBar"><option>#3</option><option selected>#4</option><option>#5</option></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>每周長線肢數／釘數</label><input type="number" id="puLeg" value="8"></div>
+            <div class="form-group"><label>徑向間距 s (cm)</label><input type="number" id="puS" value="8"></div>
+          </div>
+          <div class="form-group"><label>fyt (kgf/cm²)</label><input type="number" id="puFyt" value="2800"></div>
+        </div>
+      </div>
+
+      <!-- 6. 鋼筋細節 -->
+      <div class="card">
+        <h2>6. 鋼筋細節</h2>
+        <div class="results-grid">
+          <div class="result-item" id="r-AsMin"><span class="label">溫度筋 As,min</span><span><span class="value">—</span><span class="unit">cm²/m</span></span></div>
+          <div class="result-item" id="r-sMaxF"><span class="label">主筋 smax</span><span><span class="value">—</span><span class="unit">cm</span></span></div>
+          <div class="result-item" id="r-sMaxT"><span class="label">溫度筋 smax</span><span><span class="value">—</span><span class="unit">cm</span></span></div>
+          <div class="result-item" id="c-sXBot"><span class="label">底層 短向 s ≤ smax</span><span class="value">—</span></div>
+          <div class="result-item" id="c-sYBot"><span class="label">底層 長向 s ≤ smax</span><span class="value">—</span></div>
+          <div class="result-item" id="c-sXTop"><span class="label">頂層 短向 s ≤ smax</span><span class="value">—</span></div>
+          <div class="result-item" id="c-sYTop"><span class="label">頂層 長向 s ≤ smax</span><span class="value">—</span></div>
+          <div class="result-item" id="c-clXBot"><span class="label">底層 短向 淨距 ≥ max(db, 2.5)</span><span class="value">—</span></div>
+          <div class="result-item" id="c-clYBot"><span class="label">底層 長向 淨距 ≥ max(db, 2.5)</span><span class="value">—</span></div>
+          <div class="result-item" id="c-clXTop"><span class="label">頂層 短向 淨距 ≥ max(db, 2.5)</span><span class="value">—</span></div>
+          <div class="result-item" id="c-clYTop"><span class="label">頂層 長向 淨距 ≥ max(db, 2.5)</span><span class="value">—</span></div>
+        </div>
+        <p class="hint detail-help">淨距下限依規範 25.2.1：平行鋼筋之淨間距 ≥ db 且 ≥ 25 mm。</p>
+      </div>
+
+      <!-- 7. 斷面配筋示意 -->
+      <div class="card">
+        <h2>7. 斷面配筋示意</h2>
+        <div id="sectionSVG" data-ui="scroll-region"></div>
+        <p class="hint detail-help">示意圖以 1 m 寬條帶斷面繪製；短向(X)筋為外層、長向(Y)筋為內層。</p>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="card advanced-tools" id="advancedCaseCard">
+    <h2>案例延伸工具</h2>
+    <p class="hint">主要計算區先保持簡潔；分享、比較或鎖版時，再到這個區塊展開進階工具即可。</p>
+
+    <details open>
+      <summary>案例 JSON 匯出 / 匯入</summary>
+      <div class="advanced-body">
+        <div class="form-row" data-ui-space="flush">
+          <div class="form-group" data-ui="aligned-action">
+            <button type="button" id="btnExportCase" class="mode-bar__report">匯出案件 JSON</button>
+          </div>
+          <div class="form-group" data-ui="aligned-action">
+            <button type="button" id="btnImportCase" class="mode-bar__report">匯入案件 JSON</button>
+          </div>
+        </div>
+        <div class="form-group" data-ui-space="field">
+          <label>案例 JSON</label>
+          <textarea id="caseJson" class="mono-box" rows="6" placeholder="可貼上匯出的案例 JSON，按「匯入 JSON」即可還原設定。"></textarea>
+        </div>
+      </div>
+    </details>
+
+    <details>
+      <summary>案例比較</summary>
+      <div class="advanced-body">
+        <div class="form-row" data-ui-space="flush">
+          <div class="form-group" data-ui="aligned-action">
+            <button type="button" id="btnCompareCase" class="mode-bar__report">比較兩組 JSON</button>
+          </div>
+        </div>
+        <div class="advanced-grid two-col">
+          <div class="hint">案例 A 直接使用上方「案例 JSON」欄位內容；若要比較，請在右側貼上案例 B。</div>
+          <div class="form-group" data-ui-space="flush">
+            <label>案例 B JSON</label>
+            <textarea id="compareCaseJson" class="mono-box" rows="6" placeholder="貼上另一組案例 JSON，按「比較兩組 JSON」查看差異。"></textarea>
+          </div>
+        </div>
+        <div id="caseCompareResult" class="hint" data-ui="case-comparison">尚未比較案例。</div>
+      </div>
+    </details>
+
+    <details>
+      <summary>基準報告</summary>
+      <div class="advanced-body">
+        <div class="form-row" data-ui-space="flush">
+          <div class="form-group" data-ui="aligned-action">
+            <button type="button" id="btnExportBaseline" class="mode-bar__report">輸出基準報告</button>
+          </div>
+        </div>
+        <div class="form-group" data-ui-space="field">
+          <label>基準報告</label>
+          <textarea id="baselineReport" class="mono-box" rows="10" placeholder="按「輸出基準報告」後，這裡會產生可保存的文字基準。"></textarea>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <div class="future-note detail-help">
+    📌 <b>未來擴充計畫</b>：等值構架法 (EFM, 規範 8.11) — 適用於不規則柱距、邊界條件複雜的雙向板分析；以及 column strip / middle strip 細分配 (規範 8.4.4)。本工具目前以單向板係數法與簡化二向條帶法為主，供初步配置與方案比較使用，尚非完整 DDM / EFM 規範檢核流程。
+  </div>
+</div>
+
+<!-- core 單一來源 (材料 + 工具函式 + tooltip) -->
+<script src="../../結構工具箱/core/materials/concrete.js"></script>
+<script src="../../結構工具箱/core/materials/rebar.js"></script>
+<script src="../../結構工具箱/core/utils/common.js"></script>
+<script src="../../結構工具箱/core/ui/formulas.js"></script>
+<!-- RC 相容層 + 專用模組 -->
+<script src="../shared/common.js?v=4"></script>
+<script src="../shared/flexure.js?v=1"></script>
+<script src="../shared/slab-evaluator.js?v=4"></script>
+<script src="../../結構工具箱/core/ui/report-utils.js"></script>
+<script src="../shared/report-utils.js"></script>
+<script src="../../結構工具箱/core/ui/report-docx.js"></script>
+<script src="../shared/report.js?v=20261203"></script>
+<script src="../shared/project-replay.js?v=1"></script>
+<script src="../shared/project-storage.js?v=1"></script>
+<script src="../../結構工具箱/core/loads/loadcombo.js"></script>
+<script src="../shared/devlength.js?v=7"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const num = id => parseFloat($(id)?.value) || 0;
+  let currentMode = 'design', loadMode = 'simple';
+  const SLAB_PROJECT_SCHEMA = 'rc-slab-project-v1';
+  const SLAB_VERSION = 'V3.5';
+  const LEGACY_REPLAY_VERSIONS = Object.freeze(['V3.1', 'V3.2', 'V3.3', 'V3.4']);
+  const PUNCH_SECTION_FIELDS = ['punchSectionConfirmed', 'punchLoadSource', 'punchNetVu', 'punchMscX', 'punchMscY'];
+  const PUNCH_TRANSFER_FIELDS = ['punchEdgeXM', 'punchEdgeXP', 'punchEdgeYM', 'punchEdgeYP', 'punchTransferSource',
+    'punchFaceX', 'punchTransferX', 'punchFaceY', 'punchTransferY'];
+  const SLAB_PROJECT_STORAGE_KEY = 'rc.slab.preview.draft';
+  const SLAB_PROJECT_EXCLUDED_IDS = new Set(['slabProjectFile', 'caseJson', 'compareCaseJson', 'baselineReport']);
+
+  // ─── helpers ────────────────────────────────────
+  function setResult(id, val, unit, digits=2, status=null) {
+    const el = $(id); if (!el) return;
+    el.classList.remove('rc-pending');
+    const v = el.querySelector('.value'), u = el.querySelector('.unit');
+    v.textContent = (val == null || isNaN(val) || !isFinite(val)) ? '—' : Number(val).toFixed(digits);
+    if (u && unit !== undefined) u.textContent = unit;
+    el.classList.remove('ok','warn','fail');
+    if (status) el.classList.add(status);
+  }
+  function setCheck(id, pass, text) {
+    const el = $(id); if (!el) return;
+    el.classList.remove('rc-pending');
+    el.querySelector('.value').textContent = text || (pass===true?'✓ OK':pass===false?'✗ NG':'—');
+    el.classList.remove('ok','warn','fail');
+    el.classList.add(pass===true?'ok':pass===false?'fail':'warn');
+  }
+  function markAllResultsPending() {
+    document.querySelectorAll('.result-item').forEach(el => el.classList.add('rc-pending'));
+  }
+  function getSlabProjectInfo() {
+    return window.RCUI.getProjectMetadataState({
+      name: $('projName')?.value,
+      no: $('projNo')?.value,
+      designer: $('projDesigner')?.value
+    }).project;
+  }
+  function assessSlabAttachmentReadiness(r, project = getSlabProjectInfo()) {
+    return window.RCUI.assessFormalAttachment({
+      project,
+      calculated: !!r && Number.isFinite(r.h),
+      failedItems: Array.isArray(r?.attachmentFailures) ? r.attachmentFailures : [],
+      reviewItems: Array.isArray(r?.attachmentReviewItems) ? r.attachmentReviewItems : []
+    });
+  }
+  function updateSlabAttachmentReadiness(r) {
+    if (!window.RCUI?.renderAttachmentReadiness) return;
+    const attachmentReadiness = assessSlabAttachmentReadiness(r);
+    window.lastSlabAttachmentReadiness = attachmentReadiness;
+    if (!r || !Number.isFinite(r.h)) {
+      window.RCUI.renderAttachmentReadiness('slabAttachmentReadiness', {
+        status: 'neutral',
+        summary: '完成計算後顯示是否適合作為公司計算附件。'
+      });
+      return;
+    }
+    const failedItems = Array.isArray(r.attachmentFailures) ? r.attachmentFailures : [];
+    const reviewItems = Array.isArray(r.attachmentReviewItems) ? r.attachmentReviewItems : [];
+    const hasSimplifiedFormalLimit = reviewItems.some(text =>
+      /簡化|初估|DDM|EFM|unbalanced moment transfer|正式/.test(String(text || ''))
+    );
+    const status = attachmentReadiness.status === 'review' && hasSimplifiedFormalLimit
+      ? 'estimate'
+      : attachmentReadiness.status;
+    const summary = attachmentReadiness.summary;
+    const methodValue = r.isOneWay
+      ? '單向板係數法'
+      : (r.isFlat ? '無梁板簡化初估' : '雙向條帶簡化初估');
+    const firstFailures = failedItems.slice(0, 4).join('、');
+    const moreFailures = failedItems.length > 4 ? `等 ${failedItems.length} 項` : '';
+    const reviewPreview = reviewItems
+      .slice(0, 2)
+      .map(text => String(text || '').replace(/[。；;.\s]+$/g, ''))
+      .join('；');
+    const reviewMore = reviewItems.length > 2 ? `等 ${reviewItems.length} 項` : '';
+
+    window.RCUI.renderAttachmentReadiness('slabAttachmentReadiness', {
+      status,
+      summary,
+      items: [
+        { label: '不符項目', value: `${failedItems.length} 項`, tone: failedItems.length ? 'fail' : 'ok' },
+        { label: '人工 / 正式分析', value: `${reviewItems.length} 項`, tone: reviewItems.length ? 'warn' : 'ok' },
+        { label: '案件識別資料', value: attachmentReadiness.metadata.complete ? '已填' : '由主文承接', tone: 'neutral' },
+        { label: '方法狀態', value: methodValue, tone: r.isOneWay ? 'ok' : 'warn' },
+        { label: '輸出邊界', value: '頁面顯示，不進計算書、列印或 PDF', tone: 'neutral' }
+      ],
+      notes: [
+        '此面板僅供公司內部整理計算附件前檢查，不會寫入計算書或列印 PDF。',
+        attachmentReadiness.metadata.complete ? '' : `未填的${attachmentReadiness.metadata.missingItems.join('、')}可由主文承接，不影響附件列印或核可。`,
+        failedItems.length ? `優先處理：${firstFailures}${moreFailures}。` : '',
+        reviewItems.length ? `需確認：${reviewPreview}${reviewMore}。` : ''
+      ]
+    });
+  }
+  function setLoadMode(mode) {
+    loadMode = mode;
+    document.querySelectorAll('.load-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.load === loadMode));
+    document.querySelectorAll('.load-mode-panel').forEach(p => p.classList.toggle('active', p.dataset.load === loadMode));
+  }
+  function showSlabProjectStatus(message, status = 'ok') {
+    const el = $('slabProjectStatus');
+    if (el) {
+      el.textContent = message || '';
+      el.style.color = status === 'fail' ? 'var(--danger)' : (status === 'warn' ? 'var(--warn)' : 'var(--text-light)');
+      el.dataset.projectStatus = message ? status : '';
+    }
+    if (!message) return;
+    const note = document.createElement('div');
+    note.textContent = message;
+    const tone = status === 'fail'
+      ? { bg: 'var(--hy-danger-100)', fg: 'var(--hy-red-deep)', border: 'var(--hy-danger)', ms: 6000 }
+      : (status === 'warn'
+        ? { bg: 'var(--hy-warning-100)', fg: 'var(--hy-warning-ink)', border: 'var(--hy-warning)', ms: 9000 }
+        : { bg: 'var(--hy-success-100)', fg: 'var(--hy-success)', border: 'var(--hy-success)', ms: 4500 });
+    note.style.cssText = `position:fixed;top:10px;right:10px;z-index:9999;background:${tone.bg};color:${tone.fg};border:1px solid ${tone.border};padding:10px 14px;border-radius:var(--radius-lg);font-size:var(--fs-sm);box-shadow:var(--shadow-md);max-width:min(420px,calc(100vw - 20px));`;
+    document.body.appendChild(note);
+    setTimeout(() => note.remove(), tone.ms);
+  }
+  const slabProjectStorage = window.RCProjectStorage.createManager({
+    documentRef: document,
+    getElement: $,
+    excludedIds: SLAB_PROJECT_EXCLUDED_IDS,
+    storageKey: SLAB_PROJECT_STORAGE_KEY,
+    fallbackBase: 'RC板專案',
+    normalizeProjectFieldValue: value => window.RCUI.normalizeProjectFieldValue(value)
+  });
+
+  function collectSlabProjectData() {
+    if (typeof calcSlab === 'function') calcSlab();
+    const fields = slabProjectStorage.collectFields();
+    if ($('slabType').value !== 'two' || !$('slabEdgeType').value) delete fields.slabEdgeType;
+    if (fields.slabEdgeType?.value !== 'discontinuous' || !$('slabEdgeAlpha').value) delete fields.slabEdgeAlpha;
+    if (!window.slabLast?.punchData?.usesSectionLoads) PUNCH_SECTION_FIELDS.forEach(id => delete fields[id]);
+    if (!window.slabLast?.punchData?.transferEvidence) PUNCH_TRANSFER_FIELDS.forEach(id => delete fields[id]);
+    const bannerText = $('bannerStatus')?.textContent?.replace(/\s+/g, ' ').trim() || '';
+    const payload = {
+      schema: SLAB_PROJECT_SCHEMA,
+      tool: 'rc-slab-pro',
+      toolTitle: '板 Slab 設計／檢核',
+      appVersion: SLAB_VERSION,
+      savedAt: new Date().toISOString(),
+      mode: currentMode,
+      loadMode,
+      metadata: {
+        projectName: window.RCUI.normalizeProjectFieldValue($('projName')?.value),
+        projectNo: window.RCUI.normalizeProjectFieldValue($('projNo')?.value),
+        designer: window.RCUI.normalizeProjectFieldValue($('projDesigner')?.value)
+      },
+      fields,
+      summary: {
+        banner: bannerText,
+        reviewWarningCount: window.slabLast?.reviewWarnings?.length ?? 0,
+        ...(window.slabLast?.punchData ? { punching: slabPunchingSnapshot(window.slabLast.punchData) } : {})
+      }
+    };
+    return window.RCReportFingerprint.withProjectCalculationFingerprint(payload);
+  }
+  function slabProjectFilename(payload) {
+    return slabProjectStorage.buildFilename(payload);
+  }
+  function downloadSlabProjectFile() {
+    try {
+      const payload = collectSlabProjectData();
+      const filename = slabProjectStorage.downloadJson(payload);
+      showSlabProjectStatus(`已下載板專案檔：${filename}`);
+      return payload;
+    } catch (err) {
+      console.error('slab project save failed', err);
+      showSlabProjectStatus('板專案檔存檔失敗，請查看瀏覽器主控台。', 'fail');
+      return null;
+    }
+  }
+  function normalizeSlabProjectPayload(raw) {
+    // 先以原版本驗證存檔指紋，再使用現行引擎重算。
+    return window.RCProjectReplay.validateLegacyProjectSource(raw, {
+      expectedSchema: SLAB_PROJECT_SCHEMA,
+      expectedToolId: 'rc-slab-pro',
+      expectedVersion: SLAB_VERSION,
+      legacyVersions: LEGACY_REPLAY_VERSIONS,
+      sourceKey: 'fields'
+    });
+  }
+  function setSlabProjectControl(id, saved) {
+    return slabProjectStorage.setControl(id, saved);
+  }
+  function clearSlabEdgeInputs() {
+    $('slabEdgeType').value = '';
+    $('slabEdgeAlpha').value = '';
+  }
+  function clearPunchSectionInputs() {
+    $('punchSectionConfirmed').checked = false;
+    PUNCH_SECTION_FIELDS.slice(1).forEach(id => { $(id).value = ''; });
+    PUNCH_TRANSFER_FIELDS.forEach(id => { $(id).value = ''; });
+    $('punchTransferInputs').open = false;
+  }
+  function applySlabProjectData(raw, options = {}) {
+    const payload = normalizeSlabProjectPayload(raw);
+    const previous = options.skipReplayCheck ? null : collectSlabProjectData();
+    setSlabMode(payload.mode, { recalculate: false });
+    if (payload.loadMode) setLoadMode(payload.loadMode);
+    let applied = 0;
+    clearSlabEdgeInputs();
+    clearPunchSectionInputs();
+    Object.entries(payload.fields).forEach(([id, saved]) => {
+      if (setSlabProjectControl(id, saved)) applied += 1;
+    });
+    if (payload.loadMode) setLoadMode(payload.loadMode);
+    updateSelfWt();
+    updatePunchModeHint();
+    $('punchTransferInputs').open = PUNCH_TRANSFER_FIELDS.some(id => $(id).value.trim());
+    syncVsInputs();
+    syncDesignFields();
+    syncDetailHelp();
+    syncAdvancedCaseTools();
+    if (typeof calcSlab === 'function') calcSlab();
+    let replay = null;
+    if (!options.skipReplayCheck) {
+      try {
+        // 舊版逐欄重現輸入並揭露重算結果差異。
+        replay = window.RCProjectReplay.reconcileProjectCalculationReplay(payload, collectSlabProjectData(), {
+          legacyVersions: LEGACY_REPLAY_VERSIONS,
+          sourceKey: 'fields'
+        });
+      } catch (error) {
+        applySlabProjectData(previous, { silent: true, skipReplayCheck: true });
+        throw error;
+      }
+    }
+    if (!options.silent && replay) {
+      const notice = window.RCProjectReplay.describeProjectCalculationReplay(replay, {
+        sourceLabel: options.sourceLabel || '板專案檔',
+        applied
+      });
+      const currentPunch = window.slabLast?.punchData;
+      const punchUpdate = replay.resultChange?.changedKeys.includes('punching') && currentPunch
+        ? `｜衝剪重算：d = ${currentPunch.dPunch.toFixed(3)} cm，φVc = ${currentPunch.phiVc2.toFixed(2)} tf。` : '';
+      showSlabProjectStatus(notice.message + punchUpdate, notice.status);
+    }
+    return { payload, applied, replay };
+  }
+  async function loadSlabProjectFile(file) {
+    if (!file) return null;
+    try {
+      const text = await slabProjectStorage.readProjectFile(file);
+      return applySlabProjectData(text, { sourceLabel: '板專案檔' });
+    } catch (err) {
+      console.error('slab project load failed', err);
+      showSlabProjectStatus(`板專案檔讀取失敗，已保留原輸入：${err?.message || '檔案格式或版本不符。'}`, 'fail');
+      return null;
+    }
+  }
+  function saveSlabProjectDraft() {
+    try {
+      const payload = collectSlabProjectData();
+      slabProjectStorage.writeDraft(payload);
+      const name = slabProjectStorage.projectDisplayName(payload);
+      showSlabProjectStatus(`已暫存到此瀏覽器：${name}`);
+      return payload;
+    } catch (err) {
+      console.error('slab project draft save failed', err);
+      showSlabProjectStatus('瀏覽器暫存失敗，可能是儲存空間或隱私模式限制。', 'fail');
+      return null;
+    }
+  }
+  function loadSlabProjectDraft() {
+    try {
+      const raw = slabProjectStorage.readDraft();
+      if (!raw) {
+        showSlabProjectStatus('此瀏覽器目前沒有板專案暫存。', 'fail');
+        return null;
+      }
+      return applySlabProjectData(raw, { sourceLabel: '瀏覽器暫存' });
+    } catch (err) {
+      console.error('slab project draft load failed', err);
+      showSlabProjectStatus('瀏覽器暫存讀取失敗，請重新存檔。', 'fail');
+      return null;
+    }
+  }
+  function bindSlabProjectStorage() {
+    $('btnSaveSlabProject')?.addEventListener('click', downloadSlabProjectFile);
+    $('btnLoadSlabProject')?.addEventListener('click', () => $('slabProjectFile')?.click());
+    $('btnSaveSlabDraft')?.addEventListener('click', saveSlabProjectDraft);
+    $('btnLoadSlabDraft')?.addEventListener('click', loadSlabProjectDraft);
+    $('slabProjectFile')?.addEventListener('change', event => {
+      const file = event.target.files && event.target.files[0];
+      loadSlabProjectFile(file).finally(() => { event.target.value = ''; });
+    });
+  }
+  window.collectSlabProjectData = collectSlabProjectData;
+  window.applySlabProjectData = applySlabProjectData;
+  window.saveSlabProjectDraft = saveSlabProjectDraft;
+  window.loadSlabProjectDraft = loadSlabProjectDraft;
+  window.downloadSlabProjectFile = downloadSlabProjectFile;
+  function syncDetailHelp() {
+    document.body.classList.toggle('show-detail-help', !!$('showDetailHelp')?.checked);
+  }
+  function syncAdvancedCaseTools() {
+    const panel = $('advancedCaseCard');
+    if (panel) panel.classList.toggle('active', !!$('showCaseTools')?.checked);
+  }
+  const SLAB_TEST_CASES = {
+    one_basic: {
+      label: '單向板基本例',
+      mode: 'simple',
+      values: {
+        slabType:'one', Lx:300, Ly:650, h:12, cover:2, fc:280, fy:4200, fyT:'4200',
+        supportX:'bothEnd', supportY:'simple', supW:25, wuManual:1.15,
+        layerMode:'auto', barNoXBot:'#4', barNoYBot:'#3'
+      },
+      note: '單向板基本例：檢查單向撓曲、剪力與溫度筋配置。'
+    },
+    two_basic: {
+      label: '雙向有梁板基本例',
+      mode: 'dlll',
+      values: {
+        slabType:'two', Lx:350, Ly:500, h:15, cover:2, fc:280, fy:2800, fyT:'2800',
+        supportX:'bothEnd', supportY:'bothEnd', supW:30, alphaFm:1.0,
+        dlSDL:0.15, llVal:0.30, layerMode:'auto', barNoXBot:'#4', barNoYBot:'#4'
+      },
+      note: '雙向有梁板基本例：檢查簡化二向條帶分配與代表跨說明。'
+    },
+    flat_interior: {
+      label: '無梁板內柱初估例',
+      mode: 'combo',
+      values: {
+        slabType:'flat', Lx:650, Ly:650, h:22, cover:2.5, fc:350, fy:4200, fyT:'4200',
+        supportX:'bothEnd', supportY:'bothEnd', supW:55, panelPos:'interior',
+        c1:55, c2:55, colPos:'interior', punchMode:'prelim', wuCombo:1.85,
+        layerMode:'thick', barNoXBot:'#5', barNoYBot:'#5', barNoXTop:'#5', barNoYTop:'#5'
+      },
+      note: '無梁板內柱初估例：觀察平版初估與衝剪初估結果。'
+    },
+    flat_interior_pass_warn: {
+      label: '無梁板內柱數值通過待確認例',
+      mode: 'combo',
+      values: {
+        slabType:'flat', Lx:650, Ly:650, h:28, cover:2.5, fc:350, fy:4200, fyT:'4200',
+        supportX:'bothEnd', supportY:'bothEnd', supW:55, panelPos:'interior',
+        c1:55, c2:55, colPos:'interior', punchMode:'prelim', wuCombo:1.10,
+        layerMode:'thick', barNoXBot:'#5', barNoYBot:'#5', barNoXTop:'#5', barNoYTop:'#5'
+      },
+      note: '無梁板內柱數值通過待確認例：數值檢核可通過，但報告仍須標示非完整 DDM / 衝剪分布待正式分析。'
+    },
+    flat_edge_cons: {
+      label: '無梁板邊柱保守例',
+      mode: 'combo',
+      values: {
+        slabType:'flat', Lx:600, Ly:750, h:24, cover:2.5, fc:350, fy:4200, fyT:'4200',
+        supportX:'oneEnd', supportY:'bothEnd', supW:55, panelPos:'extNoBeam',
+        c1:50, c2:70, colPos:'edge', punchMode:'conservative', wuCombo:1.95,
+        layerMode:'thick', barNoXBot:'#5', barNoYBot:'#5', barNoXTop:'#5', barNoYTop:'#5'
+      },
+      note: '無梁板邊柱保守例：觀察保守放大模式與邊柱警語。'
+    },
+    flat_corner_cons: {
+      label: '無梁板角柱保守例',
+      mode: 'combo',
+      values: {
+        slabType:'flat', Lx:600, Ly:750, h:24, cover:2.5, fc:350, fy:4200, fyT:'4200',
+        supportX:'oneEnd', supportY:'oneEnd', supW:55, panelPos:'extNoBeam',
+        c1:50, c2:70, colPos:'corner', punchMode:'conservative', wuCombo:1.95,
+        layerMode:'thick', barNoXBot:'#5', barNoYBot:'#5', barNoXTop:'#5', barNoYTop:'#5'
+      },
+      note: '無梁板角柱保守例：觀察二邊連續臨界周長、保守放大模式與角柱警語。'
+    }
+  };
+  function applySlabTestCase(caseKey) {
+    const tc = SLAB_TEST_CASES[caseKey];
+    if (!tc) return;
+    clearSlabEdgeInputs();
+    clearPunchSectionInputs();
+    Object.entries(tc.values).forEach(([id, value]) => {
+      const el = $(id);
+      if (!el) return;
+      el.value = String(value);
+    });
+    if ($('autoSelfWt')) $('autoSelfWt').checked = true;
+    if ($('rigorousDL')) $('rigorousDL').checked = false;
+    setLoadMode(tc.mode);
+    updateSelfWt();
+    updatePunchModeHint();
+    $('testCaseHint').textContent = `已套用：${tc.label}。${tc.note}`;
+    scheduleCalc();
+  }
+  function collectSlabCasePayload() {
+    calcSlab();
+    const snap = window.slabLast || {};
+    return {
+      schema: 'slab-case-v1',
+      exportedAt: new Date().toISOString(),
+      label: $('testCaseSelect')?.value ? (SLAB_TEST_CASES[$('testCaseSelect').value]?.label || '自訂案例') : '自訂案例',
+      mode: loadMode,
+      values: {
+        slabType: $('slabType').value,
+        Lx: num('Lx'), Ly: num('Ly'), h: num('h'), cover: num('cover'),
+        fc: num('fc'), fy: num('fy'), fyT: $('fyT').value,
+        supportX: $('supportX').value, supportY: $('supportY').value,
+        supW: num('supW'), alphaFm: num('alphaFm'), panelPos: $('panelPos').value,
+        ...($('slabType').value === 'two' && $('slabEdgeType').value ? {
+          slabEdgeType: $('slabEdgeType').value,
+          ...($('slabEdgeType').value === 'discontinuous' && $('slabEdgeAlpha').value ? {slabEdgeAlpha: $('slabEdgeAlpha').value} : {})
+        } : {}),
+        wuManual: num('wuManual'), dlSDL: num('dlSDL'), llVal: num('llVal'), wuCombo: num('wuCombo'),
+        layerMode: $('layerMode').value,
+        barNoXBot: $('barNoXBot').value, barNoYBot: $('barNoYBot').value,
+        barNoXTop: $('barNoXTop').value, barNoYTop: $('barNoYTop').value,
+        c1: num('c1'), c2: num('c2'), colPos: $('colPos').value, punchMode: $('punchMode').value,
+        ...(snap.punchData?.usesSectionLoads ? Object.fromEntries(PUNCH_SECTION_FIELDS.map(id => [id,
+          id === 'punchSectionConfirmed' ? $(id).checked : $(id).value])) : {}),
+        ...(snap.punchData?.transferEvidence ? Object.fromEntries(PUNCH_TRANSFER_FIELDS.map(id => [id, $(id).value])) : {})
+      },
+      snapshot: {
+        stype: snap.stype || $('slabType').value,
+        wu: snap.wu ?? null,
+        wuSource: snap.wuSource || loadMode,
+        hmin: snap.hmin ?? null,
+        VuX: snap.VuX ?? null,
+        VuY: snap.VuY ?? null,
+        phiVc1: snap.phiVc1 ?? null,
+        phiVc1Y: snap.phiVc1Y ?? null,
+        punchVu: snap.punchData?.VuPunch ?? null,
+        punchPhiVc: snap.punchData?.phiVc2 ?? null,
+        punchAmp: snap.punchData?.punchAmp ?? 1,
+        ...(snap.punchData?.usesSectionLoads ? { punchStressRatio: snap.punchData.sectionCheck?.ratio ?? null } : {}),
+        ...(snap.punchData?.transferEvidence ? { punchTransfer: slabPunchingSnapshot(snap.punchData) } : {}),
+        methodLabel: snap.methodLabel || '',
+        allOk: snap.allOk ?? null
+      }
+    };
+  }
+  function exportCurrentSlabCase() {
+    const payload = collectSlabCasePayload();
+    $('caseJson').value = JSON.stringify(payload, null, 2);
+    $('testCaseHint').textContent = '已將目前設定匯出為 JSON，可直接保存或分享。';
+  }
+  function importSlabCaseFromJson() {
+    const raw = $('caseJson').value.trim();
+    if (!raw) {
+      $('testCaseHint').textContent = '匯入失敗：請先貼上案例 JSON。';
+      return;
+    }
+    try {
+      const data = JSON.parse(raw);
+      if (data.schema !== 'slab-case-v1' || !data.values) throw new Error('schema mismatch');
+      clearSlabEdgeInputs();
+      clearPunchSectionInputs();
+      Object.entries(data.values).forEach(([id, value]) => {
+        const el = $(id);
+        if (!el || value === undefined || value === null || value === '') return;
+        if (id === 'punchSectionConfirmed') el.checked = value === true;
+        else el.value = String(value);
+      });
+      if (data.mode) setLoadMode(data.mode);
+      updateSelfWt();
+      updatePunchModeHint();
+      $('punchTransferInputs').open = PUNCH_TRANSFER_FIELDS.some(id => $(id).value);
+      $('testCaseSelect').value = '';
+      $('testCaseHint').textContent = `已匯入 JSON 案例：${data.label || '自訂案例'}。`;
+      scheduleCalc();
+    } catch (err) {
+      $('testCaseHint').textContent = '匯入失敗：JSON 格式錯誤或版本不相容。';
+    }
+  }
+  function fmtCaseVal(v) {
+    return (typeof v === 'number' && isFinite(v)) ? v.toFixed(3) : String(v ?? '—');
+  }
+  function compareSlabCaseJson() {
+    const leftRaw = $('caseJson').value.trim();
+    const rightRaw = $('compareCaseJson').value.trim();
+    if (!leftRaw || !rightRaw) {
+      $('caseCompareResult').textContent = '比較失敗：請在兩個 JSON 欄位都貼上案例內容。';
+      return;
+    }
+    try {
+      const left = JSON.parse(leftRaw);
+      const right = JSON.parse(rightRaw);
+      if (left.schema !== 'slab-case-v1' || right.schema !== 'slab-case-v1') throw new Error('schema mismatch');
+      const lines = [];
+      lines.push(`案例 A：${left.label || '未命名'}  vs  案例 B：${right.label || '未命名'}`);
+      lines.push('');
+      const inputKeys = [
+        ['板型', 'slabType'],
+        ['Lx', 'Lx'],
+        ['Ly', 'Ly'],
+        ['h', 'h'],
+        ['支承 X', 'supportX'],
+        ['支承 Y', 'supportY'],
+        ['載重模式', null],
+        ['衝剪模式', 'punchMode'], ['分析來源與組合', 'punchLoadSource'], ['淨 Vu', 'punchNetVu'],
+        ['Msc,x', 'punchMscX'], ['Msc,y', 'punchMscY'], ['內柱適用條件已核對', 'punchSectionConfirmed'],
+        ['柱面至板緣 X−', 'punchEdgeXM'], ['柱面至板緣 X+', 'punchEdgeXP'],
+        ['柱面至板緣 Y−', 'punchEdgeYM'], ['柱面至板緣 Y+', 'punchEdgeYP'],
+        ['強度、配置與錨定來源', 'punchTransferSource'],
+        ['X 軸受拉面', 'punchFaceX'], ['X 軸 φMn', 'punchTransferX'],
+        ['Y 軸受拉面', 'punchFaceY'], ['Y 軸 φMn', 'punchTransferY']
+      ];
+      lines.push('輸入差異:');
+      inputKeys.forEach(([label, key]) => {
+        const a = key ? left.values?.[key] : left.mode;
+        const b = key ? right.values?.[key] : right.mode;
+        if (String(a ?? '') !== String(b ?? '')) lines.push(`- ${label}: A=${a ?? '—'} | B=${b ?? '—'}`);
+      });
+      const metricKeys = [
+        ['wu', 'wu'],
+        ['hmin', 'hmin'],
+        ['VuX', 'VuX'],
+        ['VuY', 'VuY'],
+        ['短向 φVc', 'phiVc1'],
+        ['長向 φVc', 'phiVc1Y'],
+        ['衝剪 Vu', 'punchVu'],
+        ['衝剪 φVc', 'punchPhiVc'],
+        ['衝剪放大係數', 'punchAmp'], ['衝剪應力利用率', 'punchStressRatio']
+      ];
+      lines.push('');
+      lines.push('結果差異:');
+      metricKeys.forEach(([label, key]) => {
+        const a = left.snapshot?.[key];
+        const b = right.snapshot?.[key];
+        if (fmtCaseVal(a) !== fmtCaseVal(b)) lines.push(`- ${label}: A=${fmtCaseVal(a)} | B=${fmtCaseVal(b)}`);
+      });
+      if ((left.snapshot?.methodLabel || '') !== (right.snapshot?.methodLabel || '')) {
+        lines.push(`- 方法: A=${left.snapshot?.methodLabel || '—'} | B=${right.snapshot?.methodLabel || '—'}`);
+      }
+      if ((left.snapshot?.allOk ?? null) !== (right.snapshot?.allOk ?? null)) {
+        lines.push(`- 結論: A=${left.snapshot?.allOk ? 'OK' : 'NG'} | B=${right.snapshot?.allOk ? 'OK' : 'NG'}`);
+      }
+      if (lines.length <= 4) lines.push('- 無顯著差異');
+      $('caseCompareResult').textContent = lines.join('\n');
+    } catch (err) {
+      $('caseCompareResult').textContent = '比較失敗：JSON 格式錯誤、版本不相容，或缺少 snapshot。';
+    }
+  }
+  function buildSlabBaselineReport() {
+    const payload = collectSlabCasePayload();
+    const s = payload.snapshot || {};
+    const lines = [];
+    lines.push('RC Slab Baseline Report');
+    lines.push(`label: ${payload.label || '自訂案例'}`);
+    lines.push(`schema: ${payload.schema}`);
+    lines.push(`exportedAt: ${payload.exportedAt}`);
+    lines.push('');
+    lines.push('[Inputs]');
+    lines.push(`mode = ${payload.mode}`);
+    lines.push(`slabType = ${payload.values.slabType}`);
+    lines.push(`Lx = ${payload.values.Lx} cm`);
+    lines.push(`Ly = ${payload.values.Ly} cm`);
+    lines.push(`h = ${payload.values.h} cm`);
+    lines.push(`supportX = ${payload.values.supportX}`);
+    lines.push(`supportY = ${payload.values.supportY}`);
+    lines.push(`wuManual = ${payload.values.wuManual}`);
+    lines.push(`wuCombo = ${payload.values.wuCombo}`);
+    lines.push(`punchMode = ${payload.values.punchMode}`);
+    if (payload.values.punchMode === 'section-loads') {
+      PUNCH_SECTION_FIELDS.forEach(id => lines.push(`${id} = ${payload.values[id] ?? '—'}`));
+      lines.push(`punchStressRatio = ${fmtCaseVal(s.punchStressRatio)}`);
+    }
+    lines.push('');
+    lines.push('[Snapshot]');
+    lines.push(`method = ${s.methodLabel || '—'}`);
+    lines.push(`wu = ${fmtCaseVal(s.wu)}`);
+    lines.push(`wuSource = ${s.wuSource || '—'}`);
+    lines.push(`hmin = ${fmtCaseVal(s.hmin)}`);
+    lines.push(`VuX = ${fmtCaseVal(s.VuX)}`);
+    lines.push(`VuY = ${fmtCaseVal(s.VuY)}`);
+    lines.push(`phiVcX = ${fmtCaseVal(s.phiVc1)}`);
+    lines.push(`phiVcY = ${fmtCaseVal(s.phiVc1Y)}`);
+    lines.push(`punchVu = ${fmtCaseVal(s.punchVu)}`);
+    lines.push(`punchPhiVc = ${fmtCaseVal(s.punchPhiVc)}`);
+    lines.push(`punchAmp = ${fmtCaseVal(s.punchAmp)}`);
+    lines.push(`allOk = ${s.allOk === true ? 'OK' : s.allOk === false ? 'NG' : '—'}`);
+    const compareText = $('caseCompareResult').textContent.trim();
+    if (compareText && compareText !== '尚未比較案例。') {
+      lines.push('');
+      lines.push('[Comparison Snapshot]');
+      lines.push(compareText);
+    }
+    $('baselineReport').value = lines.join('\n');
+    $('testCaseHint').textContent = '已輸出基準報告，可保存作為後續改版比對基準。';
+  }
+  function updatePunchModeHint() {
+    const mode = $('punchMode')?.value || 'prelim';
+    $('punchSectionInputs').hidden = mode !== 'section-loads';
+    if (mode === 'section-loads') {
+      $('punchModeHint').textContent = '依同一載重組合的 Vu 與雙軸 Msc 核算內柱臨界周界的剪應力。';
+      return;
+    }
+    const colPos = $('colPos')?.value || 'interior';
+    const amp = ({ interior:1.15, edge:1.30, corner:1.50 })[colPos] || 1.15;
+    const colName = ({ interior:'內柱', edge:'邊柱', corner:'角柱' })[colPos] || colPos;
+    const boundaryText = colPos === 'interior'
+      ? '臨界周長採四邊連續。'
+      : colPos === 'edge'
+        ? '臨界周長延伸至一側板邊；未指定自由邊方向時取兩種方向較小 bo。'
+        : '臨界周長延伸至兩側板邊，採二邊連續。';
+    $('punchModeHint').textContent = (mode === 'conservative'
+      ? `目前為保守放大模式：${colName} 採 ${amp.toFixed(2)} 倍 tributary-area 需求剪力作為 Vu；仍未納入 unbalanced moment transfer、活載偏載與不規則柱網之正式分布。`
+      : '目前為初估模式：Vu 直接採 tributary-area 估算，適合作為內柱或規則平版之初步比較；不宜視為正式衝剪檢核。')
+      + ` ${boundaryText}`;
+  }
+
+  // ─── 模式切換 ───────────────────────────────────
+  const SPACING_IDS = ['barSpXBot','barSpYBot','barSpXTop','barSpYTop'];
+  function syncDesignFields() {
+    const isDesign = (currentMode === 'design');
+    SPACING_IDS.forEach(id => {
+      const el = $(id); if (!el) return;
+      el.readOnly = isDesign;
+      el.style.background = isDesign ? 'var(--bg-subtle)' : '';
+      el.style.color = isDesign ? 'var(--hy-slate-700)' : '';
+      el.title = isDesign ? '設計模式：依 Mu 與所選鋼筋號數自動計算所需間距' : '檢核模式：請手動輸入間距';
+    });
+    const fmh = $('flexModeHint'); if (fmh) {
+      fmh.textContent = isDesign ? '設計模式：給號數→反算間距' : '檢核模式：給號數與間距→檢核容量';
+    }
+  }
+  function setSlabMode(mode, options = {}) {
+    currentMode = mode === 'check' ? 'check' : 'design';
+    document.querySelectorAll('.mode-bar__btn').forEach(b => b.classList.toggle('active', b.dataset.mode === currentMode));
+    $('modeHint').textContent = currentMode==='design'
+      ? '設計模式：給定載重與跨距，反算需求並建議鋼筋配置。'
+      : '檢核模式：給定配筋與載重，檢核是否合於規範。';
+    syncDesignFields();
+    if (options.recalculate !== false) calcSlab();
+  }
+  document.querySelectorAll('.mode-bar__btn').forEach(btn => {
+    btn.addEventListener('click', () => setSlabMode(btn.dataset.mode));
+  });
+
+  // ─── 載重模式切換 ───────────────────────────────
+  document.querySelectorAll('.load-mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setLoadMode(btn.dataset.load);
+      scheduleCalc();
+    });
+  });
+
+  // 自重連動
+  function updateSelfWt() {
+    if ($('autoSelfWt')?.checked) {
+      $('dlSelf').value = (num('h') * 0.024).toFixed(3);  // h(cm) × 0.024 tf/m³ = tf/m²
+      $('dlSelf').readOnly = true;
+    } else {
+      $('dlSelf').readOnly = false;
+    }
+  }
+  let slabCalcQueued = false;
+  let slabCalcFrame = null;
+  function scheduleCalc() {
+    if (slabCalcQueued) return;
+    slabCalcQueued = true;
+    slabCalcFrame = requestAnimationFrame(() => {
+      slabCalcFrame = null;
+      slabCalcQueued = false;
+      calcSlab();
+    });
+  }
+  // 明確計算動作先取消尚未執行的自動排程，避免同一次操作重算兩次。
+  function runSlabWorkflowCalculation() {
+    if (slabCalcFrame !== null) cancelAnimationFrame(slabCalcFrame);
+    slabCalcFrame = null;
+    slabCalcQueued = false;
+    calcSlab();
+  }
+
+  $('autoSelfWt').addEventListener('change', () => { updateSelfWt(); scheduleCalc(); });
+  $('llPreset').addEventListener('change', () => {
+    const v = parseFloat($('llPreset').value);
+    if (v > 0) $('llVal').value = v.toFixed(2);
+    scheduleCalc();
+  });
+  bindSlabProjectStorage();
+  $('btnApplyCase').addEventListener('click', () => applySlabTestCase($('testCaseSelect').value));
+  $('btnExportCase').addEventListener('click', exportCurrentSlabCase);
+  $('btnImportCase').addEventListener('click', importSlabCaseFromJson);
+  $('btnCompareCase').addEventListener('click', compareSlabCaseJson);
+  $('btnExportBaseline').addEventListener('click', buildSlabBaselineReport);
+  $('showDetailHelp').addEventListener('change', syncDetailHelp);
+  $('showCaseTools').addEventListener('change', syncAdvancedCaseTools);
+  $('testCaseSelect').addEventListener('change', () => {
+    const tc = SLAB_TEST_CASES[$('testCaseSelect').value];
+    $('testCaseHint').textContent = tc ? `待套用：${tc.label}。${tc.note}` : '可一鍵帶入標準範例，用於自我檢查與改版比對。';
+  });
+  $('punchMode').addEventListener('change', () => { updatePunchModeHint(); scheduleCalc(); });
+  $('colPos').addEventListener('change', () => { updatePunchModeHint(); scheduleCalc(); });
+  function syncVsInputs() {
+    if ($('swInputs')) $('swInputs').style.display = $('swEnable')?.checked ? '' : 'none';
+    if ($('puInputs')) $('puInputs').style.display = $('puEnable')?.checked ? '' : 'none';
+  }
+  $('swEnable')?.addEventListener('change', syncVsInputs);
+  $('puEnable')?.addEventListener('change', syncVsInputs);
+
+  // ─── 規範 6.5 連續板係數 ────────────────────────
+  // 回傳分母 x：M = wu·ℓn²/x
+  function getCoefficients(support) {
+    return SlabEvaluator.getCoefficients(support);
+  }
+  function getSupportName(support) {
+    return ({ simple:'簡支代表跨', oneEnd:'端跨 (一端外端)', bothEnd:'內跨 (兩端連續)', cantilever:'懸臂' })[support] || support;
+  }
+  function getSupportModelNote(support) {
+    if (support === 'simple') return '以單跨簡支條帶代表該方向受力；適用於明確簡支或初步保守比較。';
+    if (support === 'oneEnd') return '以端跨代表該方向條帶；一端視為外端，另一端視為連續支承。';
+    if (support === 'bothEnd') return '以內跨代表該方向條帶；兩端皆視為連續支承，適合規則多跨中間跨之初估。';
+    if (support === 'cantilever') return '以懸臂條帶代表該方向受力；自由端與固定端行為需另外確認局部細節。';
+    return '代表跨模型。';
+  }
+  function sizeEffectLambda(dCm) {
+    return SlabEvaluator.sizeEffectLambda(dCm);
+  }
+  function calcOneWayVcNoShearReinf({ fc, lambda, b, d, rhoW }) {
+    return SlabEvaluator.oneWayShearNoReinf({ fc, lambda, b, d, rhoW, phi: PHI.shear });
+  }
+  function calcPunchCriticalGeometry({ c1, c2, d, colPos }) {
+    if (!(c1 > 0) || !(c2 > 0) || !(d > 0)) {
+      return { bo: 0, areaCm2: 0, formula: '輸入無效', basis: '柱尺寸與有效深度須大於 0。', orientation: '' };
+    }
+    if (colPos === 'edge') {
+      const candidates = [
+        {
+          bo: c1 + 2 * c2 + 2 * d,
+          areaCm2: (c1 + d) * (c2 + d / 2),
+          orientation: '自由邊平行 c1 邊',
+        },
+        {
+          bo: 2 * c1 + c2 + 2 * d,
+          areaCm2: (c1 + d / 2) * (c2 + d),
+          orientation: '自由邊平行 c2 邊',
+        },
+      ].sort((a, b) => (a.bo - b.bo) || (a.areaCm2 - b.areaCm2));
+      return {
+        ...candidates[0],
+        formula: 'bo = min(c1+2c2+2d, 2c1+c2+2d)',
+        basis: `邊柱三邊連續；未指定自由邊方向，依規範取較小周長（${candidates[0].orientation}）。`,
+      };
+    }
+    if (colPos === 'corner') {
+      return {
+        bo: c1 + c2 + d,
+        areaCm2: (c1 + d / 2) * (c2 + d / 2),
+        formula: 'bo = c1+c2+d',
+        basis: '角柱二邊連續；臨界周長延伸至兩側板邊緣。',
+        orientation: '兩側自由邊',
+      };
+    }
+    return {
+      bo: 2 * (c1 + c2 + 2 * d),
+      areaCm2: (c1 + d) * (c2 + d),
+      formula: 'bo = 2(c1+c2+2d)',
+      basis: '內柱四邊連續臨界斷面。',
+      orientation: '四邊連續',
+    };
+  }
+  function calcPunchVcNoShearReinf({ fc, lambda, d, bo, beta_c, alpha_s }) {
+    const lambdaS = sizeEffectLambda(d);
+    const rootFc = Math.min(Math.sqrt(fc), 26.5); // §22.6.3.1 (kgf/cm²)
+    const vc = Math.min(1.06, 0.53 * (1 + 2 / beta_c), 0.265 * (alpha_s * d / bo + 2)) * lambdaS * lambda * rootFc;
+    return { lambdaS, vc, rootFc };
+  }
+  function readPunchSectionLoads({ stype, colPos, puOn }) {
+    const source = $('punchLoadSource').value.trim();
+    const netShearTf = $('punchNetVu').valueAsNumber;
+    const mxTfm = $('punchMscX').valueAsNumber;
+    const myTfm = $('punchMscY').valueAsNumber;
+    const reason = stype !== 'flat' || colPos !== 'interior' || puOn
+      ? '此模式限等厚無梁板內柱且無衝剪補強。'
+      : !$('punchSectionConfirmed').checked
+        ? '請核對內柱適用條件與局部軸向。'
+        : !source || ![netShearTf, mxTfm, myTfm].every(Number.isFinite) || netShearTf < 0
+          ? '請填來源與組合、非負淨 Vu 及雙軸有號 Msc。'
+          : '';
+    return { source, netShearTf, mxTfm, myTfm, reason };
+  }
+  function readSlabTransferEvidence(c1, c2, h, d) {
+    if (!PUNCH_TRANSFER_FIELDS.some(id => $(id).value.trim() || $(id).validity.badInput)) return null;
+    const distances = {
+      xMinus:$('punchEdgeXM').valueAsNumber, xPlus:$('punchEdgeXP').valueAsNumber,
+      yMinus:$('punchEdgeYM').valueAsNumber, yPlus:$('punchEdgeYP').valueAsNumber,
+    };
+    return {
+      hasEdgeInputs:['punchEdgeXM', 'punchEdgeXP', 'punchEdgeYM', 'punchEdgeYP'].some(id => $(id).value || $(id).validity.badInput),
+      distances,
+      geometry:SlabEvaluator.slabTransferGeometry({ c1, c2, h, d, ...distances }),
+      source:$('punchTransferSource').value.trim(),
+      x:{ face:$('punchFaceX').value, available:$('punchTransferX').valueAsNumber },
+      y:{ face:$('punchFaceY').value, available:$('punchTransferY').valueAsNumber },
+    };
+  }
+  function slabTransferPerimeterNote(geometry) {
+    return `四邊候選 ${geometry.closed.toFixed(2)} cm，${geometry.shortest.type}候選 ${geometry.shortest.bo.toFixed(2)} cm。請依板緣重核周界與彎矩分配。`;
+  }
+  function slabTransferGeometryText(evidence) {
+    const { geometry, distances: { xMinus, xPlus, yMinus, yPlus } } = evidence;
+    if (!geometry) return '請補齊四個非負柱面至板緣距離（cm）。';
+    return `柱面至板緣 X−/X+ ${xMinus}/${xPlus} cm，Y−/Y+ ${yMinus}/${yPlus} cm；有效板寬 X ${geometry.widthX.toFixed(2)} cm、Y ${geometry.widthY.toFixed(2)} cm。`;
+  }
+  function slabTransferAxisText(axis, result) {
+    if (result.demand === 0) return `${axis} 軸無彎矩傳遞需求。`;
+    const face = ({ top:'頂面', bottom:'底面' })[result.face] || '待填';
+    const capacity = result.capacity === null ? '待填' : `${result.capacity.toFixed(3)} tf·m`;
+    const status = result.ok === true ? '通過' : result.ok === false ? '不足' : '待補';
+    return `${axis} 軸 γf Msc = ${result.moment.toFixed(3)} tf·m，需求 ${result.demand.toFixed(3)} tf·m，受拉面 ${face}，φMn ${capacity}（${status}）。`;
+  }
+  function slabTransferResultText(evidence, check) {
+    const lines = [slabTransferGeometryText(evidence)];
+    if (check) lines.push(slabTransferAxisText('X', check.x), slabTransferAxisText('Y', check.y));
+    else lines.push('撓曲傳遞待確認，請先完成適用的臨界斷面及同組合內力核對。');
+    lines.push(evidence.source ? `強度、配置與錨定來源：${evidence.source}` : '請補強度、配置與錨定來源。');
+    return lines;
+  }
+  function slabPunchingSnapshot(punch) {
+    const { sectionCheck } = punch;
+    return { mode: punch.punchMode, dCm: punch.dPunch, boCm: punch.bo,
+      vuTf: punch.VuPunch, phiVcTf: punch.phiVc2, ratio: sectionCheck?.ratio ?? null, ok: punch.ok,
+      ...(punch.transferEvidence ? { transfer: punch.transferCheck, transferGeometry: punch.transferEvidence.geometry } : {}) };
+  }
+  // === 單向板剪力鋼筋 Vs (規範 22.5) — 選用 ===
+  // 板條帶 b=100cm；Av = (b/st)·nLeg·Ab (一向間距 s 內、橫向間距 st、每組 nLeg 肢)
+  function calcOneWayVs({ fc, b, d, fyt, Ab, nLeg, s, st }) {
+    if (!(s > 0) || !(st > 0) || !(Ab > 0) || !(d > 0) || !(fyt > 0)) {
+      return { Vs: 0, VsMax: 0, Av: 0, sMax: 0, sOk: false, vsMaxOk: false, valid: false };
+    }
+    const Av = (b / st) * nLeg * Ab;                       // cm² (b=100cm 寬內)
+    const Vs = Av * fyt * d / s / 1000;                    // tf/m
+    const VsMax = 2.12 * Math.sqrt(fc) * b * d / 1000;     // tf/m，Vs 上限 (規範 22.5.1.2)
+    const sThresh = 1.06 * Math.sqrt(fc) * b * d / 1000;   // 超過則間距上限減半 (22.5.10.5.5)
+    const sMax = (Vs > sThresh) ? Math.min(d / 4, 30) : Math.min(d / 2, 60);
+    return { Av, Vs, VsMax, sThresh, sMax, vsMaxOk: Vs <= VsMax + 1e-9, sOk: s <= sMax + 1e-9, valid: true };
+  }
+  // === 雙向衝剪鋼筋 Vs (規範 22.6) — 選用 ===
+  // type: 'stirrup'(閉合箍) | 'stud'(剪力釘)；Av_line = nLeg·Ab (一周長線上剪力鋼筋面積)
+  function calcPunchVs({ type, fc, lambda, lambdaS, d, bo, fyt, Ab, nLeg, s }) {
+    const isStud = type === 'stud';
+    const vc = (isStud ? 0.79 : 0.53) * lambdaS * lambda * Math.min(Math.sqrt(fc), 26.5);  // 折減後混凝土項 (22.6.3.1、22.6.6.2/.3)
+    const vnMax = (isStud ? 2.12 : 1.59) * lambda * Math.sqrt(fc);          // vn 上限 (22.6.6.3)
+    const sMax = (isStud ? 0.75 : 0.5) * d;                                 // 徑向間距上限 (8.7.7)
+    if (!(s > 0) || !(Ab > 0) || !(bo > 0) || !(d > 0) || !(fyt > 0)) {
+      return { type, vc, vs: 0, vnRaw: vc, vn: vc, vnMax, sMax, AvLine: 0, phiVn: 0, vnMaxOk: true, sOk: false, valid: false };
+    }
+    const AvLine = nLeg * Ab;
+    const vs = AvLine * fyt / (bo * s);
+    const vnRaw = vc + vs;
+    const vn = Math.min(vnRaw, vnMax);
+    const phiVn = PHI.shear * vn * bo * d / 1000;                           // tf
+    return { type, vc, vs, vnRaw, vn, vnMax, sMax, AvLine, phiVn, vnMaxOk: vnRaw <= vnMax + 1e-9, sOk: s <= sMax + 1e-9, valid: true };
+  }
+  function describePunchReinforcement({ capacity, demand, depth, barDiameter, legCount, fyt }) {
+    const complete = capacity.valid && Number.isFinite(barDiameter)
+      && Number.isInteger(legCount) && legCount > 0 && Number.isFinite(fyt) && fyt > 0;
+    const notes = [complete
+      ? (capacity.phiVn >= demand ? '柱旁試算強度達需求。' : '柱旁試算強度低於需求。')
+      : '柱旁試算輸入待補，請核對筋徑、有效肢數、fyt 與間距。'];
+    if (capacity.type === 'stud') {
+      notes.push('剪力釘的強度、間距及錨定須核對專案採用依據。');
+    } else if (Number.isFinite(barDiameter)) {
+      const minimumDepth = Math.max(15, 16 * barDiameter);
+      if (depth < minimumDepth) {
+        notes.push(`閉合箍筋的有效深度 ${depth.toFixed(3)} cm 小於規範下限 ${minimumDepth.toFixed(3)} cm（22.6.7.1）。`);
+      }
+      if (capacity.valid && !capacity.sOk) {
+        notes.push(`徑向間距超過 d/2 上限 ${capacity.sMax.toFixed(3)} cm（表 8.7.6.3）。`);
+      }
+    }
+    notes.push('外側臨界周界待核（22.6.4.2）。請核對首排位置、逐肢配置及錨定，並驗算最外圈外 d/2 的剪應力。');
+    return notes.join(' ');
+  }
+  function renderSupportSketch(targetId, support, axisLabel) {
+    const left = (support === 'simple' || support === 'cantilever') ? 'pin' : 'cont';
+    const right = (support === 'simple') ? 'pin' : (support === 'cantilever' ? 'free' : 'cont');
+    const W = 260, H = 72, y = 28, x1 = 28, x2 = 220;
+    const drawSupport = (x, type) => {
+      if (type === 'pin') return `
+        <polygon points="${x},${y+10} ${x-10},${y+24} ${x+10},${y+24}" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
+        <line x1="${x-16}" y1="${y+28}" x2="${x+16}" y2="${y+28}" stroke="#64748b" stroke-width="1.2"/>`;
+      if (type === 'cont') return `
+        <rect x="${x-7}" y="${y+6}" width="14" height="20" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
+        <line x1="${x-16}" y1="${y+28}" x2="${x+16}" y2="${y+28}" stroke="#64748b" stroke-width="1.2"/>`;
+      return `
+        <line x1="${x}" y1="${y-8}" x2="${x}" y2="${y+14}" stroke="#94a3b8" stroke-dasharray="4,3" stroke-width="1.2"/>
+        <text x="${x}" y="${y+30}" text-anchor="middle" fill="#64748b" font-size="10">free</text>`;
+    };
+    const beamEndX = (support === 'cantilever') ? x1 : x1;
+    const beamEndY = x2;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px; font:11px sans-serif;">
+      <text x="${W/2}" y="12" text-anchor="middle" fill="#1a3d5c" font-weight="700">${axisLabel} 方向代表跨</text>
+      <line x1="${beamEndX}" y1="${y}" x2="${beamEndY}" y2="${y}" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>
+      ${drawSupport(x1, left)}
+      ${drawSupport(x2, right)}
+      <text x="${(x1+x2)/2}" y="${y-8}" text-anchor="middle" fill="#475569">representative span</text>
+    </svg>`;
+    const el = $(targetId);
+    if (el) el.innerHTML = svg;
+  }
+
+  // ─── 斷面示意圖 (1 m 寬條帶，沿 Y 向觀察) ─────────
+  // 約定：圖面 y 軸向下為「板厚向下」(0 = 頂面)
+  // 短向 X 為外層 → 底層位於底面、頂層位於頂面之最外側
+  // 長向 Y 為內層 → 緊鄰 X 向之內側
+  function renderSlabSection(o) {
+    const W_cm = 100;
+    const padL = 70, padR = 220, padT = 36, padB = 50;   // 右側留 220 給圖例
+    const scaleX = 5.0;
+    const scaleY = Math.max(8, Math.min(16, 220 / Math.max(o.h, 8)));
+    const slabW = W_cm * scaleX;
+    const slabH = o.h * scaleY;
+    const W = slabW + padL + padR;
+    const H = slabH + padT + padB;
+
+    const x0 = padL, y0 = padT;
+    const x1 = x0 + slabW, y1 = y0 + slabH;
+    const xCm = cm => x0 + cm * scaleX;
+    const yCm = cm => y0 + cm * scaleY;     // 0 = 頂面
+
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px; font:11px sans-serif;">`;
+
+    // 混凝土斷面
+    svg += `<rect x="${x0}" y="${y0}" width="${slabW}" height="${slabH}" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>`;
+    // 保護層虛線
+    svg += `<line x1="${x0}" y1="${yCm(o.cover)}" x2="${x1}" y2="${yCm(o.cover)}" stroke="#94a3b8" stroke-dasharray="3,3"/>`;
+    svg += `<line x1="${x0}" y1="${yCm(o.h - o.cover)}" x2="${x1}" y2="${yCm(o.h - o.cover)}" stroke="#94a3b8" stroke-dasharray="3,3"/>`;
+
+    function drawXBars(yDepthCm, db, sp, color) {
+      if (sp <= 0) return;
+      const yPx = yCm(yDepthCm);
+      const r = Math.max(2.5, (db/2) * scaleX);
+      const start = o.cover + db/2;
+      const n = Math.max(1, Math.floor((W_cm - 2*start) / sp) + 1);
+      for (let i = 0; i < n; i++) {
+        const cx = xCm(start + i*sp);
+        if (cx > x1 - 1) break;
+        svg += `<circle cx="${cx}" cy="${yPx}" r="${r}" fill="${color}" stroke="#0f172a" stroke-width="0.6"/>`;
+      }
+    }
+    function drawYBand(yDepthCm, db, color) {
+      const yPx = yCm(yDepthCm);
+      const t = Math.max(2, db * scaleX * 0.9);
+      svg += `<rect x="${x0+2}" y="${yPx - t/2}" width="${slabW - 4}" height="${t}" fill="${color}" opacity="0.55" stroke="#0f172a" stroke-width="0.5"/>`;
+    }
+
+    // 底層 (位於底面 — 距頂面 = h - cover - ...)
+    const yX_bot = o.h - o.cover - o.dbXBot/2;
+    const yY_bot = o.h - o.cover - o.dbXBot - o.dbYBot/2;
+    drawYBand(yY_bot, o.dbYBot, '#15803d');
+    drawXBars(yX_bot, o.dbXBot, o.spXBot, '#1d4ed8');
+
+    // 頂層 (位於頂面 — 距頂面 = cover + ...)
+    if (o.isThick) {
+      const yX_top = o.cover + o.dbXTop/2;
+      const yY_top = o.cover + o.dbXTop + o.dbYTop/2;
+      drawYBand(yY_top, o.dbYTop, '#15803d');
+      drawXBars(yX_top, o.dbXTop, o.spXTop, '#1d4ed8');
+    }
+
+    // 標註：板厚 h
+    svg += `<line x1="${x0 - 12}" y1="${y0}" x2="${x0 - 12}" y2="${y1}" stroke="#0f172a" stroke-width="1"/>`;
+    svg += `<line x1="${x0 - 16}" y1="${y0}" x2="${x0 - 8}" y2="${y0}" stroke="#0f172a"/>`;
+    svg += `<line x1="${x0 - 16}" y1="${y1}" x2="${x0 - 8}" y2="${y1}" stroke="#0f172a"/>`;
+    svg += `<text x="${x0 - 18}" y="${(y0+y1)/2 + 4}" text-anchor="end" font-weight="700">h=${o.h}</text>`;
+    // 1 m 寬度標註
+    svg += `<line x1="${x0}" y1="${y1 + 14}" x2="${x1}" y2="${y1 + 14}" stroke="#0f172a"/>`;
+    svg += `<line x1="${x0}" y1="${y1 + 10}" x2="${x0}" y2="${y1 + 18}" stroke="#0f172a"/>`;
+    svg += `<line x1="${x1}" y1="${y1 + 10}" x2="${x1}" y2="${y1 + 18}" stroke="#0f172a"/>`;
+    svg += `<text x="${(x0+x1)/2}" y="${y1 + 30}" text-anchor="middle" font-weight="700">1 m 寬條帶</text>`;
+
+    // 標題
+    svg += `<text x="${x0}" y="${y0 - 14}" font-weight="700" fill="#0f172a">斷面示意 (沿 Y 向觀察)</text>`;
+    svg += `<text x="${x0}" y="${y0 - 2}" fill="#475569" font-size="10">藍 ● = X 向 (短向) 筋斷面　綠 ▬ = Y 向 (長向) 筋沿斷面延伸</text>`;
+
+    // ─── 右側圖例 (避免標籤被遮蔽) ────────────────
+    const lx = x1 + 22;
+    let ly = y0;
+    const lh = 16;
+    function legendLine(color, shape, text, bold) {
+      if (shape === 'circle') {
+        svg += `<circle cx="${lx + 6}" cy="${ly + 4}" r="4" fill="${color}" stroke="#0f172a" stroke-width="0.6"/>`;
+      } else if (shape === 'band') {
+        svg += `<rect x="${lx}" y="${ly + 1}" width="14" height="6" fill="${color}" opacity="0.55" stroke="#0f172a" stroke-width="0.5"/>`;
+      }
+      svg += `<text x="${lx + 20}" y="${ly + 8}" fill="#0f172a" ${bold?'font-weight="700"':''}>${text}</text>`;
+      ly += lh;
+    }
+    function legendHeader(text) {
+      svg += `<text x="${lx}" y="${ly + 8}" font-weight="700" fill="#1a3d5c">${text}</text>`;
+      ly += lh;
+    }
+    if (o.isThick) {
+      legendHeader('頂層 (承 −M)');
+      legendLine('#1d4ed8','circle',`X (短向)　${o.barNoXTop} @ ${o.spXTop} cm`);
+      legendLine('#15803d','band',  `Y (長向)　${o.barNoYTop} @ ${o.spYTop} cm`);
+      ly += 4;
+      legendHeader('底層 (承 +M)');
+      legendLine('#1d4ed8','circle',`X (短向)　${o.barNoXBot} @ ${o.spXBot} cm`);
+      legendLine('#15803d','band',  `Y (長向)　${o.barNoYBot} @ ${o.spYBot} cm`);
+    } else {
+      legendHeader('單層 (兩向)');
+      legendLine('#1d4ed8','circle',`X (短向)　${o.barNoXBot} @ ${o.spXBot} cm`);
+      legendLine('#15803d','band',  `Y (長向)　${o.barNoYBot} @ ${o.spYBot} cm`);
+    }
+
+    svg += `</svg>`;
+    document.getElementById('sectionSVG').innerHTML = svg;
+  }
+
+  // ─── 主計算 ────────────────────────────────────
+  function calcSlab() {
+    markAllResultsPending();
+    $('punchSectionResult').hidden = true;
+    $('punchTransferResult').hidden = true;
+    updateSelfWt();
+
+    // — A. 幾何
+    const Lx = num('Lx'), Ly = num('Ly');
+    const h = num('h'), cover = num('cover'), fc = num('fc'), fy = num('fy');
+    const supX = $('supportX').value, supY = $('supportY').value;
+    let stype = $('slabType').value;
+    const ratio = (Lx > 0) ? Ly / Lx : 0;
+
+    // 自動判別
+    if (stype === 'auto') stype = (ratio > 2) ? 'one' : 'two';
+    const isOneWay = (stype === 'one');
+    const isFlat = (stype === 'flat' || stype === 'flatDrop');
+
+    // 比例顯示
+    $('ratioInfo').textContent = `Ly/Lx = ${ratio.toFixed(2)}` + (ratio > 2 ? '  (>2 → 單向)' : '  (≤2 → 雙向)');
+    const tag = $('ratioTag');
+    tag.textContent = isOneWay ? '單向' : '雙向';
+    tag.className = 'ratio-tag ' + (isOneWay ? 'ratio-one' : 'ratio-two');
+
+    // — B. 載重 → wu
+    let wu = 0, wuFormula = '', wuSource = '', dl_val = NaN, ll_val = NaN;
+    let wuManual = num('wuManual'), wuDlll = NaN, wuCombo = num('wuCombo');
+    const rigorousDL = !!$('rigorousDL')?.checked && (loadMode === 'dlll');
+    if (loadMode === 'simple') {
+      wu = wuManual;
+      wuSource = 'manual';
+      wuFormula = `wu_manual = ${wu.toFixed(3)} tf/m²`;
+    } else if (loadMode === 'dlll') {
+      dl_val = num('dlSelf') + num('dlSDL');
+      ll_val = num('llVal');
+      wuDlll = 1.2 * dl_val + 1.6 * ll_val;
+      wu = wuDlll;
+      wuSource = 'dlll';
+      wuFormula = `wu_dlll = 1.2×${dl_val.toFixed(3)} + 1.6×${ll_val.toFixed(3)} = ${wu.toFixed(3)} tf/m²`;
+      $('dlllSummary').textContent = wuFormula;
+    } else { // combo
+      wu = wuCombo;
+      wuSource = 'combo';
+      wuFormula = `wu_combo = ${wu.toFixed(3)} tf/m² (由載重組合產生器提供)`;
+    }
+    $('wuSourceSummary').textContent =
+      `分析採用 wu_used = ${wu.toFixed(3)} tf/m²　|　來源：`
+      + (wuSource === 'manual' ? '手動輸入 wu_manual'
+         : wuSource === 'dlll' ? 'DL + LL 計算值 wu_dlll'
+         : '完整載重組合結果 wu_combo');
+    setResult('r-wu', wu, 'tf/m²', 3);
+
+    // — 板厚最小值 (規範 9.3.1.1 / 8.3.1.1 / 8.3.1.2)
+    // 條件式 UI：α_fm 僅有梁雙向板可見；panelPos 僅無梁版可見
+    $('alphaFmGroup').style.display = (stype === 'two') ? '' : 'none';
+    $('panelPosGroup').style.display = (isFlat) ? '' : 'none';
+
+    const edgeType = stype === 'two' ? $('slabEdgeType').value : '';
+    const edgeAlpha = edgeType === 'discontinuous' ? parseFloat($('slabEdgeAlpha').value) : NaN;
+    const edgeAlphaValid = Number.isFinite(edgeAlpha) && edgeAlpha >= 0;
+    const edgePending = stype === 'two' && (!edgeType || (edgeType === 'discontinuous' && !edgeAlphaValid));
+    $('slabEdgeGroup').hidden = stype !== 'two';
+    $('slabEdgeGroup').style.display = stype === 'two' ? '' : 'none';
+    $('slabEdgeAlphaGroup').hidden = edgeType !== 'discontinuous';
+    const supW = num('supW') || 0;                              // 支承寬 c (cm)
+    const lnX_cm = Math.max(Lx - supW, 0);                      // 短向淨跨 (cm)
+    const lnY_cm = Math.max(Ly - supW, 0);                      // 長向淨跨 (cm)
+    const hminResult = SlabEvaluator.minimumThickness({
+      stype, Lx, Ly, fy, supW, supportX: supX,
+      alphaFm: num('alphaFm'), panelPos: $('panelPos').value, edgeType, edgeAlpha,
+    });
+    const hmin = hminResult.hmin;
+    const hminFormula = hminResult.formula;
+    const hminRef = hminResult.reference;
+    const edgeNote = !edgeType ? '板緣條件待確認，顯示未考慮板緣加厚的基準板厚。'
+      : edgeType === 'continuous' ? '已確認無不連續板緣。'
+      : !edgeAlphaValid ? '請輸入不連續板緣的最低 α_f。缺值時僅顯示基準板厚。'
+      : hminResult.edgeIncrease ? '依 8.3.1.2.1 加厚。'
+      : num('alphaFm') <= 0.2 ? 'α_fm ≤ 0.2，沿用表 8.3.1.1 外格板無邊梁路徑。'
+      : '不連續板緣的最低 α_f ≥ 0.8，採表列板厚。';
+    $('slabEdgeNote').textContent = stype === 'two' ? edgeNote : '';
+    // 暴露給計算書使用
+    window.__slab_hmin = { hmin, hminFormula, hminRef };
+    setResult('r-hmin', hmin, 'cm', 1);
+    setResult('r-h', h, 'cm', 1);
+    setCheck('c-h', edgePending ? null : h >= hmin,
+      edgePending ? '板緣待確認' : `${h.toFixed(1)} / ${hmin.toFixed(1)}`);
+
+    // — 層數判定 (薄 / 厚)
+    const layerMode = $('layerMode').value;
+    // 工具預設：實務上常以 h ≤ 12 cm 採單層；h > 12 cm 則預設雙層 (頂+底)
+    const isThick = (layerMode === 'auto') ? (h > 12) : (layerMode === 'thick');
+    $('topLayerWrap').style.display = isThick ? '' : 'none';
+    $('botLayerTitle').textContent = isThick
+      ? '底層鋼筋 (承 +M 中跨底)'
+      : '單層鋼筋 (兩向)';
+    const lTag = $('layerTag');
+    lTag.textContent = isThick ? '雙層' : '單層';
+    lTag.className = 'ratio-tag ' + (isThick ? 'ratio-two' : 'ratio-one');
+    $('layerInfo').textContent = (layerMode === 'auto')
+      ? `h = ${h} cm ${isThick ? '> 12 → 雙層 (預設)' : '≤ 12 → 單層'}`
+      : (isThick ? '厚板：頂層 + 底層，各兩向' : '薄板：單層兩向');
+
+    // — d (有效深) 短向在外層、長向在內層
+    const b = 100;
+    const barNoXBot = $('barNoXBot').value, barNoYBot = $('barNoYBot').value;
+    const barNoXTop = isThick ? $('barNoXTop').value : barNoXBot;
+    const barNoYTop = isThick ? $('barNoYTop').value : barNoYBot;
+    const dbXBot = REBAR_TABLE[barNoXBot].db, dbYBot = REBAR_TABLE[barNoYBot].db;
+    const dbXTop = REBAR_TABLE[barNoXTop].db, dbYTop = REBAR_TABLE[barNoYTop].db;
+    // 短向(X)外層、長向(Y)內層；頂層與底層相同疊放原則
+    const dXBot = h - cover - dbXBot/2;
+    const dYBot = h - cover - dbXBot - dbYBot/2;
+    const dXTop = h - cover - dbXTop/2;
+    const dYTop = h - cover - dbXTop - dbYTop/2;
+    // 舊變數名相容 (剪力用短向外層深度)
+    const dX = dXBot, dY = dYBot;
+
+    // — C. 內力分析
+    const moments = [];
+
+    // 各 support 類型的代號 → 中文 (用於說明)
+    const SUP_NAME = { simple:'簡支代表跨', oneEnd:'端跨 (一端外端)', bothEnd:'內跨 (兩端連續)', cantilever:'懸臂' };
+    const SHEAR_COEF_TEXT = { simple:'1/2', oneEnd:'1.15/2', bothEnd:'1/2', cantilever:'1' };
+    const stripAnalysis = SlabEvaluator.analyzeStripMoments({
+      stype: isOneWay ? 'one' : 'two', Lx, Ly, wu, supportX: supX, supportY: supY,
+    });
+    let methodRef = '';
+    if (isOneWay) {
+      // 單向板：以短向 (Lx) 為主向；採規範 6.5.2 連續板係數法
+      methodRef = `規範 6.5.2 連續板/梁係數法 (一向板)`;
+      const lnX = stripAnalysis.lnX;
+      const cf = getCoefficients(supX);
+      const VuLine = stripAnalysis.VuX;
+      const wuT = wu;   // tf/m²
+      if (isFinite(cf.pos)) {
+        const Mpos = stripAnalysis.Xpos;
+        moments.push({
+          dir:'X', loc:'+M (中跨底)', coef:`wu·ℓn²/${cf.pos}`, M: Mpos, V: 0,
+          ref: `${methodRef} — 支承=${SUP_NAME[supX]} → +M 係數 1/${cf.pos}`,
+          step: `wu × ℓn² / ${cf.pos} = ${wuT.toFixed(3)} × ${lnX.toFixed(2)}² / ${cf.pos} = ${Mpos.toFixed(3)} tf·m/m`
+        });
+      }
+      if (isFinite(cf.neg)) {
+        const Mneg = stripAnalysis.Xneg;
+        moments.push({
+          dir:'X', loc:'−M (連續端頂)', coef:`wu·ℓn²/${cf.neg}`, M: Mneg, V: 0,
+          ref: `${methodRef} — 支承=${SUP_NAME[supX]} → −M 係數 1/${cf.neg}`,
+          step: `wu × ℓn² / ${cf.neg} = ${wuT.toFixed(3)} × ${lnX.toFixed(2)}² / ${cf.neg} = ${Mneg.toFixed(3)} tf·m/m`,
+          note: `(連續端負彎矩 |−M| 通常 > 中跨正彎矩 +M，因支承拘束轉角而集中彎曲，並非地震引致；故頂層筋承擔之彎矩較大。)`
+        });
+      }
+      moments.push({
+        dir:'X', loc:'剪力 V (d 處)', coef:`${SHEAR_COEF_TEXT[supX] || '1/2'}·wu·ℓn`, M: 0, V: VuLine,
+        ref: '規範 6.5.4 剪力係數 (內跨/簡支 1/2、端跨第一內支承 1.15/2、懸臂 1)',
+        step: `Vu = ${SHEAR_COEF_TEXT[supX] || '1/2'} × wu × ℓn = ${stripAnalysis.shearFactorX.toFixed(3)} × ${wuT.toFixed(3)} × ${lnX.toFixed(2)} = ${VuLine.toFixed(3)} tf/m`
+      });
+      moments.push({ dir:'Y', loc:'長向 (僅溫度收縮筋)', coef:'—', M: 0, V: 0,
+        ref:'長短向比 > 2 → 長向不分擔撓曲，僅配溫度收縮筋' });
+    } else {
+      // 雙向板：簡化二向條帶法 (Rankine-Grashof 載重分配 + 規範 6.5 連續板係數)
+      // ─ 載重分配：依勁度比 (1/ℓ⁴) 將 wu 分配到短向 (X)、長向 (Y) 兩組獨立連續板
+      // ─ 各方向再依規範 6.5 之 +M、−M、V 係數計算 per-meter 內力
+      // 物理意義：短向勁度大 (跨距小)，分配到較大載重，故 Mx > My，符合雙向板實際行為
+      methodRef = `簡化二向條帶法 (Rankine-Grashof 載重分配 + 規範 6.5 連續板係數)`;
+      const lnX = stripAnalysis.lnX, lnY = stripAnalysis.lnY;
+      const m_ratio = stripAnalysis.mRatio;            // ≤ 1
+      const alphaX = stripAnalysis.alphaX;             // 短向載重分配
+      const alphaY = stripAnalysis.alphaY;             // 長向載重分配
+      const wuX = wu * alphaX;                        // 短向 strip 載重
+      const wuY = wu * alphaY;                        // 長向 strip 載重
+      const cfX = getCoefficients(supX);
+      const cfY = getCoefficients(supY);
+      const wuT = wu;
+
+      // 嚴謹模式：分量
+      const dlX = rigorousDL ? dl_val * alphaX : NaN;
+      const llX = rigorousDL ? ll_val * alphaX : NaN;
+      const dlY = rigorousDL ? dl_val * alphaY : NaN;
+      const llY = rigorousDL ? ll_val * alphaY : NaN;
+
+      const distInfoX = `α_x = ℓny⁴/(ℓnx⁴+ℓny⁴) = ${lnY.toFixed(2)}⁴/(${lnX.toFixed(2)}⁴+${lnY.toFixed(2)}⁴) = ${alphaX.toFixed(3)}`;
+      const distInfoY = `α_y = ℓnx⁴/(ℓnx⁴+ℓny⁴) = ${lnX.toFixed(2)}⁴/(${lnX.toFixed(2)}⁴+${lnY.toFixed(2)}⁴) = ${alphaY.toFixed(3)}`;
+
+      // 共用步驟產生器
+      const buildStep = (alpha, dlPart, llPart, ln, cfDiv, label, dirAxis) => {
+        const wuStrip = wu * alpha;
+        const Mu = SlabEvaluator.stripMoment({ wu, alpha, spanM: ln, coefficient: cfDiv });
+        let s = `wu(${dirAxis}) = α·wu = ${alpha.toFixed(3)}×${wu.toFixed(3)} = ${wuStrip.toFixed(3)} tf/m²`
+              + `\n  ${label} = wu(${dirAxis})·ℓn²/${cfDiv} = ${wuStrip.toFixed(3)}×${ln.toFixed(2)}²/${cfDiv} = ${Mu.toFixed(3)} tf·m/m`;
+        if (rigorousDL && isFinite(dlPart) && isFinite(llPart)) {
+          const Mdl = 1.2 * dlPart * ln * ln / cfDiv;
+          const Mll = 1.6 * llPart * ln * ln / cfDiv;
+          s += `\n  ── 嚴謹分項：`
+             + `\n    DL 貢獻 = α·1.2D·ℓn²/${cfDiv} = ${alpha.toFixed(3)}×1.2×${dl_val.toFixed(3)}×${ln.toFixed(2)}²/${cfDiv} = ${Mdl.toFixed(3)} tf·m/m`
+             + `\n    LL 貢獻 = α·1.6L·ℓn²/${cfDiv} = ${alpha.toFixed(3)}×1.6×${ll_val.toFixed(3)}×${ln.toFixed(2)}²/${cfDiv} = ${Mll.toFixed(3)} tf·m/m`
+             + `\n    合計 = ${(Mdl+Mll).toFixed(3)} tf·m/m`;
+        }
+        return { Mu, step: s };
+      };
+
+      // 短向 (X)
+      if (isFinite(cfX.pos)) {
+        const r = buildStep(alphaX, dlX, llX, lnX, cfX.pos, '+M', 'X');
+        moments.push({
+          dir:'X (短)', loc:'+M (中跨底)', coef:`α_x·wu·ℓnx²/${cfX.pos}`, M:r.Mu, V:0,
+          ref: `${methodRef} — X 支承=${SUP_NAME[supX]}; ${distInfoX}; +M 係數 1/${cfX.pos}`,
+          step: r.step
+        });
+      }
+      if (isFinite(cfX.neg)) {
+        const r = buildStep(alphaX, dlX, llX, lnX, cfX.neg, '−M', 'X');
+        moments.push({
+          dir:'X (短)', loc:'−M (連續端頂)', coef:`α_x·wu·ℓnx²/${cfX.neg}`, M:r.Mu, V:0,
+          ref: `${methodRef} — X 支承=${SUP_NAME[supX]}; ${distInfoX}; −M 係數 1/${cfX.neg}`,
+          step: r.step,
+          note: '連續端 |−M| 通常 > 中跨 +M，因支承拘束轉角而集中彎曲；純為重力連續性結果，與地震無關。'
+        });
+      }
+      // 長向 (Y)
+      if (isFinite(cfY.pos)) {
+        const r = buildStep(alphaY, dlY, llY, lnY, cfY.pos, '+M', 'Y');
+        moments.push({
+          dir:'Y (長)', loc:'+M (中跨底)', coef:`α_y·wu·ℓny²/${cfY.pos}`, M:r.Mu, V:0,
+          ref: `${methodRef} — Y 支承=${SUP_NAME[supY]}; ${distInfoY}; +M 係數 1/${cfY.pos}`,
+          step: r.step
+        });
+      }
+      if (isFinite(cfY.neg)) {
+        const r = buildStep(alphaY, dlY, llY, lnY, cfY.neg, '−M', 'Y');
+        moments.push({
+          dir:'Y (長)', loc:'−M (連續端頂)', coef:`α_y·wu·ℓny²/${cfY.neg}`, M:r.Mu, V:0,
+          ref: `${methodRef} — Y 支承=${SUP_NAME[supY]}; ${distInfoY}; −M 係數 1/${cfY.neg}`,
+          step: r.step
+        });
+      }
+      // 剪力：每方向以該向 strip 自身分配後之 wu 計算
+      const VuX = stripAnalysis.VuX;       // tf/m
+      const VuY = stripAnalysis.VuY;
+      moments.push({
+        dir:'X (短)', loc:'剪力 V', coef:`${SHEAR_COEF_TEXT[supX] || '1/2'}·α_x·wu·ℓnx`, M:0, V:VuX,
+        ref:'規範 6.5.4 剪力係數 (短向 strip)',
+        step:`Vu_x = ${stripAnalysis.shearFactorX.toFixed(3)}·α_x·wu·ℓnx = ${stripAnalysis.shearFactorX.toFixed(3)}×${alphaX.toFixed(3)}×${wu.toFixed(3)}×${lnX.toFixed(2)} = ${VuX.toFixed(3)} tf/m`
+      });
+      moments.push({
+        dir:'Y (長)', loc:'剪力 V', coef:`${SHEAR_COEF_TEXT[supY] || '1/2'}·α_y·wu·ℓny`, M:0, V:VuY,
+        ref:'規範 6.5.4 剪力係數 (長向 strip)',
+        step:`Vu_y = ${stripAnalysis.shearFactorY.toFixed(3)}·α_y·wu·ℓny = ${stripAnalysis.shearFactorY.toFixed(3)}×${alphaY.toFixed(3)}×${wu.toFixed(3)}×${lnY.toFixed(2)} = ${VuY.toFixed(3)} tf/m`
+      });
+      // 暴露給後續：剪力檢核仍使用 VuX/VuY
+      window.__slab_alphaX = alphaX; window.__slab_alphaY = alphaY;
+      window.__slab_m = m_ratio;
+    }
+
+    // 渲染內力表
+    const mTbody = $('momentTable').querySelector('tbody');
+    mTbody.innerHTML = moments.map(m => {
+      const cls = (m.M === 0 && m.V === 0) ? 'info' : '';
+      return `<tr class="${cls}">
+        <td>${m.dir} ｜ ${m.loc}</td>
+        <td>${m.coef}</td>
+        <td>${m.M > 0 ? m.M.toFixed(3) : '—'}</td>
+        <td>${m.V > 0 ? m.V.toFixed(3) : '—'}</td>
+      </tr>`;
+    }).join('');
+
+    // — D. 撓曲設計 / 檢核
+    const isDesign = (currentMode === 'design');
+    const beta1 = calcBeta1(fc);
+    // 溫度筋比例 (規範 24.4.3.2)
+    const fyT = num('fyT') || 2800;
+    const temperatureResult = SlabEvaluator.temperatureRatio(fyT);
+    const rhoT = temperatureResult.rho;
+    const rhoTFormula = `${rhoT.toFixed(4)}（規範 24.4.3.2，與 fyt 無關）`;
+    const AsMin_temp = rhoT * b * h;            // cm²/m (溫度筋下限)
+    // 主筋最大間距 — 規範 7.7.2.3 (一向板): min(3h, 45)；§ 8.7.2.2 (二向板): min(2h, 45)
+    const sMaxFlex = Math.min(isOneWay ? 3*h : 2*h, 45);
+    const sMaxFlexFormula = isOneWay ? `min(3h, 45) = min(${(3*h).toFixed(0)}, 45)`
+                                     : `min(2h, 45) = min(${(2*h).toFixed(0)}, 45)`;
+
+    // 將同向同號 (+ / −) 的 Mu 取最大值做控制設計
+    // 注意：雙向板新方法中 m.dir 為 "X (短)" / "Y (長)"，需取首字元
+    const MuMax = { Xpos:0, Xneg:0, Ypos:0, Yneg:0 };
+    moments.forEach(m => {
+      if (m.M <= 0) return;
+      const axis = m.dir.charAt(0);   // 'X' 或 'Y'
+      const sign = m.loc.includes('+') ? 'pos'
+                 : (m.loc.includes('−') || m.loc.includes('-')) ? 'neg' : 'pos';
+      const key = axis + sign;
+      if (key in MuMax && m.M > MuMax[key]) MuMax[key] = m.M;
+    });
+
+    // 4 個 slot：bot X/Y (+M)、top X/Y (−M)
+    // 薄板單層時 topX 共用 botX 之鋼筋 (號數/間距)；topY 同理
+    const slots = [
+      { key:'botX', layer:'bot', dir:'X', label:'底層 X (+M 中跨底)',
+        Mu: MuMax.Xpos, d: dXBot, barNo: barNoXBot, spId:'barSpXBot' },
+      { key:'botY', layer:'bot', dir:'Y', label:'底層 Y (+M 中跨底)',
+        Mu: MuMax.Ypos, d: dYBot, barNo: barNoYBot, spId:'barSpYBot' },
+      { key:'topX', layer:'top', dir:'X',
+        label:(isThick?'頂層':'單層(頂)') + ' X (−M 連續端頂)',
+        Mu: MuMax.Xneg, d: dXTop, barNo: barNoXTop,
+        spId: isThick ? 'barSpXTop' : 'barSpXBot' },
+      { key:'topY', layer:'top', dir:'Y',
+        label:(isThick?'頂層':'單層(頂)') + ' Y (−M 連續端頂)',
+        Mu: MuMax.Yneg, d: dYTop, barNo: barNoYTop,
+        spId: isThick ? 'barSpYTop' : 'barSpYBot' },
+    ];
+    // 單向板：Y 向僅配溫度筋 (不進行撓曲設計/檢核)
+    if (isOneWay) { slots[1].Mu = 0; slots[3].Mu = 0; }
+
+    // 設計模式：Mu → AsReq → 依序套用偏好間距，必要時自動加大鋼筋號數
+    // 偏好間距 (由大至小)：30, 25, 20, 15, 12, 10, 8 cm；最小可用 8 cm
+    // 若 8 cm 仍不足 → 鋼筋號數逐級加大 (#3→#4→…→#8)，並寫回 select
+    const PREF_SP = [30, 25, 20, 15, 12, 10, 8];
+    const BAR_LADDER = ['#3','#4','#5','#6','#7','#8'];
+    const upgrades = [];   // 紀錄哪些 slot 被強制加大
+    function snapPrefSp(sNeed) {
+      // 取最大「≤ sNeed」之偏好間距；若 sNeed < 8 → 回傳 null (失敗)
+      for (const p of PREF_SP) if (p <= sNeed) return p;
+      return null;
+    }
+    if (isDesign) {
+      // 計算各 slot 的 AsReq (含溫度筋下限)
+      slots.forEach(s => {
+        const Mu_kgcm = Math.max(s.Mu, 0) * 1e5;
+        if (Mu_kgcm > 0) {
+          const des = Flexure.designAsRect({ b, d: s.d, Mu_kgcm, fc, fy });
+          s.AsReq = Math.max(des.As, AsMin_temp);
+        } else {
+          s.AsReq = AsMin_temp;
+        }
+      });
+      // 依 spId 分群 (薄板 bot/top 共用)：取群內最大 AsReq；barNo 群則取使用者目前所選號數作為起點
+      // 對於同一 spId 的 slot，barNo 必為相同 (因 thin 共用、thick 分開)
+      const groups = {};   // spId → { AsReq, barNoId, startBar, slots[] }
+      slots.forEach(s => {
+        let g = groups[s.spId];
+        if (!g) {
+          // 找對應的 barNo select id
+          const barNoId = (s.spId === 'barSpXBot') ? 'barNoXBot'
+                       : (s.spId === 'barSpYBot') ? 'barNoYBot'
+                       : (s.spId === 'barSpXTop') ? 'barNoXTop'
+                       : 'barNoYTop';
+          g = groups[s.spId] = { AsReq: 0, barNoId, slots: [] };
+        }
+        if (s.AsReq > g.AsReq) g.AsReq = s.AsReq;
+        g.slots.push(s);
+      });
+
+      Object.keys(groups).forEach(spId => {
+        const g = groups[spId];
+        let barNo = $(g.barNoId).value;
+        let idx = BAR_LADDER.indexOf(barNo);
+        if (idx < 0) idx = 1;
+        const startBar = BAR_LADDER[idx];
+        let snap = null, finalBar = barNo;
+        while (idx < BAR_LADDER.length) {
+          finalBar = BAR_LADDER[idx];
+          const ab = REBAR_TABLE[finalBar].area;
+          const sNeed = (ab * 100) / Math.max(g.AsReq, 1e-6);
+          snap = snapPrefSp(Math.min(sNeed, sMaxFlex));
+          if (snap !== null) break;
+          idx++;
+        }
+        if (snap === null) {
+          // 連 #8 @ 8cm 都不夠 → 強制 8 cm 並警示
+          snap = 8;
+          finalBar = BAR_LADDER[BAR_LADDER.length - 1];
+          upgrades.push({ spId, from: startBar, to: finalBar, fail: true });
+        } else if (finalBar !== startBar) {
+          upgrades.push({ spId, from: startBar, to: finalBar, fail: false });
+        }
+        // 寫回 select + spacing
+        if ($(g.barNoId).value !== finalBar) $(g.barNoId).value = finalBar;
+        $(spId).value = snap.toFixed(0);
+        // 同步更新 slot 內 barNo / 後續 As 計算用
+        g.slots.forEach(sl => sl.barNo = finalBar);
+      });
+
+      // 若有自動升號：本次 pass 的 d 值仍為舊號數計算，誤差通常 <0.4 cm
+      // 透過 setTimeout 排程下一輪 calcSlab，下一輪將以新號數重算 d，加 guard 防無限迴圈
+      if (upgrades.length && !window._slabUpgradeGuard) {
+        window._slabUpgradeGuard = true;
+        setTimeout(() => { window._slabUpgradeGuard = false; calcSlab(); }, 0);
+      }
+    }
+    // 公開升號資訊供 banner / 報告使用
+    window._slabUpgrades = upgrades;
+
+    // 讀取實際間距 → 計算 As 配置 / φMn (兩模式共用)
+    const flexRows = [];
+    slots.forEach(s => {
+      const ab = REBAR_TABLE[s.barNo].area;
+      const sp = num(s.spId);
+      s.sp = sp;
+      s.As = (sp > 0) ? (100 / sp) * ab : 0;
+      if (s.Mu <= 0) return;
+      const Mu_kgcm = s.Mu * 1e5;
+      const des = Flexure.designAsRect({ b, d: s.d, Mu_kgcm, fc, fy });
+      const chk = Flexure.phiMnRect({ b, d: s.d, h, As: s.As, fc, fy });
+      const phiMn_tfm = chk.phiMn / 1e5;
+      const ok = phiMn_tfm >= s.Mu;
+      flexRows.push({
+        loc: s.label, key: s.key, dir: s.dir, layer: s.layer,
+        barNo: s.barNo, sp, d: s.d,
+        Mu: s.Mu, AsReq: Math.max(des.As, AsMin_temp),
+        As: s.As, phiMn: phiMn_tfm, ok,
+        phi: chk.phi, epsT: chk.epsT,
+      });
+    });
+
+    const fTbody = $('flexTable').querySelector('tbody');
+    fTbody.innerHTML = flexRows.length ? flexRows.map(r => `<tr class="${r.ok?'ok':'ng'}">
+      <td>${r.loc}</td>
+      <td>${r.Mu.toFixed(3)}</td>
+      <td>${r.barNo}</td>
+      <td>${r.sp.toFixed(1)}</td>
+      <td>${r.AsReq.toFixed(2)}</td>
+      <td>${r.As.toFixed(2)}</td>
+      <td>${r.phiMn.toFixed(3)}</td>
+      <td>${r.ok?'✓':'✗'}</td>
+    </tr>`).join('') : `<tr class="info"><td colspan="8">無撓曲位置</td></tr>`;
+
+    // — 5. 剪力 / 衝剪
+    const lambda = LAMBDA_NORMAL;
+    const lnX = stripAnalysis.lnX, lnY = stripAnalysis.lnY;
+    const VuX = stripAnalysis.VuX;
+    const VuY = isOneWay ? NaN : stripAnalysis.VuY;
+    function shearLongitudinal(axis, support) {
+      const bot = slots.find(s => s.key === `bot${axis}`);
+      const top = slots.find(s => s.key === `top${axis}`);
+      const dBot = axis === 'X' ? dXBot : dYBot;
+      const dTop = axis === 'X' ? dXTop : dYTop;
+      let AsEff, dEff, source;
+      if (!isThick) {
+        AsEff = bot?.As || 0;
+        dEff = dBot;
+        source = '單層同向筋';
+      } else if (support === 'simple') {
+        AsEff = bot?.As || 0;
+        dEff = dBot;
+        source = '簡支代表跨取底層同向筋';
+      } else if (support === 'cantilever') {
+        AsEff = top?.As || 0;
+        dEff = dTop;
+        source = '懸臂代表跨取頂層同向筋';
+      } else {
+        const botAs = bot?.As || 0;
+        const topAs = top?.As || 0;
+        if (botAs <= topAs) {
+          AsEff = botAs;
+          dEff = dBot;
+        } else {
+          AsEff = topAs;
+          dEff = dTop;
+        }
+        source = '連續代表跨取頂/底同向筋較小者';
+      }
+      const rhoW = (b > 0 && dEff > 0) ? AsEff / (b * dEff) : 0;
+      return { axis, AsEff, dEff, rhoW, source };
+    }
+    const shearLongX = shearLongitudinal('X', supX);
+    const shearX = calcOneWayVcNoShearReinf({ fc, lambda, b, d: shearLongX.dEff, rhoW: shearLongX.rhoW });
+    const shearLongY = isOneWay ? null : shearLongitudinal('Y', supY);
+    const shearY = isOneWay ? null : calcOneWayVcNoShearReinf({ fc, lambda, b, d: shearLongY.dEff, rhoW: shearLongY.rhoW });
+    const phiVc1 = shearX.phiVc;  // backward-compatible short-direction value
+    const phiVc1Y = shearY ? shearY.phiVc : NaN;
+    // 單向剪力鋼筋 Vs (規範 22.5，選用；預設關閉時 phiVn=phiVc 與既有行為相同)
+    const swOn = $('swEnable')?.checked;
+    let vsX = null, vsY = null;
+    if (swOn) {
+      const AbSw = (window.REBAR_TABLE && REBAR_TABLE[$('swBar').value]) ? REBAR_TABLE[$('swBar').value].area : 1.267;
+      const fytSw = num('swFyt') || 2800;
+      const nLegSw = Math.max(1, Math.round(num('swLeg')) || 2);
+      const sSw = num('swS'), stSw = num('swSt');
+      vsX = calcOneWayVs({ fc, b, d: shearLongX.dEff, fyt: fytSw, Ab: AbSw, nLeg: nLegSw, s: sSw, st: stSw });
+      shearX.Vs = vsX.Vs; shearX.phiVn = PHI.shear * (shearX.Vc + vsX.Vs);
+      if (!isOneWay && shearY) {
+        vsY = calcOneWayVs({ fc, b, d: shearLongY.dEff, fyt: fytSw, Ab: AbSw, nLeg: nLegSw, s: sSw, st: stSw });
+        shearY.Vs = vsY.Vs; shearY.phiVn = PHI.shear * (shearY.Vc + vsY.Vs);
+      }
+    }
+    setResult('r-VuX', VuX, 'tf/m', 3);
+    setResult('r-VuY', VuY, 'tf/m', 3);
+    setResult('r-phiVc1', phiVc1, 'tf/m', 3);
+    setResult('r-phiVc1Y', phiVc1Y, 'tf/m', 3);
+    // c-v1X/Y：混凝土單獨 (Vs=0) 基準檢核
+    setCheck('c-v1X', shearX.phiVc >= VuX, `${shearX.phiVc.toFixed(2)} / ${VuX.toFixed(2)}`);
+    if (isOneWay) {
+      setCheck('c-v1Y', null, '—');
+    } else {
+      setCheck('c-v1Y', shearY.phiVc >= VuY, `${shearY.phiVc.toFixed(2)} / ${VuY.toFixed(2)}`);
+    }
+    // 含 Vs 之檢核 (僅啟用時顯示；否則維持 rc-pending 隱藏)
+    if (swOn) {
+      setResult('r-Vs1X', vsX.Vs, 'tf/m', 3);
+      setResult('r-phiVn1X', shearX.phiVn, 'tf/m', 3);
+      setCheck('c-vn1X', shearX.phiVn >= VuX, `${shearX.phiVn.toFixed(2)} / ${VuX.toFixed(2)}`);
+      let vsMaxOk = vsX.vsMaxOk, sOk = vsX.sOk, VsShow = vsX.Vs, VsMaxShow = vsX.VsMax;
+      if (!isOneWay && vsY) {
+        setResult('r-Vs1Y', vsY.Vs, 'tf/m', 3);
+        setResult('r-phiVn1Y', shearY.phiVn, 'tf/m', 3);
+        setCheck('c-vn1Y', shearY.phiVn >= VuY, `${shearY.phiVn.toFixed(2)} / ${VuY.toFixed(2)}`);
+        vsMaxOk = vsMaxOk && vsY.vsMaxOk; sOk = sOk && vsY.sOk;
+        VsShow = Math.max(vsX.Vs, vsY.Vs); VsMaxShow = Math.min(vsX.VsMax, vsY.VsMax);
+      }
+      setCheck('c-vsLim', vsMaxOk, `${VsShow.toFixed(2)} / ${VsMaxShow.toFixed(2)} tf/m`);
+      setCheck('c-swSp', sOk, `s=${num('swS')} ≤ ${vsX.sMax.toFixed(0)} cm`);
+    }
+
+    // 衝剪 (僅 flat)
+    let punchData = null;
+    if (isFlat) {
+      const c1 = num('c1'), c2 = num('c2');
+      const punchMode = $('punchMode').value;
+      const usesSectionLoads = punchMode === 'section-loads';
+      const dPunch = (dXTop + dYTop) / 2; // 柱上頂筋，兩垂直向平均（22.6.2.1）
+      const colPos = $('colPos').value;
+      const puOn = $('puEnable')?.checked;
+      const punchGeometry = calcPunchCriticalGeometry({ c1, c2, d: dPunch, colPos });
+      const bo = punchGeometry.bo;
+      const beta_c = Math.max(c1,c2) / Math.max(Math.min(c1,c2), 0.01);
+      const alpha_s = ({ interior:40, edge:30, corner:20 })[colPos] || 40;
+      const punchVc = calcPunchVcNoShearReinf({ fc, lambda, d: dPunch, bo, beta_c, alpha_s });
+      const vc = punchVc.vc;
+      const phiVc2 = PHI.shear * vc * bo * dPunch / 1000;
+      const punchArea = punchGeometry.areaCm2 / 1e4;
+      const tribArea = lnX * lnY;
+      const VuPunchBase = usesSectionLoads ? null : wu * (tribArea - punchArea);
+      const punchAmp = (punchMode === 'conservative')
+        ? ({ interior:1.15, edge:1.30, corner:1.50 })[colPos] || 1.15
+        : 1.0;
+      const sectionLoads = usesSectionLoads ? readPunchSectionLoads({ stype, colPos, puOn }) : null;
+      const transferEvidence = usesSectionLoads ? readSlabTransferEvidence(c1, c2, h, dPunch) : null;
+      const transferGeometry = transferEvidence?.geometry;
+      const perimeterReason = transferGeometry && !transferGeometry.interior
+        ? slabTransferPerimeterNote(transferGeometry)
+        : transferEvidence?.hasEdgeInputs && !transferGeometry ? '請核對四個柱面至板緣距離，再判定是否適用四側臨界斷面。' : '';
+      const sectionCheck = sectionLoads && !sectionLoads.reason && !perimeterReason ? SlabEvaluator.interiorPunchingStress({
+        c1, c2, d: dPunch, phiVc: PHI.shear * vc, ...sectionLoads
+      }) : null;
+      const sectionReason = sectionLoads && !sectionCheck
+        ? sectionLoads.reason || perimeterReason || '柱斷面、有效深度、材料、或內力超出可計算範圍。' : '';
+      const transferCheck = transferEvidence ? SlabEvaluator.slabFlexuralTransfer({ stress:sectionCheck, ...transferEvidence }) : null;
+      const transferWarning = !transferEvidence
+        ? '內柱四角應力為局部衝剪檢核；γf Msc 的有效板寬撓曲強度須另行核對（8.5.1.1(b)）。'
+        : transferCheck?.ok === null ? '有效板寬撓曲傳遞待補，請核對四個板緣距離、各控制方向的受拉面、設計撓曲強度及來源。' : '';
+      const VuPunch = usesSectionLoads ? (sectionCheck ? sectionLoads.netShearTf : null) : VuPunchBase * punchAmp;
+      // 衝剪鋼筋 Vs (規範 22.6，選用；停用時 phiVnPunch=phiVc2 與既有行為相同)
+      let punchVs = null, reinforcementReview = '', phiVnPunch = phiVc2;
+      if (puOn && !usesSectionLoads) {
+        const bar = window.REBAR_TABLE?.[$('puBar').value];
+        const AbPu = bar?.area ?? 1.267;
+        punchVs = calcPunchVs({ type: $('puType').value, fc, lambda, lambdaS: punchVc.lambdaS, d: dPunch, bo, fyt: num('puFyt') || 2800, Ab: AbPu, nLeg: Math.max(1, Math.round(num('puLeg')) || 8), s: num('puS') });
+        phiVnPunch = punchVs.phiVn;
+        reinforcementReview = describePunchReinforcement({ capacity:punchVs, demand:VuPunch,
+          depth:dPunch, barDiameter:bar?.db, legCount:$('puLeg').valueAsNumber, fyt:$('puFyt').valueAsNumber });
+      }
+      const punchOk = usesSectionLoads ? (sectionCheck?.ok ?? null) : phiVnPunch >= VuPunch;
+      setResult('r-VuPunch', VuPunch, 'tf', 2);
+      setResult('r-phiVc2', usesSectionLoads && !sectionCheck ? null : phiVc2, 'tf', 2);
+      $('c-v2').querySelector('.label').textContent = usesSectionLoads ? '最大 |vu| ≤ φvc (kgf/cm²)'
+        : punchVs ? '柱旁試算 φVn / Vu (tf)' : 'φVn ≥ Vu (衝剪)';
+      setCheck('c-v2', punchVs ? null : punchOk, usesSectionLoads
+        ? (sectionCheck ? `${sectionCheck.maximumStress.toFixed(3)} / ${sectionCheck.phiVc.toFixed(3)}` : '待確認')
+        : `${phiVnPunch.toFixed(1)} / ${VuPunch.toFixed(1)}`);
+      if (sectionLoads) {
+        $('punchSectionResult').hidden = false;
+        $('punchSectionResult').textContent = sectionCheck
+          ? `控制：${sectionCheck.governingCorners.map(corner => corner.label).join('；')}。需求／容量：${(sectionCheck.ratio * 100).toFixed(2)}%。`
+            + (transferEvidence ? '' : 'γf Msc 的有效板寬撓曲強度須另行核對。')
+          : sectionReason;
+      }
+      if (transferEvidence) {
+        $('punchTransferResult').hidden = false;
+        $('punchTransferResult').textContent = slabTransferResultText(transferEvidence, transferCheck).join(' ');
+      }
+      if (punchVs) {
+        $('punchSectionResult').hidden = false;
+        $('punchSectionResult').textContent = reinforcementReview;
+        setResult('r-vsPunch', punchVs.vs, 'kgf/cm²', 2);
+        setResult('r-phiVn2', phiVnPunch, 'tf', 2);
+        setCheck('c-vn2Max', punchVs.vnMaxOk, `vn=${punchVs.vnRaw.toFixed(1)} ≤ ${punchVs.vnMax.toFixed(1)}`);
+        setCheck('c-puSp', punchVs.sOk, `s=${num('puS')} ≤ ${punchVs.sMax.toFixed(1)} cm`);
+      }
+      $('punchCard').style.display = '';
+      punchData = {
+        c1, c2, bo, punchArea, punchGeometry, vc, phiVc2, phiVnPunch, punchVs, reinforcementReview, puOn, VuPunch, VuPunchBase, punchMode, punchAmp, colPos,
+        lambdaS: punchVc.lambdaS, rootFc: punchVc.rootFc, dPunch, usesSectionLoads, sectionLoads, sectionCheck, sectionReason, transferEvidence, transferCheck,
+        warning: usesSectionLoads
+          ? (sectionReason || transferWarning)
+          : punchMode === 'conservative'
+          ? `Vu 先以 tributary-area 初估，再依柱位保守放大 ${punchAmp.toFixed(2)} 倍；仍未納入 unbalanced moment transfer，僅供偏安全初估。`
+          : 'Vu 目前採 tributary-area 初估，未納入 unbalanced moment transfer；邊柱、角柱、偏心受力與不規則格局不可直接視為正式衝剪檢核。',
+        ok: punchOk
+      };
+    } else {
+      $('punchCard').style.display = 'none';
+    }
+
+    // — 6. 鋼筋細節
+    const AsMin = AsMin_temp;
+    const sMaxF = sMaxFlex;
+    const sMaxT = Math.min(5*h, 45);
+    setResult('r-AsMin', AsMin, 'cm²/m', 2);
+    setResult('r-sMaxF', sMaxF, 'cm', 1);
+    setResult('r-sMaxT', sMaxT, 'cm', 1);
+    // 各 slot 間距檢核 (薄板 top 與 bot 為同一值)
+    const spXBot = num('barSpXBot'), spYBot = num('barSpYBot');
+    const spXTop = isThick ? num('barSpXTop') : spXBot;
+    const spYTop = isThick ? num('barSpYTop') : spYBot;
+    setCheck('c-sXBot', spXBot <= sMaxF, `${spXBot.toFixed(1)} / ${sMaxF.toFixed(0)}`);
+    setCheck('c-sYBot', spYBot <= sMaxF, `${spYBot.toFixed(1)} / ${sMaxF.toFixed(0)}`);
+    if (isThick) {
+      setCheck('c-sXTop', spXTop <= sMaxF, `${spXTop.toFixed(1)} / ${sMaxF.toFixed(0)}`);
+      setCheck('c-sYTop', spYTop <= sMaxF, `${spYTop.toFixed(1)} / ${sMaxF.toFixed(0)}`);
+      $('c-sXTop').style.display = '';
+      $('c-sYTop').style.display = '';
+    } else {
+      $('c-sXTop').style.display = 'none';
+      $('c-sYTop').style.display = 'none';
+    }
+
+    // 淨間距檢核 — 規範 25.2.1: 淨距 ≥ db 且 ≥ 2.5 cm
+    function checkClear(elId, sp, db, show) {
+      const el = $(elId); if (!el) return null;
+      if (!show) { el.style.display = 'none'; return null; }
+      el.style.display = '';
+      const minClear = Math.max(db, 2.5);
+      const clear = sp - db;
+      const ok = clear >= minClear;
+      const deficit = ok ? 0 : (minClear - clear);
+      const text = ok
+        ? `淨=${clear.toFixed(2)} ≥ ${minClear.toFixed(2)}`
+        : `淨=${clear.toFixed(2)} < ${minClear.toFixed(2)} (差 ${deficit.toFixed(2)} cm)`;
+      setCheck(elId, ok, text);
+      return { sp, db, clear, minClear, ok, deficit };
+    }
+    const clearXBot = checkClear('c-clXBot', spXBot, dbXBot, true);
+    const clearYBot = checkClear('c-clYBot', spYBot, dbYBot, true);
+    const clearXTop = checkClear('c-clXTop', spXTop, dbXTop, isThick);
+    const clearYTop = checkClear('c-clYTop', spYTop, dbYTop, isThick);
+    const clearAll = [clearXBot, clearYBot, clearXTop, clearYTop].filter(Boolean);
+    const clearOk = clearAll.every(c => c.ok);
+
+    // 繪製斷面示意圖
+    renderSlabSection({
+      h, cover, isThick,
+      barNoXBot, dbXBot, spXBot, dXBot,
+      barNoYBot, dbYBot, spYBot, dYBot,
+      barNoXTop, dbXTop, spXTop, dXTop,
+      barNoYTop, dbYTop, spYTop, dYTop,
+    });
+
+    // — analysis 顯示 (顯示於上方 C 卡片，亦會帶入 banner / 計算書)
+    const _aXdisp = isOneWay ? 1 : (window.__slab_alphaX ?? 0);
+    const _aYdisp = isOneWay ? 0 : (window.__slab_alphaY ?? 0);
+    const names = {
+      one: '單向板：規範 6.5 連續板係數法',
+      two: '雙向板 (有梁)：簡化二向條帶法 — Rankine-Grashof 載重分配 + 規範 6.5 連續板係數',
+      flat: '無梁板：簡化二向條帶初估',
+      flatDrop: '無梁板 (有柱頭板)：簡化二向條帶初估'
+    };
+    const methodLabel = names[stype] || '—';
+    $('analysisName').textContent = methodLabel;
+    $('methodBannerName').textContent = methodLabel;
+    $('methodBannerDist').textContent = isOneWay
+      ? '長短向比 > 2，板沿短向 (Lx) 受彎；長向僅配溫度收縮筋。'
+      : `長短向比 m = ℓnx/ℓny = ${(window.__slab_m ?? 0).toFixed(3)}　|　短向載重分配 α_x = ${_aXdisp.toFixed(3)}　|　長向載重分配 α_y = ${_aYdisp.toFixed(3)}　|　${rigorousDL ? '嚴謹模式：分列 1.2D / 1.6L 貢獻' : '簡化模式：合併 wu'}`;
+    $('analysisDesc').textContent = isOneWay
+      ? '板沿短向跨距 Lx 受彎，依規範 6.5 係數表計算各位置 Mu/Vu。長向僅作溫度收縮筋配置；不適用於開口周邊、局部集中載重或拘束顯著情形。'
+      : (isFlat
+          ? `本模式為無梁板初步估算：先依勁度比 (∝1/ℓ⁴) 將 wu 分配為短向 α_x=${_aXdisp.toFixed(3)}、長向 α_y=${_aYdisp.toFixed(3)}，再套用規範 6.5 連續板係數計算兩向 strip 內力。此流程並非完整 8.10 DDM，未含總靜力矩分配、column strip / middle strip 與邊柱列處理。`
+          : `雙向板採簡化二向條帶法：先依勁度比 (∝1/ℓ⁴) 將 wu 分配為短向 α_x=${_aXdisp.toFixed(3)}、長向 α_y=${_aYdisp.toFixed(3)}，再以規範 6.5 之 +M/−M/V 係數分別計算兩向 strip 內力。此結果適合初步配置與方案比較，不宜直接宣稱為完整二向板規範分析。`)
+      + (rigorousDL ? '　[嚴謹模式] 計算書中將分列 1.2D 與 1.6L 對 Mu 之貢獻。' : '');
+    $('supportModelText').textContent = `短向：${getSupportName(supX)}；${getSupportModelNote(supX)}  長向：${getSupportName(supY)}；${getSupportModelNote(supY)}`;
+    renderSupportSketch('supportModelSketch', isOneWay ? supX : supX, isOneWay ? 'X' : `X = ${getSupportName(supX)} / Y = ${getSupportName(supY)}`);
+
+    $('shearTitle').textContent = isFlat ? '5. 剪力初估與衝剪' : (isOneWay ? '5. 剪力檢核' : '5. 剪力初估');
+    $('shearDesc').textContent = isOneWay
+      ? '單向板依 1 m 條帶進行剪力檢核。'
+      : (isFlat
+          ? (punchData.usesSectionLoads ? '板條帶剪力為初估。內柱偏心衝剪使用同一組合的斷面淨剪力與雙軸彎矩。'
+            : `雙向 / 無梁板之 Vu 目前為簡化條帶反力估算；柱衝剪 Vu 為 ${punchData.punchMode === 'conservative' ? 'tributary-area 保守放大估算' : 'tributary-area 初估'}，未納入不平衡彎矩轉移。`)
+          : '雙向板之 Vu 目前為簡化條帶反力估算，供初步尺寸與配筋比對，不作正式二向剪力設計依據。');
+
+    // — banner
+    const allFlexOk = flexRows.length === 0 || flexRows.every(r => r.ok);
+    const shearOk = (shearX.phiVn >= VuX) && (isOneWay || shearY.phiVn >= VuY);
+    const punchOk = punchData ? punchData.ok : true;
+    const transferFailed = punchData?.transferCheck?.ok === false;
+    const numericalOk = (h >= hmin) && allFlexOk && shearOk && punchOk && !transferFailed && clearOk;
+    const reviewWarnings = [];
+    if (!shearOk) {
+      reviewWarnings.push(swOn
+        ? '即使計入單向剪力鋼筋 Vs，φVn 仍 < Vu；須加厚或加大剪力鋼筋（注意 Vs ≤ 2.12√fc·b·d 上限與深度錨定）。'
+        : '一向剪力以混凝土單獨抵抗 (Vn=Vc, Vs=0) 未通過；可加厚，或於「5b. 剪力鋼筋補強」勾選計入 Vs（規範 22.5，須確認板厚、錨定、間距）。');
+    } else if (swOn) {
+      reviewWarnings.push('一向剪力已計入剪力鋼筋 Vs（規範 22.5）：請確認箍筋確實勾住上下層主筋有效錨定、間距上限與板厚足以容置箍筋；薄板 (h<25cm) 不建議，宜改加厚。');
+    }
+    if (stype === 'two') {
+      reviewWarnings.push('雙向有梁板目前採簡化二向條帶法與 Rankine-Grashof 載重分配，尚未執行完整雙向板分析或專案樓板模型，不可列為最終 OK 結論。');
+    }
+    if (isFlat) {
+      reviewWarnings.push('無梁板主體採簡化二向條帶初估，尚未執行完整 8.10 DDM / EFM 分析，不可列為正式 OK 結論。');
+    }
+    if (punchData) {
+      if (punchData.warning) reviewWarnings.push(punchData.usesSectionLoads ? punchData.warning
+        : '柱衝剪 Vu 採 tributary-area 初估或保守放大，尚未納入 unbalanced moment transfer 與偏心剪力正式分布。');
+      if (punchData.punchVs) {
+        reviewWarnings.push(punchData.reinforcementReview);
+      }
+      if (punchData.colPos !== 'interior') {
+        reviewWarnings.push('邊柱 / 角柱衝剪與邊界條件需以專案樓板模型或正式手算補充確認。');
+      }
+    }
+    const attachmentFailures = [];
+    if (h < hmin) attachmentFailures.push('板厚 h < hmin');
+    if (!allFlexOk) attachmentFailures.push('撓曲鋼筋不足');
+    if (!shearOk) attachmentFailures.push(isOneWay ? '單向剪力不足' : '剪力初估不足');
+    if (punchOk === false) attachmentFailures.push('雙向衝剪不足');
+    if (transferFailed) attachmentFailures.push('有效板寬撓曲傳遞強度不足');
+    if (!clearOk) attachmentFailures.push('鋼筋淨距不足');
+    const attachmentReviewItems = [...reviewWarnings];
+    const hasReviewWarnings = reviewWarnings.length > 0;
+    const onlyPunchPending = punchOk === null && attachmentFailures.length === 0;
+    const summaryOk = !numericalOk && !onlyPunchPending ? false : hasReviewWarnings ? null : true;
+    const summaryText = summaryOk === true
+      ? '✓ OK — 初步檢查通過'
+      : (summaryOk === false ? '✗ NG — 部分項目未通過' : `⚠ 待確認 — ${reviewWarnings.length} 項需正式分析確認`);
+    const banner = $('bannerStatus');
+    banner.className = 'banner-status ' + (summaryOk === true ? 'ok' : summaryOk === false ? 'fail' : 'warn');
+    banner.innerHTML = summaryText
+      + `<div data-ui="banner-detail">`
+      + `${h>=hmin?'✓':'✗'} 板厚 ｜ ${allFlexOk?'✓':'✗'} 撓曲 ｜ ${shearOk?'✓':'✗'} ${isOneWay ? '剪力' : '剪力初估'}`
+      + (punchData ? ` ｜ ${punchOk === null ? '⚠' : punchOk ? '✓' : '✗'} 雙向衝剪` : '')
+      + ` ｜ ${clearOk?'✓':'✗'} 鋼筋淨距`
+      + `</div>`;
+    if (summaryOk === null) {
+      banner.innerHTML += `<div data-ui="banner-warning">⚠ ${punchOk === null ? '雙向衝剪待確認；請核對適用條件及分析內力。' : '數值檢核通過，但仍須正式二向板 / DDM / 衝剪分布複核，不可列為最終 OK。'}</div>`;
+    }
+    if (upgrades.length) {
+      const upTxt = upgrades.map(u =>
+        `${u.spId.replace('barSp','')}: ${u.from}→${u.to}` + (u.fail?' (仍不足!)':'')
+      ).join('，');
+      banner.innerHTML += `<div data-ui="banner-warning">⚠ 設計模式自動加大鋼筋號數：${upTxt}</div>`;
+    }
+    $('bannerKey').innerHTML = `
+      <div class="k"><span class="k-label">類型</span><span class="k-val">${isOneWay?'單向':'雙向'} (Ly/Lx=${ratio.toFixed(2)})</span></div>
+      <div class="k"><span class="k-label">wu</span><span class="k-val">${wu.toFixed(3)} tf/m²</span></div>
+      <div class="k"><span class="k-label">h / hmin</span><span class="k-val">${h.toFixed(1)} / ${hmin.toFixed(1)}</span></div>
+    `;
+
+    // 儲存供報告
+    window.slabLast = {
+      stype, isOneWay, isFlat, ratio, Lx, Ly, h, cover, fc, fy,
+      dXBot, dYBot, dXTop, dYTop, dX, dY, supX, supY,
+      wu, wuFormula, hmin, hminFormula, hminRef,
+      wuSource, wuManual, wuDlll, wuCombo,
+      supW: num('supW'), lnX_cm, lnY_cm,
+      alphaFm: (stype==='two' ? num('alphaFm') : NaN),
+      edgeType, edgeAlpha, edgeNote,
+      panelPos: (isFlat ? $('panelPos').value : ''),
+      punchMode: (isFlat ? $('punchMode').value : ''),
+      testCaseKey: $('testCaseSelect')?.value || '',
+      moments, flexRows,
+      VuX, VuY, phiVc1, phiVc1Y, shearX, shearY, shearLongX, shearLongY,
+      AsMin, sMaxF, sMaxT, sMaxFlexFormula,
+      fyT, rhoT, rhoTFormula,
+      methodLabel, alphaX: _aXdisp, alphaY: _aYdisp, m_ratio: (isOneWay ? NaN : (window.__slab_m ?? NaN)),
+      rigorousDL, dl_val, ll_val, wuFormula,
+      isThick, layerMode,
+      barNoXBot, spXBot, dbXBot, barNoYBot, spYBot, dbYBot,
+      barNoXTop, spXTop, dbXTop, barNoYTop, spYTop, dbYTop,
+      clearAll, clearOk,
+      mode: currentMode,
+      showSteps: !!$('showSteps')?.checked,
+      punchData, numericalOk, reviewWarnings, attachmentFailures, attachmentReviewItems, summaryOk, summaryText, allOk: summaryOk
+    };
+    updateSlabAttachmentReadiness(window.slabLast);
+    if (typeof window.updateSlabProAll === 'function') window.updateSlabProAll(window.slabLast);
+  }
+
+  // ─── 計算書 ────────────────────────────────────
+  function punchSectionReportItems(punch) {
+    const check = punch.sectionCheck;
+    const transfer = punch.transferEvidence ? [{
+      label:'有效板寬撓曲傳遞', formula:'beff = c + Σ min(1.5h, 板緣距離)；φMn ≥ |γf Msc|（8.4.2.2.3、8.5.1.1(b)）',
+      sub:slabTransferResultText(punch.transferEvidence, punch.transferCheck).join('\n'),
+      value:punch.transferCheck?.ok === true ? '通過' : punch.transferCheck?.ok === false ? '不足' : '待確認',
+      ok:punch.transferCheck?.ok ?? null,
+    }] : [];
+    if (!check) return [{ label:'內柱偏心剪應力', sub:punch.sectionReason, value:'待確認', ok:null }, ...transfer];
+    const { source, netShearTf, mxTfm, myTfm } = punch.sectionLoads;
+    return [
+      { label:'同組合分析內力', formula:'vuv = Vu/(bo·d)',
+        sub:`${source}\nVu = ${netShearTf} tf\nMsc,x = ${mxTfm} tf·m；Msc,y = ${myTfm} tf·m\nbo·d = ${check.area.toFixed(2)} cm²`,
+        value:check.direct.toFixed(3), unit:'kgf/cm²', ok:null },
+      { label:'偏心剪力傳遞', formula:'γv = 1 − γf；vu = vuv + Δvx + Δvy（8.4.4.2）',
+        sub:`γv,x = ${check.x.gammaV.toFixed(4)}；Jc,x = ${check.x.jc.toFixed(1)} cm⁴\nγv,y = ${check.y.gammaV.toFixed(4)}；Jc,y = ${check.y.jc.toFixed(1)} cm⁴\n`
+          + check.corners.map(corner => `${corner.label}：${corner.stress.toFixed(3)}`).join('\n'),
+        value:check.maximumStress.toFixed(3), unit:'kgf/cm²', ok:null },
+      { label:'最大 |vu| ≤ φvc', formula:'φvc 依表 22.6.5.2',
+        sub:`控制：${check.governingCorners.map(corner => corner.label).join('；')}\nφvc = ${check.phiVc.toFixed(3)} kgf/cm²\n需求／容量 = ${(check.ratio * 100).toFixed(2)}%`,
+        value:`${check.maximumStress.toFixed(3)} / ${check.phiVc.toFixed(3)}`, unit:'kgf/cm²', ok:check.ok },
+      ...(transfer.length ? transfer : [{ label:'撓曲傳遞需求', formula:'γf Msc（8.4.2.2、8.5.1.1(b)）',
+        sub:`X 軸 ${check.x.flexuralMoment.toFixed(3)} tf·m；Y 軸 ${check.y.flexuralMoment.toFixed(3)} tf·m\n須另行核對有效板寬及撓曲強度。`,
+        value:'待複核', ok:null }])
+    ];
+  }
+
+  function buildSlabReport(options = {}) {
+    const projectSnapshot = collectSlabProjectData();
+    const r = window.slabLast;
+    const proj = {
+      name: window.RCUI.normalizeProjectFieldValue($('projName').value),
+      no: window.RCUI.normalizeProjectFieldValue($('projNo').value),
+      designer: window.RCUI.normalizeProjectFieldValue($('projDesigner').value)
+    };
+    const attachmentReadiness = assessSlabAttachmentReadiness(r, proj);
+
+    const inputs = [
+      { group:'幾何', items:[
+        { label:'板類型', value: ({one:'單向板',two:'雙向板 (有梁)',flat:'無梁版',flatDrop:'無梁版+柱頭板'})[r.stype] },
+        { label:'短向跨距 Lx', value: r.Lx, unit:'cm' },
+        { label:'長向跨距 Ly', value: r.Ly, unit:'cm' },
+        { label:'Ly/Lx', value: r.ratio.toFixed(2) },
+        { label:'板厚 h', value: r.h, unit:'cm' },
+        { label:'保護層', value: r.cover, unit:'cm' },
+        { label:'支承寬 c', value: r.supW, unit:'cm' },
+        { label:'短向代表跨', value: getSupportName(r.supX) },
+        { label:'長向代表跨', value: getSupportName(r.supY) },
+        { label:'短向淨跨 ℓnx', value: r.lnX_cm.toFixed(1), unit:'cm' },
+        { label:'長向淨跨 ℓny', value: r.lnY_cm.toFixed(1), unit:'cm' },
+        ...(r.stype==='two' ? [{ label:'α_fm', value: r.alphaFm.toFixed(2) }] : []),
+        ...(r.stype==='two' ? [{ label:'板緣與最小板厚', value: r.edgeNote },
+          ...(Number.isFinite(r.edgeAlpha) && r.edgeAlpha >= 0 ? [{ label:'不連續板緣最低 α_f', value:r.edgeAlpha }] : [])] : []),
+        ...(r.panelPos ? [{ label:'無梁版位置', value: ({interior:'內版',extWithBeam:'外版(有邊梁)',extNoBeam:'外版(無邊梁)'})[r.panelPos] }] : []),
+        ...(r.punchData ? [{ label:'衝剪柱位', value: ({interior:'內柱',edge:'邊柱',corner:'角柱'})[r.punchData.colPos] || r.punchData.colPos }] : []),
+        ...(r.punchMode ? [{ label:'衝剪需求模式', value: ({prelim:'初估模式', conservative:'保守放大模式', 'section-loads':'內柱偏心｜輸入分析內力'})[r.punchMode] || r.punchMode }] : []),
+        { label:'底層 短向有效深 dX', value: r.dXBot.toFixed(2), unit:'cm' },
+        { label:'底層 長向有效深 dY', value: r.dYBot.toFixed(2), unit:'cm' },
+        ...(r.isThick ? [
+          { label:'頂層 短向有效深 dX', value: r.dXTop.toFixed(2), unit:'cm' },
+          { label:'頂層 長向有效深 dY', value: r.dYTop.toFixed(2), unit:'cm' },
+        ] : []),
+        { label:'鋼筋層', value: r.isThick ? '雙層 (頂+底，各兩向)' : '單層 (兩向)' },
+      ]},
+      { group:'材料', keepTogether:true, items:[
+        { label:"fc'", value:r.fc, unit:'kgf/cm²' },
+        { label:'fy 主筋',  value:r.fy, unit:'kgf/cm²' },
+        { label:'fyt 溫度筋', value:r.fyT, unit:'kgf/cm²' },
+      ]},
+      { group:'分析方法', items: [
+        { label:'採用方法', value: r.methodLabel },
+        ...(!r.isOneWay ? [{ label:'方法邊界', value:'簡化二向條帶初估，非完整 8.10 DDM；未含總靜力矩、柱列與中間帶完整分配。' }] : []),
+        { label:'模型假設', value:'各方向以代表跨條帶近似，不代表整塊樓板之完整全域分析。' },
+        ...(r.isOneWay ? [
+          { label:'說明', value:'長短向比 > 2，板沿短向 (Lx) 受彎；長向僅配溫度收縮筋。' }
+        ] : [
+          { label:'長短向比 m', value: r.m_ratio.toFixed(3) },
+          { label:'短向載重分配 α_x', value: r.alphaX.toFixed(3), unit:'(=ℓny⁴/(ℓnx⁴+ℓny⁴))' },
+          { label:'長向載重分配 α_y', value: r.alphaY.toFixed(3), unit:'(=ℓnx⁴/(ℓnx⁴+ℓny⁴))' },
+        ]),
+        { label:'短向代表跨說明', value: `${getSupportName(r.supX)}；${getSupportModelNote(r.supX)}` },
+        { label:'長向代表跨說明', value: `${getSupportName(r.supY)}；${getSupportModelNote(r.supY)}` },
+        { label:'D/L 模式', value: r.rigorousDL ? '嚴謹：分列 1.2D / 1.6L 對 Mu 之貢獻' : '簡化：以合併 wu 計算' },
+        ...(r.rigorousDL ? [
+          { label:'D (恆載)', value: r.dl_val.toFixed(3), unit:'tf/m²' },
+          { label:'L (活載)', value: r.ll_val.toFixed(3), unit:'tf/m²' },
+        ] : []),
+      ]},
+      { group:'載重', items:[
+        { label:'分析採用 wu_used', value:r.wu.toFixed(3), unit:'tf/m²' },
+        { label:'來源', value: ({manual:'手動輸入 wu_manual', dlll:'DL + LL 計算值 wu_dlll', combo:'完整載重組合結果 wu_combo'})[r.wuSource] || '—' },
+        { label:'wu_manual', value:r.wuManual.toFixed(3), unit:'tf/m²' },
+        { label:'wu_dlll', value:isFinite(r.wuDlll) ? r.wuDlll.toFixed(3) : '—', unit:isFinite(r.wuDlll) ? 'tf/m²' : '' },
+        { label:'wu_combo', value:r.wuCombo.toFixed(3), unit:'tf/m²' },
+        { label:'計算式', value:r.wuFormula },
+      ]},
+      { group: r.mode==='design' ? '配筋 (設計模式 — 間距由系統反算)' : '配筋 (檢核模式)', items:[
+        ...(r.isThick ? [
+          { label:'底層 短向', value:`${r.barNoXBot} @ ${r.spXBot} cm` },
+          { label:'底層 長向', value:`${r.barNoYBot} @ ${r.spYBot} cm` },
+          { label:'頂層 短向', value:`${r.barNoXTop} @ ${r.spXTop} cm` },
+          { label:'頂層 長向', value:`${r.barNoYTop} @ ${r.spYTop} cm` },
+        ] : [
+          { label:'單層 短向', value:`${r.barNoXBot} @ ${r.spXBot} cm` },
+          { label:'單層 長向', value:`${r.barNoYBot} @ ${r.spYBot} cm` },
+        ]),
+      ]},
+    ];
+
+    const shearFormulaNoShearReinf = 'φVn = φVc = 0.75·2.12·λs·λ·ρw^(1/3)·√fc·b·d，Vs=0';
+    function shearReportItem(label, shear, longData, Vu, note) {
+      const hasVs = (shear.Vs || 0) > 0;
+      const baseSub = `As,eff = ${longData.AsEff.toFixed(2)} cm²/m (${longData.source})`
+        + `\nd = ${longData.dEff.toFixed(2)} cm，ρw = As/(b·d) = ${longData.rhoW.toFixed(5)}`
+        + `\nλs = ${shear.lambdaS.toFixed(3)}，vc = ${shear.vc.toFixed(2)} kgf/cm²`
+        + `\nφVc = ${shear.phiVc.toFixed(3)} tf/m`
+        + (hasVs ? `\nVs = ${shear.Vs.toFixed(3)} tf/m（規範 22.5 剪力鋼筋）→ φVn = φ(Vc+Vs) = ${shear.phiVn.toFixed(3)} tf/m` : '')
+        + `\nVu = ${Vu.toFixed(3)} tf/m`
+        + (note ? `\n${note}` : '');
+      const stepSub = r.showSteps
+        ? `φVc = 0.75 × 2.12 × ${shear.lambdaS.toFixed(3)} × ${Math.cbrt(longData.rhoW).toFixed(4)} × √${r.fc} × 100 × ${longData.dEff.toFixed(2)} / 1000`
+          + `\n     = ${shear.phiVc.toFixed(3)} tf/m，Vu=${Vu.toFixed(3)} tf/m`
+          + `\n${baseSub}`
+        : baseSub;
+      return {
+        label,
+        formula: hasVs ? 'φVn = φ(Vc + Vs)，Vs = Av·fyt·d/s（規範 22.5）' : shearFormulaNoShearReinf,
+        sub: stepSub,
+        value: `${shear.phiVn.toFixed(3)} / ${Vu.toFixed(3)}`,
+        unit: 'tf/m',
+        ok: shear.phiVn >= Vu
+      };
+    }
+
+    const checks = [
+      { group:`板厚最小值檢核 (${r.hminRef})`, items:[
+        { label:'h ≥ hmin',
+          formula: r.isOneWay
+            ? 'hmin = ℓn/k · (0.4+fy/7000)'
+            : (r.stype==='two'
+                ? 'hmin = ℓn(0.8+fy/14000) / [36+5β(α_fm−0.2) 或 36+9β]'
+                : 'hmin = ℓn/k，k 依表 8.3.1.1 (fy 線性內插)'),
+          sub: `淨跨 ℓnx = Lx − c = ${r.Lx} − ${r.supW} = ${r.lnX_cm.toFixed(1)} cm`
+             + `\n淨跨 ℓny = Ly − c = ${r.Ly} − ${r.supW} = ${r.lnY_cm.toFixed(1)} cm`
+             + (isFinite(r.alphaFm) ? `\nα_fm = ${r.alphaFm.toFixed(2)}` : '')
+             + (r.panelPos ? `\n位置 = ${({interior:'內版',extWithBeam:'外版(有邊梁)',extNoBeam:'外版(無邊梁)'})[r.panelPos]}` : '')
+             + `\n${r.hminFormula}`
+             + `\nhmin = ${r.hmin.toFixed(1)} cm    h = ${r.h} cm`,
+          value:`${r.h} / ${r.hmin.toFixed(1)}`, unit:'cm', ok:r.h>=r.hmin,
+          note: r.h >= r.hmin ? '免做撓度詳算' : '需做撓度詳算或加大板厚' }
+      ]},
+      { group:'內力分析 (各方向、各位置)', items: r.moments.map(m => {
+          const baseSub = m.M>0 ? `Mu = ${m.M.toFixed(3)} tf·m/m`
+                       : (m.V>0 ? `Vu = ${m.V.toFixed(3)} tf/m` : (m.ref || '僅配溫度收縮筋'));
+          let sub = baseSub;
+          if (r.showSteps && (m.ref || m.step)) {
+            const lines = [];
+            if (m.ref)  lines.push(m.ref);
+            if (m.step) lines.push(m.step);
+            if (m.note) lines.push('💡 ' + m.note);
+            sub = lines.join('\n');
+          }
+          return {
+            label:`${m.dir} ｜ ${m.loc}`, formula:m.coef, sub,
+            value: m.M>0 ? m.M.toFixed(3) : (m.V>0 ? m.V.toFixed(3) : '—'),
+            unit: m.M>0 ? 'tf·m/m' : (m.V>0 ? 'tf/m' : ''),
+            ok: null
+          };
+        })
+      },
+      { group: r.mode==='design' ? '撓曲鋼筋設計' : '撓曲鋼筋檢核', items: r.flexRows.length ? r.flexRows.map(f => {
+          const a = (f.As * r.fy) / (0.85 * r.fc * 100);
+          const arm = f.d - a/2;
+          const phi = f.phi;
+          const phiTag = (phi >= 0.895) ? '拉控' : (phi <= 0.655) ? '壓控' : '過渡';
+          const baseSub = `${f.barNo} @ ${f.sp.toFixed(1)} cm，d=${f.d.toFixed(2)}，As 需求=${f.AsReq.toFixed(2)}, 配置=${f.As.toFixed(2)} cm²/m`;
+          const stepSub = r.showSteps
+            ? baseSub + `\n  Mu = ${f.Mu.toFixed(3)} tf·m/m × 1e5 = ${(f.Mu*1e5).toFixed(0)} kgf·cm`
+                     + `\n  a = As·fy/(0.85·fc'·b) = ${f.As.toFixed(2)}×${r.fy}/(0.85×${r.fc}×100) = ${a.toFixed(3)} cm`
+                     + `\n  d − a/2 = ${f.d.toFixed(2)} − ${(a/2).toFixed(3)} = ${arm.toFixed(3)} cm`
+                     + `\n  εt = ${f.epsT.toFixed(4)} → φ = ${phi.toFixed(3)} (${phiTag}, 規範 21.2.2)`
+                     + `\n  φMn = ${phi.toFixed(3)}·As·fy·(d−a/2) = ${phi.toFixed(3)}×${f.As.toFixed(2)}×${r.fy}×${arm.toFixed(3)} / 1e5 = ${f.phiMn.toFixed(3)} tf·m/m`
+            : baseSub;
+          return { label:f.loc, formula:'φMn = φ·As·fy·(d−a/2)', sub: stepSub,
+            value:`${f.phiMn.toFixed(3)} / ${f.Mu.toFixed(3)}`, unit:'tf·m/m', ok:f.ok };
+        }) : [{ label:'(無撓曲位置)', formula:'—', sub:'—', value:'—', ok:null }]
+      },
+      { group:r.isOneWay ? '剪力檢核' : '剪力初估', items:[
+        shearReportItem(`短向 φVn ≥ Vu${(r.shearX.Vs||0)>0?'（含 Vs）':'（Vs=0）'}`, r.shearX, r.shearLongX, r.VuX),
+        ...(r.isOneWay ? [] : [
+          shearReportItem(`長向 φVn ≥ Vu${(r.shearY&&r.shearY.Vs>0)?'（含 Vs）':'（Vs=0）'}`, r.shearY, r.shearLongY, r.VuY, '本 Vu 為簡化條帶反力估算，供初步比較用。')
+        ])
+      ]},
+      ...(r.punchData ? [{ group:'雙向衝剪', items:[
+        ...(r.punchData.usesSectionLoads && !r.punchData.sectionCheck ? [] : [
+        { label:'臨界周長 bo', formula:r.punchData.punchGeometry.formula,
+          sub:`bo = ${r.punchData.bo.toFixed(1)} cm\n${r.punchData.punchGeometry.basis}\n臨界斷面內面積 = ${(r.punchData.punchArea * 1e4).toFixed(1)} cm²`
+            + (r.punchData.usesSectionLoads ? `\n頂筋平均 d = ${r.punchData.dPunch.toFixed(3)} cm（22.6.2.1）` : ''),
+          value:`${r.punchData.bo.toFixed(1)}`, unit:'cm', ok:null }]),
+        ...(r.punchData.usesSectionLoads ? punchSectionReportItems(r.punchData) : [
+        { label:r.punchData.punchVs ? '柱旁補強試算 φVn / Vu' : 'φVn ≥ Vu (衝剪)（Vs=0）',
+          formula: r.punchData.puOn
+            ? 'vn = vc(折減) + vs，vs = Av·fyt/(bo·s)，vn ≤ 上限'
+            : 'vc = min(1.06λs√fc, 0.53(1+2/βc)λs√fc, 0.265(αs·d/bo+2)λs√fc)',
+          sub:`平均 d = ${r.punchData.dPunch.toFixed(2)} cm，λs = ${r.punchData.lambdaS.toFixed(3)}`
+            + (Math.sqrt(r.fc) > r.punchData.rootFc ? '\n√f′c 採上限 26.5（22.6.3.1）' : '')
+            + `\nφVc（混凝土單獨）= ${r.punchData.phiVc2.toFixed(2)} tf`
+            + (r.punchData.puOn && r.punchData.punchVs
+                ? `\n衝剪鋼筋(${r.punchData.punchVs.type==='stud'?'剪力釘':'閉合箍'})：vc折減=${r.punchData.punchVs.vc.toFixed(2)}、vs=${r.punchData.punchVs.vs.toFixed(2)}、vn=${r.punchData.punchVs.vn.toFixed(2)} ≤ 上限 ${r.punchData.punchVs.vnMax.toFixed(2)} kgf/cm²`
+                  + `\n→ φVn = φ(Vc+Vs) = ${r.punchData.phiVnPunch.toFixed(2)} tf` : '')
+            + `\nVu,base = ${r.punchData.VuPunchBase.toFixed(2)} tf`
+            + (r.punchData.punchAmp > 1 ? `\n保守放大 = ${r.punchData.punchAmp.toFixed(2)} × Vu,base = ${r.punchData.VuPunch.toFixed(2)} tf` : '')
+            + `\n${r.punchData.warning}`
+            + (r.punchData.reinforcementReview ? `\n${r.punchData.reinforcementReview}` : ''),
+          value:`${r.punchData.phiVnPunch.toFixed(2)} / ${r.punchData.VuPunch.toFixed(2)}`,
+          unit:'tf', ok:r.punchData.punchVs ? null : r.punchData.ok }])
+      ]}] : []),
+      // ─── 溫度收縮筋檢核 (規範 24.4.3) ───
+      // 對每一層 × 每一向比較實際 As 與 As,min,t；單向板長向僅靠此檢核
+      { group:'溫度收縮筋檢核 (規範 24.4.3)', items: (() => {
+        const layers = r.isThick
+          ? [
+              ['底層 短向 (X)', r.barNoXBot, r.spXBot],
+              ['底層 長向 (Y)', r.barNoYBot, r.spYBot],
+              ['頂層 短向 (X)', r.barNoXTop, r.spXTop],
+              ['頂層 長向 (Y)', r.barNoYTop, r.spYTop],
+            ]
+          : [
+              ['短向 (X) 單層', r.barNoXBot, r.spXBot],
+              ['長向 (Y) 單層', r.barNoYBot, r.spYBot],
+            ];
+        return layers.map(([lbl, bar, sp]) => {
+          const ab = (typeof REBAR_TABLE !== 'undefined' && REBAR_TABLE[bar]) ? REBAR_TABLE[bar].area : 0;
+          const AsAct = sp > 0 ? (100 / sp) * ab : 0;
+          const okAs = AsAct >= r.AsMin - 1e-6;
+          const okSp = sp > 0 && sp <= r.sMaxT + 1e-6;
+          const ok = okAs && okSp;
+          const isYTempOnly = r.isOneWay && lbl.includes('Y');
+          return {
+            label: lbl, formula: 'As ≥ As,min,t　且　s ≤ smax,t',
+            sub: `${bar} @ ${sp.toFixed(1)} cm → As 配置 = ${AsAct.toFixed(2)} cm²/m`
+                + `\nAs,min,t (ρt=${r.rhoT.toFixed(4)}, fyt=${r.fyT}) = ${r.AsMin.toFixed(2)} cm²/m → ${okAs ? '✓ 合' : '✗ 不足'}`
+                + `\n間距 ${sp.toFixed(1)} cm ≤ smax,t = min(5h, 45) = ${r.sMaxT.toFixed(0)} cm → ${okSp ? '✓ 合' : '✗ 超過'}`,
+            value: `${AsAct.toFixed(2)} / ${r.AsMin.toFixed(2)}`, unit: 'cm²/m', ok,
+            note: isYTempOnly ? '單向板長向：此方向僅配溫度收縮筋' : ''
+          };
+        });
+      })() },
+      { group:'鋼筋細節', items:[
+        { label:'溫度筋 As,min', formula:`ρt·b·h　(ρt = 0.0018，24.4.3.2)`,
+          sub: r.showSteps
+            ? `規範 24.4.3.2：fyt=${r.fyT} → ρt = ${r.rhoTFormula}\nAs,min = ${r.rhoT.toFixed(4)} × 100 × ${r.h} = ${r.AsMin.toFixed(2)} cm²/m`
+            : `ρt=${r.rhoT.toFixed(4)} (fyt=${r.fyT}) → ${r.rhoT.toFixed(4)}·100·${r.h} = ${r.AsMin.toFixed(2)}`,
+          value:`${r.AsMin.toFixed(2)}`, unit:'cm²/m', ok:null },
+        { label:'主筋最大間距', formula: r.isOneWay ? 'min(3h, 45)' : 'min(2h, 45)',
+          sub:`smax = ${r.sMaxFlexFormula} = ${r.sMaxF.toFixed(0)} cm  ${r.isOneWay?'(規範 7.7.2.3 一向板)':'(規範 8.7.2.2 二向板)'}`,
+          value:`${r.sMaxF.toFixed(0)}`, unit:'cm',
+          ok:(r.spXBot<=r.sMaxF) && (r.spYBot<=r.sMaxF) && (!r.isThick || ((r.spXTop<=r.sMaxF) && (r.spYTop<=r.sMaxF))) },
+        { label:'溫度筋最大間距', formula:'min(5h, 45)',
+          sub:`smax = min(${(5*r.h).toFixed(0)}, 45) = ${r.sMaxT.toFixed(0)} cm`,
+          value:`${r.sMaxT.toFixed(0)}`, unit:'cm', ok:null },
+      ]},
+    ];
+
+    const isDesignMode = (r.mode === 'design');
+    const reportGrade = r.isOneWay ? '單向板係數法 + 其他項目初步檢核' : '簡化條帶法初步設計';
+    const diagrams = [];
+    const sectionData = svgToDataURL($('sectionSVG')?.querySelector('svg'));
+    if (sectionData) {
+      diagrams.push({
+        title:'板 1 m 寬條帶斷面配筋示意',
+        dataURL: sectionData,
+        caption:`${r.isThick ? '雙層' : '單層'}配筋；藍色為 X 向短向筋，綠色為 Y 向長向筋。`,
+        width:520
+      });
+    }
+
+    const fmtStep = (v, d=3) => (v == null || !isFinite(v)) ? '—' : Number(v).toFixed(d);
+    const stepsArr = [];
+    if (r.showSteps) {
+      stepsArr.push({
+        group:'分析方法與載重',
+        body:[
+          `採用方法：${r.methodLabel}`,
+          `板型：${({one:'單向板', two:'雙向板 (有梁)', flat:'無梁版', flatDrop:'無梁版+柱頭板'})[r.stype] || r.stype}`,
+          `代表跨：X=${getSupportName(r.supX)}；Y=${getSupportName(r.supY)}`,
+          `淨跨：ℓnx=${fmtStep(r.lnX_cm,1)} cm；ℓny=${fmtStep(r.lnY_cm,1)} cm`,
+          `載重來源：${({manual:'手動輸入 wu_manual', dlll:'DL + LL 計算值 wu_dlll', combo:'完整載重組合結果 wu_combo'})[r.wuSource] || '—'}`,
+          `wu_used=${fmtStep(r.wu,3)} tf/m²`,
+          `計算式：${r.wuFormula}`,
+        ].join('\n')
+      });
+      stepsArr.push({
+        group:'板厚與內力',
+        body:[
+          `hmin 依據：${r.hminRef}`,
+          r.hminFormula,
+          `檢核：h=${fmtStep(r.h,1)} cm；hmin=${fmtStep(r.hmin,1)} cm → ${r.h >= r.hmin ? 'OK' : 'NG'}`,
+          '',
+          ...r.moments.map(m => {
+            const result = m.M > 0
+              ? `Mu=${fmtStep(m.M,3)} tf·m/m`
+              : (m.V > 0 ? `Vu=${fmtStep(m.V,3)} tf/m` : '僅配溫度收縮筋');
+            return `${m.dir} ${m.loc}: ${m.coef}；${m.step || m.ref || ''}；${result}`;
+          })
+        ].join('\n')
+      });
+      if (r.flexRows.length) {
+        stepsArr.push({
+          group:'撓曲鋼筋',
+          body: r.flexRows.map(f => [
+            `${f.loc}`,
+            `Mu=${fmtStep(f.Mu,3)} tf·m/m；d=${fmtStep(f.d,2)} cm；${f.barNo} @ ${fmtStep(f.sp,1)} cm`,
+            `As 需求=${fmtStep(f.AsReq,2)} cm²/m；As 配置=${fmtStep(f.As,2)} cm²/m`,
+            `φ=${fmtStep(f.phi,3)}；φMn=${fmtStep(f.phiMn,3)} tf·m/m → ${f.ok ? 'OK' : 'NG'}`,
+          ].join('\n')).join('\n\n')
+        });
+      }
+      const swUsed = (r.shearX.Vs || 0) > 0;
+      const shearLines = [
+        swUsed ? '一向剪力：計入剪力鋼筋 Vs（規範 22.5），φVn=φ(Vc+Vs)' : '一向剪力：無剪力補強假設 Vn=Vc, Vs=0',
+        `短向：As,eff=${fmtStep(r.shearLongX.AsEff,2)} cm²/m，ρw=${fmtStep(r.shearLongX.rhoW,5)}，λs=${fmtStep(r.shearX.lambdaS,3)}`,
+        `短向 φVc = ${fmtStep(r.shearX.phiVc,3)} tf/m`
+          + (swUsed ? `；Vs=${fmtStep(r.shearX.Vs,3)} → φVn=${fmtStep(r.shearX.phiVn,3)} tf/m` : '')
+          + `；VuX = ${fmtStep(r.VuX,3)} tf/m → ${r.shearX.phiVn >= r.VuX ? 'OK' : 'NG'}`,
+      ];
+      if (!r.isOneWay) {
+        shearLines.push(`長向：As,eff=${fmtStep(r.shearLongY.AsEff,2)} cm²/m，ρw=${fmtStep(r.shearLongY.rhoW,5)}，λs=${fmtStep(r.shearY.lambdaS,3)}`);
+        shearLines.push(`長向 φVc = ${fmtStep(r.shearY.phiVc,3)} tf/m`
+          + ((r.shearY.Vs||0)>0 ? `；Vs=${fmtStep(r.shearY.Vs,3)} → φVn=${fmtStep(r.shearY.phiVn,3)} tf/m` : '')
+          + `；VuY = ${fmtStep(r.VuY,3)} tf/m → ${r.shearY.phiVn >= r.VuY ? 'OK' : 'NG'}`);
+      }
+      if (r.punchData?.usesSectionLoads && !r.punchData.sectionCheck) {
+        shearLines.push(`內柱偏心衝剪待確認：${r.punchData.sectionReason}`);
+        if (r.punchData.transferEvidence) {
+          shearLines.push(...slabTransferResultText(r.punchData.transferEvidence, r.punchData.transferCheck));
+        }
+      } else if (r.punchData) {
+        shearLines.push('');
+        shearLines.push(`衝剪 ${r.punchData.punchGeometry.formula} = ${fmtStep(r.punchData.bo,1)} cm；${r.punchData.punchGeometry.basis}`);
+        shearLines.push(`臨界斷面內面積=${fmtStep(r.punchData.punchArea * 1e4,1)} cm²；λs=${fmtStep(r.punchData.lambdaS,3)}；φVc(混凝土單獨)=${fmtStep(r.punchData.phiVc2,2)} tf`);
+        if (r.punchData.puOn && r.punchData.punchVs) {
+          shearLines.push(`衝剪鋼筋(${r.punchData.punchVs.type==='stud'?'剪力釘':'閉合箍'})：vc折減=${fmtStep(r.punchData.punchVs.vc,2)}、vs=${fmtStep(r.punchData.punchVs.vs,2)}、vn=${fmtStep(r.punchData.punchVs.vn,2)} ≤ 上限 ${fmtStep(r.punchData.punchVs.vnMax,2)} kgf/cm²`);
+        }
+        if (r.punchData.usesSectionLoads) {
+          punchSectionReportItems(r.punchData).forEach(item => shearLines.push(`${item.label}\n${item.sub}`));
+        } else {
+          shearLines.push(`Vu,base=${fmtStep(r.punchData.VuPunchBase,2)} tf；放大係數=${fmtStep(r.punchData.punchAmp,2)}`);
+          const comparison = `φVn=${fmtStep(r.punchData.phiVnPunch,2)} tf；Vu=${fmtStep(r.punchData.VuPunch,2)} tf`;
+          shearLines.push(r.punchData.punchVs
+            ? `柱旁試算 ${comparison}。 ${r.punchData.reinforcementReview}`
+            : `${comparison} → ${r.punchData.ok ? 'OK' : 'NG'}`);
+        }
+        if (r.punchData.warning) shearLines.push(r.punchData.warning);
+      }
+      stepsArr.push({ group:'剪力與衝剪', body:shearLines.join('\n') });
+    }
+    if (typeof window.enrichSlabProReport === 'function') {
+      window.enrichSlabProReport({ r, isDesignMode, inputs, checks, diagrams });
+    }
+    return openReport({
+      title: isDesignMode ? '鋼筋混凝土板設計計算書' : '鋼筋混凝土板結構檢核計算書',
+      outputSource:{ tool:'板 Slab 設計／檢核', version:'V3.5' },
+      textExport:true,
+      autoPrint:options && options.autoPrint === true,
+      subtitle: isDesignMode
+        ? `RC Slab Preliminary Design Report — ${reportGrade}`
+        : `RC Slab Preliminary Verification Report — ${reportGrade}`,
+      project: proj,
+      calculationFingerprint: projectSnapshot.calculationFingerprint,
+      documentState: attachmentReadiness.documentState,
+      documentClass: attachmentReadiness.documentClass,
+      summary:false,
+      inputs, checks, diagrams, steps:stepsArr,
+      symbols:[
+        { sym:"fc'", desc:'混凝土抗壓強度' },
+        { sym:'fy',  desc:'鋼筋降伏強度' },
+        { sym:'Lx',  desc:'短向跨距 (中心至中心)' },
+        { sym:'Ly',  desc:'長向跨距' },
+        { sym:'h',   desc:'板厚' },
+        { sym:'dX',  desc:'短向有效深 (短向筋在外層)' },
+        { sym:'dY',  desc:'長向有效深 (長向筋在內層)' },
+        { sym:'wu',  desc:'已因數化均佈設計載重' },
+        { sym:'βc',  desc:'柱長短邊比 (衝剪用)' },
+        { sym:'αs',  desc:'柱位係數 (內柱40, 邊柱30, 角柱20)' },
+      ],
+      notes:[
+        '依據 112 年混凝土結構設計規範 6.5、22.5、22.6 及相關最小厚度與配筋條文；雙向 / 無梁板主體目前為簡化二向條帶初估，非完整 8.10 DDM。',
+        ((r.shearX.Vs||0)>0 || (r.punchData && r.punchData.puOn))
+          ? '本案剪力已計入剪力鋼筋 Vs（規範 22.5 單向／22.6 衝剪）；採用之箍筋、間距、Vs、vn 上限及板厚容置條件如上述檢核。'
+          : '一向剪力目前採無剪力補強假設：Vn=Vc、Vs=0；縱向主筋只作為 ρw 影響 Vc，不自動視為剪力鋼筋。',
+        '雙向 / 無梁板分析未包含 DDM 之總靜力矩分配、column strip / middle strip 細分配、邊柱列與角柱列處理。',
+        '無梁板衝剪 Vu 採 tributary-area 初估或柱位保守放大估算，未包含 unbalanced moment transfer。'
+      ]
+    });
+  }
+
+  function svgToDataURL(svg) {
+    if (!svg) return '';
+    const clone = svg.cloneNode(true);
+    if (!clone.getAttribute('xmlns')) clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const serialized = new XMLSerializer().serializeToString(clone);
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(serialized);
+  }
+
+  // ─── LoadCombo (完整模式) ─────────────────────────
+  // wu (均佈) 視為 M=wu·1m²，以 LoadCombo 計算後寫回 wuCombo
+  const lcSlabCfg = {
+    prefix: 'lcSlab',
+    forces: [{ key:'wu', label:'wu', unit:'tf/m²' }],
+    targetIds: { wu:'wuCombo' },
+  };
+  $('lcSlabPanel').innerHTML = LoadCombo.buildPanel(lcSlabCfg);
+  LoadCombo.bind(lcSlabCfg);
+
+  // ─── 事件綁定 ──────────────────────────────────
+  document.querySelectorAll('input, select').forEach(el => {
+    el.addEventListener('input', scheduleCalc);
+    el.addEventListener('change', scheduleCalc);
+  });
+  $('btnReport').addEventListener('click', buildSlabReport);
+  $('btnPrintReport').addEventListener('click', () => buildSlabReport({ autoPrint:true }));
+  window.addEventListener('load', () => { updateSelfWt(); updatePunchModeHint(); syncVsInputs(); syncDesignFields(); syncDetailHelp(); syncAdvancedCaseTools(); calcSlab(); });
+</script>
+<script src="../../結構工具箱/core/ui/tool-workflow.js"></script>
+<script src="../../tool-nav.manifest.js" defer></script>
+<script src="../../tool-chrome.js" defer></script>
+<script src="../../tool-page-a11y.js" defer></script>
+<script src="../../結構工具箱/assets/hy/tool-ui-collapsible-summary.js" defer></script>
+<script src="../../結構工具箱/assets/hy/tool-draft-guard.js" data-draft-choices=".mode-btn[data-mode]" defer></script>
+<script src="../../結構工具箱/assets/hy/tool-sticky-summary.js" data-sticky-summary="rc-slab" defer></script>
+<script src="../../結構工具箱/tools/project-meta-profile.js"></script>
+
+<script id="hySlabProEnhancements">
+(function () {
+  'use strict';
+
+  function fmt(v, d) {
+    return Number.isFinite(Number(v)) ? Number(v).toFixed(d) : '—';
+  }
+
+  function setCellState(id, state) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('is-ok', 'is-ng', 'is-warn');
+    if (state === 'ok') el.classList.add('is-ok');
+    else if (state === 'ng') el.classList.add('is-ng');
+    else if (state === 'warn') el.classList.add('is-warn');
+  }
+
+  function updateDcBar(barId, numId, tagId, ratio, numText, ok) {
+    var bar = document.getElementById(barId);
+    var num = document.getElementById(numId);
+    var tag = document.getElementById(tagId);
+    var rVal = Number.isFinite(ratio) ? ratio : 0;
+    var pct = Math.min(100, Math.max(0, rVal * 100));
+    if (bar) {
+      bar.style.width = pct.toFixed(1) + '%';
+      bar.classList.remove('is-tight', 'is-ng');
+      if (!ok || rVal > 1.0) bar.classList.add('is-ng');
+      else if (rVal > 0.85) bar.classList.add('is-tight');
+    }
+    if (num) num.textContent = numText;
+    if (tag) {
+      tag.textContent = ok ? 'OK' : 'NG';
+      tag.classList.toggle('is-ok', Boolean(ok));
+      tag.classList.toggle('is-ng', !ok);
+    }
+  }
+
+  function drawDimLine(ctx, x1, y1, x2, y2, text, offsetText) {
+    ctx.save();
+    ctx.strokeStyle = '#334155';
+    ctx.fillStyle = '#001440';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    var tick = 5;
+    var isHoriz = Math.abs(y2 - y1) < 1;
+    [[x1, y1], [x2, y2]].forEach(function (pt) {
+      ctx.beginPath(); ctx.moveTo(pt[0] - tick, pt[1] + tick); ctx.lineTo(pt[0] + tick, pt[1] - tick); ctx.stroke();
+    });
+    ctx.font = '700 15px "Consolas", "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    if (isHoriz) ctx.fillText(text, mx, my + (offsetText || 18));
+    else {
+      ctx.save(); ctx.translate(mx + (offsetText || -22), my); ctx.rotate(-Math.PI / 2);
+      ctx.fillText(text, 0, 0); ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // CAD 級繪圖引擎 1：RC 樓板單位寬 (b=100cm) 斷面配筋詳圖 (840×560)
+  // =========================================================================
+  function drawSlabProSection(canvas, r) {
+    if (!canvas) return;
+    var ctx = canvas.getContext('2d');
+    var W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#F1F5F9';
+    ctx.lineWidth = 1;
+    for (var gx = 28; gx < W; gx += 28) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+    for (var gy = 28; gy < H; gy += 28) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    ctx.strokeStyle = '#9AA9CB';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(8, 8, W - 16, H - 16);
+
+    if (!r || !(r.h > 0)) return;
+
+    // Header
+    ctx.fillStyle = '#002060';
+    ctx.fillRect(16, 16, 6, 28);
+    ctx.font = '700 18px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('SECTION A-A　RC 樓板單位寬斷面配筋詳圖', 30, 36);
+    ctx.fillStyle = '#64748B';
+    ctx.font = '600 13px "Consolas", "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText("fc'=" + fmt(r.fc, 0) + ' / fy=' + fmt(r.fy, 0) + ' / fyt=' + fmt(r.fyT, 0) + ' kgf/cm²', W - 22, 35);
+
+    var h = r.h, cover = r.cover || 2;
+    var slabX0 = 110, slabW = 450;
+    var slabH = Math.max(135, Math.min(240, h * 9.5));
+    var topY = 175, botY = topY + slabH;
+    var slabX1 = slabX0 + slabW;
+
+    // Concrete section + outline BEFORE hatching
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(slabX0, topY, slabW, slabH);
+    ctx.fillStyle = '#EDF2F8';
+    ctx.fill();
+    ctx.strokeStyle = '#001440';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(0, 32, 96, 0.08)';
+    ctx.lineWidth = 1.2;
+    for (var d = -slabH; d < slabW + slabH; d += 14) {
+      ctx.beginPath(); ctx.moveTo(slabX0 + d, topY); ctx.lineTo(slabX0 + d - slabH, botY); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.restore();
+
+    // Break-line zigzag indicators on left & right edges (100 cm typical strip)
+    var covPx = Math.max(18, Math.min(36, (cover / h) * slabH));
+    var rMain = 7.2;
+    var nDots = Math.max(4, Math.min(9, Math.round(100 / Math.max(10, Number(r.spXBot) || 20)) + 1));
+
+    // Bottom layer (short-span main bars as dots, long-span distribution bar as inner horizontal line)
+    var botMainY = botY - covPx - rMain;
+    var botDistY = botMainY - rMain - 4;
+    ctx.strokeStyle = '#2E4C94';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(slabX0 + 10, botDistY); ctx.lineTo(slabX1 - 10, botDistY); ctx.stroke();
+    for (var i = 0; i < nDots; i++) {
+      var bx = slabX0 + 28 + ((slabW - 56) * i) / Math.max(1, nDots - 1);
+      ctx.beginPath(); ctx.arc(bx, botMainY, rMain, 0, Math.PI * 2);
+      ctx.fillStyle = '#002060'; ctx.fill();
+      ctx.lineWidth = 1.4; ctx.strokeStyle = '#FFFFFF'; ctx.stroke();
+    }
+
+    // Top layer (if thick double-layer slab)
+    var topMainY = topY + covPx + rMain;
+    var topDistY = topMainY + rMain + 4;
+    if (r.isThick) {
+      var nDotsTop = Math.max(4, Math.min(9, Math.round(100 / Math.max(10, Number(r.spXTop) || 20)) + 1));
+      ctx.strokeStyle = '#2E4C94';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(slabX0 + 10, topDistY); ctx.lineTo(slabX1 - 10, topDistY); ctx.stroke();
+      for (var j = 0; j < nDotsTop; j++) {
+        var tx = slabX0 + 28 + ((slabW - 56) * j) / Math.max(1, nDotsTop - 1);
+        ctx.beginPath(); ctx.arc(tx, topMainY, rMain, 0, Math.PI * 2);
+        ctx.fillStyle = '#002060'; ctx.fill();
+        ctx.lineWidth = 1.4; ctx.strokeStyle = '#FFFFFF'; ctx.stroke();
+      }
+    }
+
+    // Dimension lines: h (left) & b = 100 cm (bottom)
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(slabX0 - 6, topY); ctx.lineTo(slabX0 - 48, topY);
+    ctx.moveTo(slabX0 - 6, botY); ctx.lineTo(slabX0 - 48, botY);
+    ctx.moveTo(slabX0, botY + 6); ctx.lineTo(slabX0, botY + 42);
+    ctx.moveTo(slabX1, botY + 6); ctx.lineTo(slabX1, botY + 42);
+    ctx.stroke();
+    drawDimLine(ctx, slabX0 - 38, topY, slabX0 - 38, botY, 'h = ' + fmt(h, 0) + ' cm', -20);
+    drawDimLine(ctx, slabX0, botY + 32, slabX1, botY + 32, '單位板寬 b = 100 cm', 20);
+
+    // Right-Side Callouts
+    var callX = slabX1 + 26, endX = W - 22;
+    function callout(tx, ty, ly, title, sub, col) {
+      ctx.save();
+      ctx.strokeStyle = '#2E4C94'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(callX, ly); ctx.lineTo(endX, ly); ctx.stroke();
+      ctx.beginPath(); ctx.arc(tx, ty, 3.5, 0, Math.PI * 2); ctx.fillStyle = col || '#002060'; ctx.fill();
+      ctx.fillStyle = '#001440'; ctx.font = '700 14px "Noto Sans TC", "Consolas", sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(title, callX + 4, ly - 6);
+      if (sub) { ctx.fillStyle = '#475569'; ctx.font = '600 12.5px "Consolas", "Noto Sans TC", sans-serif'; ctx.fillText(sub, callX + 4, ly + 15); }
+      ctx.restore();
+    }
+
+    if (r.isThick) {
+      callout(slabX1 - 28, topMainY, topY - 12, '頂層短向 ' + r.barNoXTop + '@' + fmt(r.spXTop, 0), '頂長向 ' + r.barNoYTop + '@' + fmt(r.spYTop, 0) + ' (dX=' + fmt(r.dXTop, 1) + ')', '#002060');
+    } else {
+      callout(slabX1 - 28, topY + 20, topY - 12, '薄板單層配置', 'h ≤ 12 cm 單層雙向配筋', '#475569');
+    }
+    callout(slabX1 - 28, botMainY, botY + 12, '底層短向 ' + r.barNoXBot + '@' + fmt(r.spXBot, 0), '底長向 ' + r.barNoYBot + '@' + fmt(r.spYBot, 0) + ' (dX=' + fmt(r.dXBot, 1) + ')', '#002060');
+
+    // Bottom engineering strip
+    ctx.fillStyle = '#F3F5FA';
+    ctx.fillRect(16, H - 54, W - 32, 38);
+    ctx.strokeStyle = '#9AA9CB'; ctx.lineWidth = 1; ctx.strokeRect(16, H - 54, W - 32, 38);
+    ctx.fillStyle = '#001440'; ctx.font = '700 14px "Consolas", "Noto Sans TC", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(
+      (r.isOneWay ? '單向板' : (r.isFlat ? '無梁板' : '雙向板')) +
+      '  ｜  Lx×Ly=' + fmt(r.Lx, 0) + '×' + fmt(r.Ly, 0) + ' cm' +
+      '  ｜  cover=' + fmt(cover, 1) + ' cm' +
+      '  ｜  wu=' + fmt(r.wu, 2) + ' tf/m²',
+      W / 2, H - 30
+    );
+  }
+
+  // =========================================================================
+  // CAD 級繪圖引擎 2：樓板撓曲應變相容與 Whitney 應力塊示意圖 (840×560)
+  // =========================================================================
+  function getGoverningFlexRow(r) {
+    if (!r || !Array.isArray(r.flexRows) || !r.flexRows.length) return null;
+    return r.flexRows.reduce(function (best, row) {
+      var dc = (row.phiMn > 0) ? (Math.abs(row.Mu || 0) / row.phiMn) : 0;
+      var bestDc = best && best.phiMn > 0 ? (Math.abs(best.Mu || 0) / best.phiMn) : -1;
+      return dc > bestDc ? row : best;
+    }, null);
+  }
+
+  function drawSlabProStrainStress(canvas, r) {
+    if (!canvas) return;
+    var ctx = canvas.getContext('2d');
+    var W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#9AA9CB'; ctx.lineWidth = 2; ctx.strokeRect(8, 8, W - 16, H - 16);
+    if (!r || !(r.h > 0)) return;
+
+    var gov = getGoverningFlexRow(r);
+    var h = r.h, d = (gov && gov.d) || r.dXBot || (h - 3);
+    var As = (gov && gov.AsProv) || r.AsMin || 3.5;
+    var fc = r.fc || 280, fy = r.fy || 2800;
+    var beta1 = fc <= 280 ? 0.85 : Math.max(0.65, 0.85 - 0.05 * (fc - 280) / 70);
+    var a = Math.min(d * 0.65, (As * fy) / (0.85 * fc * 100));
+    var c = Math.max(0.3, a / beta1);
+    var epsT = 0.003 * (d - c) / c;
+    var jd = Math.max(0, d - a / 2);
+    var Cc_tf = (As * fy) / 1000;
+    var phiMn = (gov && gov.phiMn) ? gov.phiMn : (0.9 * As * fy * jd / 100000);
+    var okTension = epsT >= 0.005;
+
+    ctx.fillStyle = '#002060'; ctx.fillRect(16, 16, 6, 28);
+    ctx.font = '700 18px "Noto Sans TC", sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('樓板主控斷面應變相容與 Whitney 應力塊', 30, 36);
+    ctx.fillStyle = okTension ? '#1F7A4D' : '#C00000';
+    ctx.font = '700 14px "Consolas", "Noto Sans TC", sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(okTension ? '拉力控制斷面 (φ = 0.90)' : '非完全拉力控制', W - 22, 35);
+
+    var topY = 98, botY = 432, totH = botY - topY;
+    var yOf = function (dep) { return topY + (Math.max(0, Math.min(h, dep)) / h) * totH; };
+    var yA = Math.max(topY + 18, yOf(a));
+    var yC = Math.max(yA + 6, yOf(c));
+    var yD = yOf(d);
+
+    ctx.fillStyle = '#2E4C94'; ctx.font = '700 15px "Noto Sans TC", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('① 斷面壓區 (b=100)', 135, 76);
+    ctx.fillText('② 線性應變分布 (ε)', 395, 76);
+    ctx.fillText('③ Whitney 應力塊與力偶', 665, 76);
+
+    // Column 1
+    var sx = 85, sw = 100;
+    ctx.fillStyle = '#F1F5F9'; ctx.strokeStyle = '#001440'; ctx.lineWidth = 2;
+    ctx.fillRect(sx, topY, sw, totH); ctx.strokeRect(sx, topY, sw, totH);
+    ctx.fillStyle = 'rgba(0, 32, 96, 0.16)'; ctx.fillRect(sx, topY, sw, yA - topY);
+    ctx.fillStyle = '#002060';
+    for (var ri = 0; ri < 4; ri++) { ctx.beginPath(); ctx.arc(sx + 20 + ri * 20, yD, 4.8, 0, Math.PI * 2); ctx.fill(); }
+
+    ctx.save(); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 1.2; ctx.setLineDash([5, 4]);
+    [topY, yC, yD, botY].forEach(function (yy) { ctx.beginPath(); ctx.moveTo(sx + sw + 6, yy); ctx.lineTo(W - 32, yy); ctx.stroke(); });
+    ctx.restore();
+    ctx.save(); ctx.strokeStyle = '#B8860B'; ctx.lineWidth = 1.8; ctx.setLineDash([8, 4]);
+    ctx.beginPath(); ctx.moveTo(sx - 18, yC); ctx.lineTo(540, yC); ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#001440'; ctx.font = '700 13px "Consolas", sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText('c=' + fmt(c, 2), sx - 8, (topY + yC) / 2 + 4);
+    ctx.fillText('d=' + fmt(d, 1), sx - 8, yD + 4);
+    ctx.fillStyle = '#002060'; ctx.textAlign = 'center';
+    ctx.fillText('a=' + fmt(a, 2), sx + sw / 2, topY + (yA - topY) / 2 + 4);
+
+    // Column 2: Strain
+    var zeroX = 395, compW = 72, tensW = Math.min(130, Math.max(60, (epsT / 0.003) * 18));
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(zeroX, topY); ctx.lineTo(zeroX, yD); ctx.stroke();
+    ctx.fillStyle = 'rgba(0, 32, 96, 0.14)';
+    ctx.beginPath(); ctx.moveTo(zeroX, topY); ctx.lineTo(zeroX - compW, topY); ctx.lineTo(zeroX, yC); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(31, 122, 77, 0.16)';
+    ctx.beginPath(); ctx.moveTo(zeroX, yC); ctx.lineTo(zeroX + tensW, yD); ctx.lineTo(zeroX, yD); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#002060'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(zeroX - compW, topY); ctx.lineTo(zeroX + tensW, yD); ctx.stroke();
+
+    ctx.fillStyle = '#001440'; ctx.font = '700 14px "Consolas", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('εcu = 0.003', zeroX - compW / 2, topY - 8);
+    ctx.fillStyle = '#1F7A4D'; ctx.textAlign = 'left';
+    ctx.fillText('εt = ' + fmt(epsT, 4), zeroX + 8, yD + 22);
+
+    // Column 3: Whitney Stress Block & Force Couple
+    var stX = 575, blockW = 84;
+    ctx.fillStyle = 'rgba(0, 32, 96, 0.22)'; ctx.strokeStyle = '#002060'; ctx.lineWidth = 2;
+    ctx.fillRect(stX, topY, blockW, yA - topY); ctx.strokeRect(stX, topY, blockW, yA - topY);
+    ctx.fillStyle = '#001440'; ctx.font = '700 13px "Consolas", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText("0.85 fc'", stX + blockW / 2, topY - 8);
+
+    function arrowLbl(x1, y1, x2, y2, col, txt) {
+      ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      var ang = Math.atan2(y2 - y1, x2 - x1);
+      ctx.beginPath(); ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - 10 * Math.cos(ang - 0.4), y2 - 10 * Math.sin(ang - 0.4));
+      ctx.lineTo(x2 - 10 * Math.cos(ang + 0.4), y2 - 10 * Math.sin(ang + 0.4));
+      ctx.closePath(); ctx.fill();
+      var lx = Math.max(x1, x2) + 8, ly = y1 + 4;
+      ctx.font = '700 13.5px "Consolas", "Noto Sans TC", sans-serif'; ctx.textAlign = 'left';
+      ctx.lineWidth = 4; ctx.strokeStyle = '#FFFFFF'; ctx.strokeText(txt, lx, ly); ctx.fillText(txt, lx, ly);
+      ctx.restore();
+    }
+    var yCc = topY + (yA - topY) / 2;
+    arrowLbl(stX + blockW + 44, yCc, stX + blockW + 4, yCc, '#002060', 'Cc = ' + fmt(Cc_tf, 1) + ' tf/m');
+    arrowLbl(stX + 4, yD, stX + blockW + 44, yD, '#1F7A4D', 'Ts = ' + fmt(Cc_tf, 1) + ' tf/m');
+
+    ctx.save(); ctx.strokeStyle = '#2E4C94'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(stX + blockW / 2, yCc + 6); ctx.lineTo(stX + blockW / 2, yD - 6); ctx.stroke();
+    ctx.fillStyle = '#001440'; ctx.font = '700 13.5px "Consolas", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('jd = ' + fmt(jd, 2) + ' cm', stX + blockW / 2 + 52, (yCc + yD) / 2 + 4);
+    ctx.restore();
+
+    ctx.fillStyle = '#F3F5FA'; ctx.fillRect(16, H - 52, W - 32, 36);
+    ctx.strokeStyle = '#9AA9CB'; ctx.lineWidth = 1; ctx.strokeRect(16, H - 52, W - 32, 36);
+    ctx.fillStyle = '#001440'; ctx.font = '700 14px "Consolas", "Noto Sans TC", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(
+      'As=' + fmt(As, 2) + ' cm²/m  ｜  a=' + fmt(a, 2) + ' cm  ｜  jd=' + fmt(jd, 2) + ' cm  ｜  φMn=' + fmt(phiMn, 2) + ' tf·m/m',
+      W / 2, H - 29
+    );
+  }
+
+  // CAD View Tabs
+  document.querySelectorAll('.hy-cad-tab[data-slab-cad-view]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var mode = btn.getAttribute('data-slab-cad-view') || 'dual';
+      document.querySelectorAll('.hy-cad-tab[data-slab-cad-view]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      var grid = document.getElementById('hySlabCadGrid');
+      var fSec = document.getElementById('hySlabCadSectionFrame');
+      var fStr = document.getElementById('hySlabCadStrainFrame');
+      if (grid) grid.classList.toggle('is-dual', mode === 'dual');
+      if (fSec) fSec.style.display = (mode === 'strain') ? 'none' : '';
+      if (fStr) fStr.style.display = (mode === 'section') ? 'none' : '';
+    });
+  });
+
+  // =========================================================================
+  // 總更新入口（Telemetry + 雙模式橫幅 + D/C 儀表板 + 雙 CAD 圖重繪）
+  // =========================================================================
+  window.updateSlabProAll = function updateSlabProAll(r) {
+    var isCheck = Boolean(document.querySelector('.mode-bar__btn[data-mode="check"].active'));
+    document.body.dataset.slabMode = isCheck ? 'check' : 'design';
+    var setText = function (id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; };
+
+    setText('hySlabModePill', isCheck ? 'CHECK' : 'DESIGN');
+    setText(
+      'hySlabModeBannerText',
+      isCheck
+        ? '檢核模式：直接修改下方既有主筋號數與間距，系統即時檢核板厚、撓曲與剪力容量比。'
+        : '設計模式：輸入跨距、板厚與設計載重 wu，系統自動反算主筋間距與溫度收縮筋。'
+    );
+    setText('hySlabDcTitle', isCheck ? '既有樓板配筋容量檢核表（D/C 比）' : '樓板斷面容量檢核儀表板（D/C 比）');
+
+    drawSlabProSection(document.getElementById('slabSectionCanvas'), r);
+    drawSlabProStrainStress(document.getElementById('slabStrainCanvas'), r);
+
+    var stamp = document.getElementById('tele-slab-verdict-stamp');
+    var dcStamp = document.getElementById('hySlabDcOverallStamp');
+    var qBox = document.getElementById('hySlabQuickChecks');
+    if (!r) return;
+
+    var typeTxt = r.isOneWay ? '單向板' : (r.isFlat ? '無梁板' : '雙向板');
+    setText('tele-slab-geom-val', typeTxt + ' h=' + fmt(r.h, 0) + ' cm');
+    setText('tele-slab-geom-sub', fmt(r.Lx, 0) + '×' + fmt(r.Ly, 0) + ' ｜ Ly/Lx=' + fmt(r.ratio, 2));
+
+    setText('tele-slab-rebar-val', r.barNoXBot + '@' + fmt(r.spXBot, 0) + (r.isThick ? (' / ' + r.barNoXTop + '@' + fmt(r.spXTop, 0)) : ' (單層)'));
+    setText('tele-slab-rebar-sub', 'dX=' + fmt(r.dXBot, 1) + ' ｜ As,min=' + fmt(r.AsMin, 2));
+
+    var okH = r.h >= r.hmin;
+    var hRatio = r.h > 0 ? (r.hmin / r.h) : 0;
+    setText('tele-slab-h-val', fmt(r.h, 1) + ' / ' + fmt(r.hmin, 1) + ' cm');
+    setText('tele-slab-h-sub', okH ? 'h ≥ hmin (OK)' : '板厚不足 (NG)');
+    setCellState('tele-slab-h', okH ? 'ok' : 'ng');
+
+    var gov = getGoverningFlexRow(r);
+    var govMu = gov ? Math.abs(Number(gov.Mu) || 0) : 0;
+    var govPhiMn = gov ? (Number(gov.phiMn) || 0) : 0;
+    var flexDc = govPhiMn > 0 ? (govMu / govPhiMn) : 0;
+    var okFlex = Array.isArray(r.flexRows) ? r.flexRows.every(function (row) { return row.ok !== false; }) : true;
+    setText('tele-slab-flex-val', fmt(govMu, 2) + ' / ' + fmt(govPhiMn, 2));
+    setText('tele-slab-flex-sub', '主控 D/C = ' + fmt(flexDc, 2) + (okFlex ? ' (OK)' : ' (NG)'));
+    setCellState('tele-slab-flex', okFlex ? 'ok' : 'ng');
+
+    var vu1 = Math.max(Number(r.VuX) || 0, Number(r.VuY) || 0);
+    var phiVc1 = Number(r.phiVc1) || 0;
+    var vDc = phiVc1 > 0 ? (vu1 / phiVc1) : 0;
+    var okV1 = (r.shearX ? r.shearX.ok !== false : (vu1 <= phiVc1)) && (r.shearY ? r.shearY.ok !== false : true);
+    setText('tele-slab-shear-val', fmt(vu1, 2) + ' / ' + fmt(phiVc1, 2) + ' tf/m');
+    setText('tele-slab-shear-sub', '單向剪力 D/C = ' + fmt(vDc, 2));
+    setCellState('tele-slab-shear', okV1 ? 'ok' : 'ng');
+
+    // D/C Dashboard
+    updateDcBar('slab-dc-bar-h', 'slab-dc-num-h', 'slab-dc-tag-h', hRatio, fmt(r.hmin, 1) + ' / ' + fmt(r.h, 1) + ' cm (' + fmt(hRatio, 2) + ')', okH);
+    updateDcBar('slab-dc-bar-m', 'slab-dc-num-m', 'slab-dc-tag-m', flexDc, fmt(govMu, 2) + ' / ' + fmt(govPhiMn, 2) + ' (' + fmt(flexDc, 2) + ')', okFlex);
+    updateDcBar('slab-dc-bar-v', 'slab-dc-num-v', 'slab-dc-tag-v', vDc, fmt(vu1, 2) + ' / ' + fmt(phiVc1, 2) + ' (' + fmt(vDc, 2) + ')', okV1);
+
+    var pRow = document.getElementById('slab-dc-row-punch');
+    if (pRow) {
+      if (r.isFlat && r.punchData && r.punchData.phiVc > 0) {
+        pRow.style.display = '';
+        var pDc = (r.punchData.Vu || 0) / r.punchData.phiVc;
+        updateDcBar('slab-dc-bar-p', 'slab-dc-num-p', 'slab-dc-tag-p', pDc, fmt(r.punchData.Vu, 1) + ' / ' + fmt(r.punchData.phiVc, 1) + ' (' + fmt(pDc, 2) + ')', r.punchData.ok !== false);
+      } else {
+        pRow.style.display = 'none';
+      }
+    }
+
+    setText('slab-dc-wu', fmt(r.wu, 3) + ' tf/m²');
+    setText('slab-dc-dxy', fmt(r.dXBot, 1) + ' / ' + fmt(r.dYBot, 1) + ' cm');
+    setText('slab-dc-asmin', fmt(r.AsMin, 2) + ' cm²/m');
+
+    if (qBox) {
+      var pills = [
+        { lbl: '最小板厚 hmin', ok: okH },
+        { lbl: '撓曲強度 φMn', ok: okFlex },
+        { lbl: '單向剪力 φVc', ok: okV1 },
+        { lbl: '鋼筋淨距', ok: r.clearOk !== false }
+      ];
+      if (r.isFlat && r.punchData) pills.push({ lbl: '雙向衝剪', ok: r.punchData.ok !== false });
+      qBox.innerHTML = pills.map(function (it) {
+        return '<span class="hy-qpill ' + (it.ok ? 'is-ok' : 'is-ng') + '">' + (it.ok ? '✓ ' : '✗ ') + it.lbl + '</span>';
+      }).join('');
+    }
+
+    var allOk = Boolean(r.summaryOk !== false && okH && okFlex && okV1);
+    var stampTxt = allOk ? 'PASS 合格' : 'NG 待調整';
+    var stampCls = allOk ? 'hy-stamp hy-stamp--ok' : 'hy-stamp hy-stamp--ng';
+    if (stamp) { stamp.textContent = stampTxt; stamp.className = stampCls; }
+    if (dcStamp) { dcStamp.textContent = stampTxt; dcStamp.className = stampCls; }
+    setCellState('tele-slab-verdict', allOk ? 'ok' : 'ng');
+    setText('tele-slab-verdict-sub', isCheck ? '檢核模式' : '設計模式');
+  };
+
+  // =========================================================================
+  // 計算書 2×2 四象限工程條件摘要格 + 結構檢核總表 + 雙 CAD 圖並列
+  // =========================================================================
+  window.enrichSlabProReport = function enrichSlabProReport(ctx) {
+    if (!ctx || !ctx.r) return;
+    var r = ctx.r;
+    var typeTxt = r.isOneWay ? '單向板' : (r.isFlat ? '無梁板' : '雙向板 (有梁)');
+    var gov = getGoverningFlexRow(r);
+    var govMu = gov ? Math.abs(Number(gov.Mu) || 0) : 0;
+    var govPhiMn = gov ? (Number(gov.phiMn) || 0) : 0;
+    var flexDc = govPhiMn > 0 ? (govMu / govPhiMn) : 0;
+    var vu1 = Math.max(Number(r.VuX) || 0, Number(r.VuY) || 0);
+    var phiVc1 = Number(r.phiVc1) || 0;
+    var vDc = phiVc1 > 0 ? (vu1 / phiVc1) : 0;
+
+    if (Array.isArray(ctx.inputs)) {
+      ctx.inputs.length = 0;
+      ctx.inputs.push(
+        {
+          group: '幾何與板型',
+          items: [
+            { label: '板型與跨比', value: typeTxt + '（Ly/Lx=' + fmt(r.ratio, 2) + '）', unit: '' },
+            { label: '跨距 Lx × Ly', value: fmt(r.Lx, 0) + ' × ' + fmt(r.Ly, 0) + ' cm（支承 c=' + fmt(r.supW, 0) + '）', unit: '' },
+            { label: '板厚與保護層', value: 'h=' + fmt(r.h, 1) + ' cm ｜ cover=' + fmt(r.cover, 1) + ' cm', unit: '' }
+          ]
+        },
+        {
+          group: '材料與規範',
+          items: [
+            { label: "混凝土 fc'", value: fmt(r.fc, 0) + ' kgf/cm²', unit: '' },
+            { label: '主筋 / 溫度筋', value: 'fy=' + fmt(r.fy, 0) + ' / fyt=' + fmt(r.fyT, 0), unit: 'kgf/cm²' },
+            { label: '設計規範', value: '112 混凝土規範（' + (ctx.isDesignMode ? '設計模式' : '檢核模式') + '）', unit: '' }
+          ]
+        },
+        {
+          group: '樓板配筋配置',
+          items: [
+            { label: '底層主筋 (X/Y)', value: r.barNoXBot + '@' + fmt(r.spXBot, 0) + ' ｜ ' + r.barNoYBot + '@' + fmt(r.spYBot, 0) + ' cm', unit: '' },
+            { label: '頂層主筋 (X/Y)', value: r.isThick ? (r.barNoXTop + '@' + fmt(r.spXTop, 0) + ' ｜ ' + r.barNoYTop + '@' + fmt(r.spYTop, 0) + ' cm') : '薄板單層配置', unit: '' },
+            { label: '有效深 dX / dY', value: fmt(r.dXBot, 2) + ' / ' + fmt(r.dYBot, 2) + ' cm（As,min=' + fmt(r.AsMin, 2) + '）', unit: '' }
+          ]
+        },
+        {
+          group: '設計載重與分析',
+          items: [
+            { label: '設計載重 wu', value: fmt(r.wu, 3), unit: 'tf/m²' },
+            { label: '分析方法', value: r.methodLabel || '係數法', unit: '' },
+            { label: '主控內力', value: 'Mu=' + fmt(govMu, 2) + ' tf·m/m ｜ Vu=' + fmt(vu1, 2) + ' tf/m', unit: '' }
+          ]
+        }
+      );
+    }
+
+    if (Array.isArray(ctx.checks)) {
+      ctx.checks.unshift({
+        group: '結構檢核總表（關鍵控制項目彙整）',
+        items: [
+          {
+            label: '最小板厚 (h ≥ hmin)',
+            formula: 'hmin / h ≤ 1.00',
+            sub: '採用 h=' + fmt(r.h, 1) + ' cm ≥ hmin=' + fmt(r.hmin, 1) + ' cm',
+            value: fmt(r.h > 0 ? r.hmin / r.h : 0, 2),
+            unit: '比值',
+            ok: r.h >= r.hmin,
+            note: r.hminRef || '規範最小板厚'
+          },
+          {
+            label: '主控撓曲強度 (Mu / φMn)',
+            formula: 'D/C = Mu / φMn ≤ 1.00',
+            sub: fmt(govMu, 2) + ' / ' + fmt(govPhiMn, 2) + ' tf·m/m ｜ ' + (gov ? (gov.label || '') : ''),
+            value: fmt(flexDc, 2),
+            unit: 'D/C',
+            ok: Array.isArray(r.flexRows) ? r.flexRows.every(function (row) { return row.ok !== false; }) : true,
+            note: '底層 ' + r.barNoXBot + '@' + fmt(r.spXBot, 0)
+          },
+          {
+            label: '單向剪力強度 (Vu / φVc)',
+            formula: 'D/C = Vu / φVc ≤ 1.00',
+            sub: fmt(vu1, 2) + ' / ' + fmt(phiVc1, 2) + ' tf/m',
+            value: fmt(vDc, 2),
+            unit: 'D/C',
+            ok: (r.shearX ? r.shearX.ok !== false : (vu1 <= phiVc1)),
+            note: '無剪力筋斷面檢核'
+          }
+        ]
+      });
+    }
+
+    if (Array.isArray(ctx.diagrams)) {
+      try {
+        var c1 = document.createElement('canvas'); c1.width = 840; c1.height = 560;
+        drawSlabProSection(c1, r);
+        var c2 = document.createElement('canvas'); c2.width = 840; c2.height = 560;
+        drawSlabProStrainStress(c2, r);
+        ctx.diagrams.unshift(
+          {
+            title: '圖 1　RC 樓板單位寬斷面配筋詳圖 (b=100 cm)',
+            dataURL: c1.toDataURL('image/png'),
+            caption: typeTxt + ' h=' + fmt(r.h, 0) + ' cm ｜ 底 ' + r.barNoXBot + '@' + fmt(r.spXBot, 0) + (r.isThick ? (' / 頂 ' + r.barNoXTop + '@' + fmt(r.spXTop, 0)) : ''),
+            width: '48%'
+          },
+          {
+            title: '圖 2　樓板撓曲應變相容與 Whitney 應力塊示意圖',
+            dataURL: c2.toDataURL('image/png'),
+            caption: 'εcu=0.003 ｜ 主控 Mu=' + fmt(govMu, 2) + ' tf·m/m ｜ φMn=' + fmt(govPhiMn, 2) + ' tf·m/m',
+            width: '48%'
+          }
+        );
+      } catch (e) {}
+    }
+  };
+
+  var HY_SLAB_PRO_REPORT_CSS = [
+    'body { background:#eef1f6; color:#111316; font-family:"Noto Sans TC","Microsoft JhengHei","Segoe UI",sans-serif; }',
+    '.rep-toolbar { max-width:860px; margin:0 auto 14px; padding:10px 14px; background:#f3f5fa; color:#111316; border:1px solid #9aa9cb; border-bottom:2px solid #002060; border-radius:4px; }',
+    '.rep-toolbar button { background:#002060; color:#fff; border:1px solid #001440; border-radius:3px; font-weight:600; }',
+    '.rep-toolbar button:hover { background:#0a2d7a; }',
+    '.rep-paper { max-width:860px; border-top:5px solid #002060; box-shadow:0 4px 18px rgba(0,20,64,0.10); }',
+    '.rep-header { border-bottom:3px double #002060; padding:4px 0 12px; margin-bottom:14px; }',
+    '.rep-header::before { content:"弘一工程顧問有限公司　結構工程計算書 ｜ HONG-YI ENGINEERING CONSULTANTS"; display:block; font-size:10.5px; font-weight:700; letter-spacing:0.12em; color:#2e4c94; margin-bottom:6px; }',
+    '.rep-header h1 { font-family:"Noto Serif TC","PMingLiU","Songti TC",Georgia,serif; color:#001440; letter-spacing:0.08em; font-weight:700; font-size:24px; }',
+    '.rep-header .sub { color:#2e4c94; font-weight:600; letter-spacing:0.04em; font-size:12px; }',
+    '.rep-meta { background:#f8f9fc; border:1px solid #9aa9cb; border-left:4px solid #002060; border-radius:2px; padding:9px 12px; font-variant-numeric:tabular-nums; }',
+    '.rep-meta b { color:#002060; }',
+    '.rep-paper .rep-block > h3 { background:#f3f5fa; color:#001440; border-left:4px solid #002060; border-bottom:1px solid #c9d3e6; padding:5px 10px; font-weight:700; }',
+    '.rep-input th, .rep-check th { background:#e9eef7; color:#001440; border-color:#8a99b5; }',
+    '.rep-input td, .rep-check td { border-color:#b4bfd4; }',
+    '.rep-sealed-content { display:flex; flex-wrap:wrap; column-gap:12px; align-items:stretch; }',
+    '.rep-sealed-content > * { flex:1 0 100%; min-width:0; box-sizing:border-box; }',
+    '.rep-sealed-content > .rep-block:has(> table.rep-input) { flex:1 1 calc(50% - 6px); max-width:calc(50% - 6px); margin:5px 0 6px; break-inside:avoid-page; page-break-inside:avoid; }',
+    '.rep-sealed-content > .rep-block:has(> table.rep-input) > h3 { font-size:12px; padding:3px 8px; margin:0 0 4px; }',
+    'table.rep-input { font-size:11px; }',
+    '.rep-input th { width:31%; padding:3px 6px; white-space:nowrap; }',
+    '.rep-input td { padding:3px 6px; }',
+    '.rep-check td.value { font-family:"Consolas","Noto Sans TC",monospace; font-variant-numeric:tabular-nums; }',
+    '.rep-check tr.ok td.judge { color:#1f7a4d; background:#f2faf5; font-family:"Consolas",sans-serif; }',
+    '.rep-check tr.ng td.judge { color:#c00000; background:#fdf2f2; font-family:"Consolas",sans-serif; }',
+    '.rep-diagrams-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }',
+    '.rep-diagram { border:1px solid #9aa9cb; background:#ffffff; padding:8px; width:auto !important; }',
+    '.rep-diagram-title { color:#002060; font-weight:700; font-size:12px; margin-bottom:6px; border-bottom:1px solid #e2e8f0; padding-bottom:4px; }',
+    '@media (max-width: 720px) { .rep-diagrams-grid { grid-template-columns:1fr; } .rep-sealed-content > .rep-block:has(> table.rep-input) { flex:1 0 100%; max-width:100%; } }',
+    '@media print { body { background:#fff; } .rep-paper { border-top:none; box-shadow:none; max-width:none; } .rep-header { border-bottom:2.5pt double #002060; } }'
+  ].join('\n');
+
+  try {
+    if (globalThis.RCReportUtils && typeof globalThis.RCReportUtils.openReportDocument === 'function') {
+      var origUtils = globalThis.RCReportUtils;
+      var origOpenDoc = origUtils.openReportDocument;
+      var wrappedUtils = Object.assign({}, origUtils, {
+        openReportDocument: function (reportHtml, hostWindow, features, onLoad) {
+          var enhanced = String(reportHtml || '');
+          if (enhanced.includes('</head>') && !enhanced.includes('id="hySlabProReportStyle"')) {
+            enhanced = enhanced.replace('</head>', '<style id="hySlabProReportStyle">\n' + HY_SLAB_PRO_REPORT_CSS + '\n</style>\n</head>');
+          }
+          return origOpenDoc.call(origUtils, enhanced, hostWindow, features, onLoad);
+        }
+      });
+      globalThis.RCReportUtils = Object.freeze(wrappedUtils);
+    }
+  } catch (e) {}
+
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      if (typeof window.updateSlabProAll === 'function') window.updateSlabProAll(window.slabLast || null);
+    }, 100);
+  });
+})();
+</script>
+
+</body>
+</html>

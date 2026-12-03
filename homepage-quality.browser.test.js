@@ -15,7 +15,7 @@ const deps = path.join(repo, 'output', 'playwright', 'phase2-quality-deps');
 const outputRoot = path.join(repo, 'output', 'playwright', 'homepage-quality');
 const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const expected = { lighthouse: '13.5.0', playwright: '1.63.0', '@axe-core/playwright': '4.13.0' };
-const sourceFiles = ['結構工具箱/assets/home/src/home.source.js', '結構工具箱/index.html', '結構工具箱/platform-status.html', '結構工具箱/assets/home/home.js', '結構工具箱/assets/home/home.css', '結構工具箱/assets/home/hero-art.jpg', '結構工具箱/assets/home/hero-art.webp'];
+const sourceFiles = ['結構工具箱/assets/home/src/home.source.js', '結構工具箱/index.html', '結構工具箱/platform-status.html', '結構工具箱/assets/home/home.js', '結構工具箱/assets/home/home.css', '結構工具箱/assets/home/hero-art.jpg', '結構工具箱/assets/home/hero-art.webp', '結構工具箱/assets/home/hero-art-mobile.webp'];
 const interactionsOnly = process.argv.includes('--interactions-only');
 
 function pkgVersion(name) {
@@ -228,6 +228,10 @@ async function runInteractions(baseUrl, pagesFixture, out, summary) {
     await page.locator('#toolSearch').fill('ＲＣ梁');
     const firstResult = await page.locator('#toolGrid a.tool-card').first().getAttribute('data-route-href');
     check(checks, 'exact-tool-name-first', firstResult === '/rc-beam', { firstResult });
+    const trialTools = page.locator('#toolPreview');
+    const trialRoutes = await trialTools.locator('[data-preview-route]:visible').evaluateAll(nodes => nodes.map(node => node.dataset.previewRoute));
+    check(checks, 'preview-results-listed-separately', await trialTools.getAttribute('open') !== null
+      && JSON.stringify(trialRoutes) === JSON.stringify(['/rc-beam-pro', '/rc-beam-simple']), { trialRoutes });
     await page.locator('#clearToolSearch').click();
     await page.locator('#toolGrid .tool-family[data-family="rc"] .tool-family__more').click();
     const expanded = await page.evaluate(() => {
