@@ -1607,13 +1607,15 @@ function equipmentEccentricReactionExpression(ex, ey) {
 }
 
 function reportExpression(mode = null, projectMetaState = 'complete', calculationState = 'default', toolKey = '') {
-  return `(() => {
+  return `(async () => {
     const originalOpen = window.open;
     const opened = [];
     const writes = [];
     let documentOpened = false;
     let closed = false;
     let focused = false;
+    let finishReport;
+    const reportWritten = new Promise(resolve => { finishReport = resolve; });
 
     window.open = function (url, target) {
       opened.push({ url: url || '', target: target || '' });
@@ -1627,6 +1629,7 @@ function reportExpression(mode = null, projectMetaState = 'complete', calculatio
           },
           close() {
             closed = true;
+            finishReport();
           }
         },
         focus() {
@@ -1691,6 +1694,7 @@ function reportExpression(mode = null, projectMetaState = 'complete', calculatio
       }
       const pageReadinessLevel = window.ToolReportUI?.getPageReportReadinessLevel(document) || '';
       document.getElementById('btnPrint').click();
+      if (opened.length && !closed) await reportWritten;
       const html = writes.join('');
       const reportDocument = new DOMParser().parseFromString(html, 'text/html');
       const documentClassNode = reportDocument.body;

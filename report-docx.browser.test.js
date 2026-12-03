@@ -377,12 +377,17 @@ async function main() {
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, serviceWorkers: 'block' });
       await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
       let report, cdpProbe;
+      const ndtConverterRequests = [];
       context.on('page', page => {
         page.on('pageerror', error => record.errors.push(error.message));
         page.on('console', message => { if (message.type() === 'error') record.consoleErrors.push({ message: message.text(), location: message.location() }); });
       });
       context.on('request', request => {
-        if (!decodeURIComponent(new URL(request.url()).pathname).endsWith('/' + RUNTIME)) return;
+        const pathname = decodeURIComponent(new URL(request.url()).pathname);
+        if (tool.key === 'concrete-strength-ndt' && pathname.endsWith('/結構工具箱/core/ui/report-docx.js')) {
+          ndtConverterRequests.push(request.url());
+        }
+        if (!pathname.endsWith('/' + RUNTIME)) return;
         if (tool.key === 'rc-beam' && report) (record.playwrightRuntimeRequests ||= []).push(request.url());
         else record.runtimeRequests.push(request.url());
       });
@@ -395,11 +400,16 @@ async function main() {
           record.projectSnapshot = { file: tool.key + '-source-project.json', sha256: sha(JSON.stringify(snapshot, null, 2)), calculationFingerprint: snapshot.calculationFingerprint };
           fs.writeFileSync(path.join(output, record.projectSnapshot.file), JSON.stringify(snapshot, null, 2));
         }
+        assert.equal(ndtConverterRequests.length, 0, 'NDT 初始頁面不載入 Word 轉換器');
         [report] = await Promise.all([page.waitForEvent('popup', { timeout: 60000 }), page.locator(tool.report).click()]);
         if (tool.key === 'rc-beam') cdpProbe = await createCdpReportNetworkProbe(context, report, record);
         await report.waitForFunction(() => typeof window.buildReportDocx === 'function' && typeof window.serializeReportDocumentHtml === 'function');
         await report.locator(tool.paper).first().waitFor({ state: 'visible' });
         await report.locator('#repDownloadCurrentWord').waitFor({ state: 'visible' });
+        if (tool.key === 'concrete-strength-ndt') {
+          assert.equal(ndtConverterRequests.length, 1, 'NDT 只在第一次開啟報告時載入轉換器');
+          record.checks.push('ndt-converter-loaded-on-report-open');
+        }
         await report.evaluate(async () => { await document.fonts.ready; if (window.MathJax?.typesetPromise) await window.MathJax.typesetPromise(); });
         assert.equal(record.runtimeRequests.length, 0, 'DOCX runtime 不可在工作頁／報告初始載入');
         assert.equal(await report.evaluate(() => typeof window.buildReportWordHtml), 'undefined', '不得殘留 HTML 偽 Word API');

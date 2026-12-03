@@ -83,7 +83,7 @@ async function main() {
       const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), match[1].split('?')[0]));
       if ([...reports, '鋼構工具/core/ui/report.js'].includes(resolved)) {
         consumer = true;
-        assert.ok(loaded.has(converterFile), file + ': converter must load before renderer');
+        assert.ok(loaded.has(converterFile), file + ': converter must be declared before renderer');
       }
       loaded.add(resolved);
     }

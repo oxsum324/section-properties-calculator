@@ -150,7 +150,9 @@
 
   <script src="../local-quick-tool-metadata.js"></script>
   <script src="../../core/ui/report-utils.js"></script>
-  <script src="../../core/ui/report-docx.js"></script>
+  <template id="ndtReportDocxSource">
+    <script src="../../core/ui/report-docx.js"></script>
+  </template>
   <script src="../../core/ui/report.js"></script>
   <script src="../local-quick-export.js"></script>
   <script src="concrete-strength-ndt-spec.js"></script>
@@ -342,7 +344,39 @@
       const level = !lastResult.overallOk ? 'blocked' : 'review';
       Exporter.renderStatusGridPanel({target:$('ndtReportReadiness'),model:{level,title:'頁面專用狀態',badge:'內部審閱 assist',items:[['正式附件資格','永不授予'],['假設來源',confirmedDisclosure?'使用者聲明已載入，未外部核驗':'待補充']]},priorityItems:['優先閱讀：工程假設及校正來源仍需逐案確認。'],note:'不會寫入計算書或列印 PDF。',containerClassName:'page-only-report-status'});
     }
-    function openReport() { const result=calculate();if(!result.ok)return;const html=buildReportHtml(result,$('reportMode')?.value||'detailed');const win=window.open('','_blank');if(!win)return;win.document.open();win.document.write(html);win.document.close(); }
+    let reportDocxLoad;
+    function loadReportDocx() {
+      if (window.ReportDocxFactory) return Promise.resolve();
+      if (!reportDocxLoad) {
+        reportDocxLoad = new Promise(resolve => {
+          const script = document.createElement('script');
+          script.src = $('ndtReportDocxSource').content.querySelector('script').getAttribute('src');
+          const finish = () => {
+            clearTimeout(timeout);
+            script.remove();
+            resolve();
+          };
+          const timeout = setTimeout(finish, 5000);
+          script.onload = script.onerror = finish;
+          document.head.append(script);
+        }).finally(() => { reportDocxLoad = null; });
+      }
+      return reportDocxLoad;
+    }
+
+    async function openReport() {
+      const result = calculate();
+      if (!result.ok) return;
+      const mode = $('reportMode').value;
+      const win = window.open('', '_blank');
+      if (!win) return;
+      if (win.document.body) win.document.body.textContent = '正在建立計算書…';
+      await loadReportDocx();
+      if (win.closed) return;
+      win.document.open();
+      win.document.write(buildReportHtml(result, mode));
+      win.document.close();
+    }
     function caseFingerprint(input,result) {
       const project={number:input.project.number,instrumentModel:input.project.instrumentModel||'',concreteDescription:input.project.concreteDescription||''};
       const engineeringInput=Object.assign({},input,{project});
