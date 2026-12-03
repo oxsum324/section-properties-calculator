@@ -1643,7 +1643,8 @@ for (const tool of tools) {
     assert.equal(html.includes('concrete-strength-ndt-confirmed.json'), true, `${tool.key} keeps confirmed source file separate from case JSON`);
     assert.equal(html.includes('fetch(CONFIRMED_FILE'), true, `${tool.key} confirmed file is read only by explicit handler`);
     assert.equal(html.includes("$('btnReadConfirmed').addEventListener('click',readConfirmed)"), true, `${tool.key} has an explicit confirmed-file button`);
-    assert.equal(html.includes("window.open('','_blank')"), true, `${tool.key} report opens as a review document`);
+    assert.match(html, /async function openReport\(\)\s*\{[^}]*window\.open\('',\s*'_blank'\)[^}]*await loadReportDocx\(\)/,
+      `${tool.key} opens the review window before the asynchronous Word dependency`);
     assert.equal(core.includes('formalAttachmentEligible: false'), true, `${tool.key} valid calculation never grants formal eligibility`);
     assert.equal(core.includes('非獨立試體母體'), true, `${tool.key} pooled statistics disclose non-independent records`);
     assert.equal(core.includes("state: 'internal-review-only'"), true, `${tool.key} calculations remain internal review`);
