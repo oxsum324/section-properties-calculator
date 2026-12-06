@@ -19,7 +19,7 @@ const CASES = [
   { key: 'concrete-strength-ndt', file: '結構工具箱/tools/concrete-ndt/concrete-strength-ndt.html', button: '#btnCalc', report: '#btnPrint', paper: '.paper' },
 ];
 const RUNTIME = '石材固定/vendor/package/dist/index.iife.js';
-const SOURCES = ['結構工具箱/index.html', '結構工具箱/assets/home/home.css', '結構工具箱/assets/home/home.js', '結構工具箱/core/ui/report-docx.js', '結構工具箱/core/ui/report.js', '鋼筋混凝土/shared/report.js', '鋼構工具/core/ui/report.js', RUNTIME, ...CASES.flatMap(item => [item.file, ...(item.sourceFiles || [])])];
+const SOURCES = ['結構工具箱/index.html', '結構工具箱/assets/home/home.css', '結構工具箱/assets/home/home.js', '結構工具箱/core/ui/report-docx.js', '結構工具箱/core/ui/report.js', '結構工具箱/core/ui/report-utils.js', '結構工具箱/core/wind-report.js', '鋼筋混凝土/shared/report.js', '鋼構工具/core/ui/report.js', RUNTIME, ...CASES.flatMap(item => [item.file, ...(item.sourceFiles || [])])];
 const sha = value => crypto.createHash('sha256').update(value).digest('hex');
 const compact = value => String(value || '').replace(/\s+/g, '');
 function parseArgs(argv) {
@@ -344,6 +344,130 @@ async function createCdpReportNetworkProbe(context, report, record) {
   };
 }
 
+async function verifyMobileReportFlows(browser, homeUrl, output) {
+  const scenarios = [
+    { key: 'rc-beam', query: 'RC 梁', field: '#bw', value: '43', result: '#bannerStatus', calc: '.tool-shell-actions .btn-calc', valueText: '梁腹寬 bw 43 cm' },
+    { key: 'wind-force', query: '矩形建物 MWFRS', field: '#B', value: '23.5', result: '#banner', valueText: '迎風寬度 B (m) 23.5' },
+    { key: 'earth-pressure', query: '擋土牆土壓', field: '#H', value: '2.75', result: '#bannerStatus', valueText: '2.75 m', txt: true },
+    { key: 'concrete-strength-ndt', query: '回彈錘', field: '#reboundTable textarea', value: '34, 35, 36, 33, 35, 34, 35, 36, 33, 34, 35, 36', result: '#bannerStatus', txt: true }
+  ];
+  const JSZip = require('./螺栓檢討/bolt-review-tool/node_modules/jszip');
+  const { JSDOM } = require('./螺栓檢討/bolt-review-tool/node_modules/jsdom');
+  const records = [];
+  const touchVisible = selector => {
+    const node = document.querySelector(selector);
+    if (!node || !node.getClientRects().length) return false;
+    const bounds = node.getBoundingClientRect();
+    return bounds.top >= 0 && bounds.bottom <= innerHeight && bounds.left >= 0 && bounds.right <= innerWidth
+      && node.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
+  };
+  async function saveDownload(page, selector, file) {
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.locator(selector).tap()]);
+    assert.ok(download.suggestedFilename().endsWith(path.extname(file)));
+    await download.saveAs(file);
+  }
+  for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 844 }]) {
+    const context = await browser.newContext({ viewport, isMobile: true, hasTouch: true, acceptDownloads: true });
+    try {
+      for (const scenario of scenarios) {
+        const tool = CASES.find(item => item.key === scenario.key);
+        const page = await context.newPage();
+        page.setDefaultTimeout(15000);
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        let report;
+        const prefix = path.join(output, 'mobile-' + viewport.width + '-' + scenario.key);
+        try {
+          await page.goto(homeUrl, { waitUntil: 'load' });
+          await page.locator('#toolSearch').fill(scenario.query);
+          const card = page.locator('#toolGrid [data-route-href="/' + scenario.key + '"] h3');
+          await Promise.all([
+            page.waitForURL(url => decodeURIComponent(url.pathname).endsWith('/' + tool.file)),
+            card.tap()
+          ]);
+          const field = page.locator(scenario.field).first();
+          const calc = page.locator(scenario.calc || tool.button);
+          const closed = field.locator('xpath=ancestor::details[not(@open)][1]');
+          while (await closed.count()) await closed.locator('summary').first().tap();
+          if (scenario.key === 'concrete-strength-ndt') {
+            await field.fill('34, 35, 36, 33, 35, 34, 35, 36');
+            const caption = page.locator('#' + await field.getAttribute('aria-describedby'));
+            assert.match(await caption.textContent(), /已輸入 8 擊／至少 10 擊/);
+            await calc.tap();
+            const jump = page.locator('#ndtInputErrors').getByRole('button', { name: /R-01.*跳到欄位/ });
+            await page.waitForFunction(touchVisible, '#ndtInputErrors button');
+            assert.equal(await field.getAttribute('aria-invalid'), 'true');
+            await jump.tap();
+            assert.equal(await field.evaluate(node => node === document.activeElement), true);
+            await page.screenshot({ path: prefix + '-invalid.png' });
+          }
+          await field.tap();
+          await field.fill(scenario.value);
+          if (scenario.key === 'concrete-strength-ndt') {
+            const caption = page.locator('#' + await field.getAttribute('aria-describedby'));
+            assert.match(await caption.textContent(), /已輸入 12 擊／至少 10 擊/);
+          }
+          await field.press('Tab');
+          await calc.tap();
+          await page.waitForFunction(touchVisible, tool.report);
+          assert.ok((await page.locator(scenario.result).textContent()).trim());
+          if (scenario.key === 'concrete-strength-ndt') {
+            assert.equal(await page.locator('#ndtInputErrors').isVisible(), false);
+            assert.equal(await field.getAttribute('aria-invalid'), null);
+            assert.ok(await page.locator('#metricGrid .metric').count() > 0);
+          }
+          [report] = await Promise.all([page.waitForEvent('popup'), page.locator(tool.report).tap()]);
+          report.on('pageerror', error => errors.push(error.message));
+          const paper = report.locator(tool.paper).first();
+          const docxButton = '#repDownloadCurrentWord';
+          await paper.waitFor({ state: 'visible' });
+          await report.waitForFunction(touchVisible, docxButton);
+          const geometry = await report.locator(docxButton).evaluate(button => ({
+            width: innerWidth, documentWidth: document.documentElement.scrollWidth,
+            zoom: visualViewport.scale, targetHeight: button.getBoundingClientRect().height
+          }));
+          assert.equal(geometry.width, viewport.width);
+          assert.ok(geometry.documentWidth <= viewport.width + 1, '手機預覽頁不得造成整頁水平溢位');
+          assert.equal(geometry.zoom, 1);
+          assert.ok(geometry.targetHeight >= 44);
+          const valueText = scenario.valueText || '原始 ' + scenario.value;
+          assert.ok(compact(await paper.innerText()).includes(compact(valueText)), valueText);
+          await report.screenshot({ path: prefix + '-preview.png' });
+          await saveDownload(report, docxButton, prefix + '.docx');
+          const word = await JSZip.loadAsync(fs.readFileSync(prefix + '.docx'), { checkCRC32: true });
+          const xml = await word.file('word/document.xml').async('text');
+          const wordDoc = new JSDOM(xml, { contentType: 'text/xml' });
+          try {
+            assert.ok(compact(wordDoc.window.document.documentElement.textContent).includes(compact(valueText)), 'Word 須包含本次實際輸入');
+          } finally { wordDoc.window.close(); }
+          if (scenario.txt) {
+            await saveDownload(report, '#repDownloadCurrentText', prefix + '.txt');
+            assert.ok(compact(fs.readFileSync(prefix + '.txt', 'utf8')).includes(compact(scenario.value)));
+          }
+          await report.emulateMedia({ media: 'print' });
+          assert.equal(await report.locator(docxButton).isVisible(), false, '列印版不顯示下載按鈕');
+          const pdf = await report.pdf({ path: prefix + '.pdf', preferCSSPageSize: true, printBackground: true });
+          assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+          await report.emulateMedia({ media: 'screen' });
+          await Promise.all([report.waitForEvent('close'), report.getByRole('button', { name: /關閉/ }).tap()]);
+          report = null;
+          assert.equal(await field.inputValue(), scenario.value, '關閉預覽後須保留輸入');
+          assert.deepEqual(errors, []);
+          records.push({ key: scenario.key, viewport, ...geometry, word: true, txt: Boolean(scenario.txt), print: true });
+          console.log('PASS mobile ' + viewport.width + ' ' + scenario.key);
+        } catch (error) {
+          await (report || page).screenshot({ path: prefix + '-failure.png' }).catch(() => {});
+          throw new Error('手機流程 ' + viewport.width + ' × ' + viewport.height + ' ' + scenario.key, { cause: error });
+        } finally {
+          if (report) await report.close();
+          await page.close();
+        }
+      }
+    } finally { await context.close(); }
+  }
+  return records;
+}
+
 async function main() {
   const options = parseArgs(process.argv);
   if (options.list) { CASES.forEach(item => console.log(`${item.key} | ${item.file}`)); return; }
@@ -543,8 +667,9 @@ async function main() {
         console.log(`${record.failure ? 'FAIL' : 'PASS'} ${tool.key}`);
       }
     }
+    if (!only.length) summary.mobile = await verifyMobileReportFlows(browser, new URL('/toolbox-home', origin.origin).href, output);
     assert.deepEqual(sourceHashes(), summary.sources, '受測正式來源不得於執行途中漂移');
-  } catch (error) { summary.failures.push({ fatal: String(error.stack || error) }); }
+  } catch (error) { summary.failures.push({ fatal: String(error.stack || error), cause: error.cause && String(error.cause.stack || error.cause) }); }
   finally {
     if (browser) await browser.close(); if (server && server.exitCode === null) server.kill();
     summary.finished = new Date().toISOString(); summary.elapsedMs = Date.parse(summary.finished) - Date.parse(summary.started);
@@ -555,4 +680,4 @@ async function main() {
   }
 }
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
-module.exports = { CASES, parseArgs, sourceInventory, inspectDocx, prepareCalculationSource, createCdpReportNetworkProbe };
+module.exports = { CASES, parseArgs, sourceInventory, inspectDocx, prepareCalculationSource, createCdpReportNetworkProbe, verifyMobileReportFlows };

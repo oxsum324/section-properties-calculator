@@ -157,7 +157,8 @@
   }
 
   function openWindReportWindow() {
-    const reportWindow = window.open('', '_blank', 'width=1100,height=1100,scrollbars=yes');
+    const mobile = window.matchMedia?.('(max-width: 720px)').matches;
+    const reportWindow = window.open('', '_blank', mobile ? '' : 'width=1100,height=1100,scrollbars=yes');
     if (!reportWindow) {
       showWindReportIssue('請允許彈出視窗以開啟計算書。');
       return null;
@@ -790,6 +791,7 @@ body { font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-
 <html lang="zh-TW">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} 計算書</title>
 <style>
 ${reportHeaderStyles}
@@ -833,9 +835,10 @@ table { width:100%; border-collapse:collapse; font-size:12px; }
   .rep-step-body { line-height:1.45; padding:6px 8px; }
   .rep-footer { position:static; width:auto; padding:0; margin-top:4mm; break-before:avoid-page; page-break-before:avoid; break-inside:avoid; }
 }
+${global.StructReportUtils.mobilePreviewCss || ''}
 </style>
 </head>
-<body>
+<body class="report-preview">
 ${reportToolbarHtml()}
 <div class="rep-paper">
   ${documentStateReport.html}
@@ -921,6 +924,7 @@ ${reportWindowScriptHtml()}
 <html lang="zh-TW">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} 計算書</title>
 <style>
 ${reportHeaderStyles}
@@ -960,9 +964,10 @@ table { width:100%; border-collapse:collapse; font-size:12px; }
   .rep-step-body { line-height:1.45; padding:6px 8px; }
   .rep-footer { position:static; width:auto; padding:0; margin-top:4mm; break-before:avoid-page; page-break-before:avoid; break-inside:avoid; }
 }
+${global.StructReportUtils.mobilePreviewCss || ''}
 </style>
 </head>
-<body>
+<body class="report-preview">
 ${reportToolbarHtml()}
 <div class="rep-paper">
   ${documentStateReport.html}

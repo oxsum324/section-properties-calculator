@@ -1314,6 +1314,7 @@ window.addEventListener('load', function () {
 <html lang="zh-TW">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(cfg.title || '計算書')}</title>
 <style>
 @page { size: A4 portrait; margin: 18mm 14mm 18mm; }
@@ -1377,7 +1378,7 @@ table { width:100%; border-collapse:collapse; font-size:12px; }
 .rep-window-status { display:block; margin-top:8px; color:#7c2d12; font-size:12px; line-height:1.45; min-height:18px; }
 .rep-footer { position:fixed; right:14mm; bottom:8mm;
               font-size:10px; color:#666; text-align:right; }
-@media (max-width: 600px) {
+@media screen and (max-width: 600px) {
   .rep-paper { padding: 16px; }
   .rep-meta { grid-template-columns: 1fr; }
   .rep-check { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -1396,9 +1397,11 @@ table { width:100%; border-collapse:collapse; font-size:12px; }
   p, li, .rep-step-body { orphans:3; widows:3; }
   .rep-footer { position:static; width:auto; padding:0; margin-top:4mm; break-before:avoid-page; page-break-before:avoid; break-inside:avoid; }
 }
-${presentationCss}</style>
+${presentationCss}
+${globalThis.StructReportUtils.mobilePreviewCss || ''}
+</style>
 </head>
-<body data-document-class="${esc(documentClass.key)}">
+<body class="report-preview" data-document-class="${esc(documentClass.key)}">
 <div class="rep-toolbar">
   <button onclick="window.print()">🖨️ 列印 / 存 PDF</button>
   <button onclick="closeReportWindow()">✕ 關閉</button>

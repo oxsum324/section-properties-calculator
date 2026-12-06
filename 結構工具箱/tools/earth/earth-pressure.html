@@ -586,7 +586,6 @@
         </details>
         <div class="output-actions" aria-label="計算與輸出">
           <button class="btn-calc" id="btnCalc" type="button">計算土壓初估</button>
-          <button class="btn-print" id="btnPrint" type="button">產生計算書</button>
           <button class="btn-secondary" id="btnJson" type="button">下載 JSON</button>
         </div>
       </div>
@@ -603,6 +602,9 @@
         <h2>檢核總覽</h2>
         <div id="bannerStatus" class="banner-status warn">請先按「計算土壓初估」。</div>
         <div id="bannerKey" class="banner-key"></div>
+        <div class="output-actions" aria-label="計算書">
+          <button class="btn-print" id="btnPrint" type="button">預覽計算書</button>
+        </div>
       </div>
 
       <div class="card">
@@ -633,7 +635,7 @@
   </div>
 </div>
 
-<script src="../../core/ui/report-utils.js"></script>
+<script src="../../core/ui/report-utils.js?v=20261206-mobile"></script>
 <script src="../../core/ui/report-docx.js"></script>
 <script src="../../core/ui/report.js"></script>
 <script src="../local-quick-export.js?v=1"></script>
@@ -1588,7 +1590,7 @@ ${conclusionHtml}`;
 ${conclusionHtml}`;
     const body = mode === 'summary' ? summaryBodyHtml : detailedBodyHtml;
     const reportHtml = `<!DOCTYPE html>
-<html lang="zh-TW"><head><meta charset="UTF-8"><title>擋土土壓局部穩定檢核計算書</title>
+<html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>擋土土壓局部穩定檢核計算書</title>
 <style>
 @page{size:A4 portrait;margin:14mm 14mm 16mm 14mm;}
 *{box-sizing:border-box;}
@@ -1652,8 +1654,9 @@ thead th{background:#f3f5fa;color:#002060;font-weight:800;border-bottom:1.5px so
 .pressure-diagram .ok-line{stroke:#1f7a4d;stroke-width:2;}
 .pressure-diagram .reaction-fill{opacity:.88;}
 @media print{.toolbar{display:none!important}.paper{box-shadow:none;border:none;margin:0;padding:0;max-width:none}body{background:#fff}}
-</style></head><body>
-<div class="toolbar"><button onclick="window.print()">列印 / 存 PDF</button><button onclick="window.close()">關閉</button></div>
+${globalThis.StructReportUtils.mobilePreviewCss || ''}
+</style></head><body class="report-preview">
+<div class="toolbar"><button onclick="window.print()">列印 / 存 PDF</button><button onclick="window.close()">關閉</button><span id="repWindowStatus" class="rep-window-status" role="status" aria-live="polite"></span></div>
 <main class="paper">
 <div class="doc-masthead">
   <h1>擋土土壓局部穩定檢核計算書</h1>

@@ -45,6 +45,23 @@
     .metric strong { display:block; font-size:1.03rem; }
     .muted { color:#53656d; font-size:.84rem; }
     .error { color:#991b1b; font-weight:800; }
+    .input-errors { margin:12px 0 0; padding:10px 12px; border:1px solid #fca5a5; border-radius:8px; background:#fef2f2; color:#991b1b; }
+    .input-errors ul { margin:6px 0 0; padding-inline-start:20px; }
+    .input-errors button { min-height:44px; padding:6px; color:inherit; background:transparent; text-decoration:underline; text-align:left; }
+    .rebound-reading-count { display:block; margin-top:4px; font-size:.84rem; color:#405965; }
+    .rebound-reading-count[data-invalid="true"] { color:#991b1b; font-weight:700; }
+    #reboundTable textarea[aria-invalid="true"] { border-color:#b91c1c; }
+    #ndtResultSummary .actions button { min-height:44px; }
+    @media screen and (max-width:560px) {
+      #reboundTable, #reboundTable tbody { display:block; }
+      #reboundTable thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+      #reboundTable tbody tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:8px; }
+      #reboundTable tbody tr + tr { border-top:1px solid var(--line); }
+      #reboundTable td { min-width:0; border:0; }
+      #reboundTable td:has(textarea), #reboundTable td:has([data-field="source"]) { grid-column:1 / -1; }
+      #reboundTable td[data-label]::before { content:attr(data-label); display:block; font-weight:800; }
+      #reboundTable td :is(input,textarea,button) { min-width:0; min-height:44px; }
+    }
     .results { display:grid; gap:8px; }
     .case-actions { display:flex; gap:8px; flex-wrap:wrap; }
     #reportPreview { white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; border-radius:8px; background:#f7fafb; font-size:.86rem; }
@@ -74,7 +91,6 @@
       <h2>工具與責任邊界</h2>
       <div class="notice">待確認：下列曲線、離群讀值規則、角度表、鑽心修正表、品質分級及特徵值模型均標示為示例假設，未載入同目錄「已確認規格」前不得視為校正。ASTM C805/C805M-25 僅支持回彈相對指標及個別校正關係；ASTM C597-22 不提供通用強度曲線。資料有效仍不授予正式附件資格。</div>
       <p class="muted">初估輸出：預設值為假設，需技師確認。</p>
-      <div id="bannerStatus" class="banner-status" role="status" aria-live="polite">待確認：目前規格假設尚未確認；報告僅供內部審閱。</div>
       <p id="confirmedStatus" class="muted">尚未讀取 concrete-strength-ndt-confirmed.json；假設維持待確認。案例 JSON 不會改變此狀態。</p>
       <p id="jsonStatus" class="muted" role="status" aria-live="polite">JSON 案例僅保存資料及重現指紋，不授予規格確認資格。</p>
       <div id="ndtReportReadiness" class="page-only-report-status">優先閱讀：頁面專用狀態為內部審閱 assist；不會寫入計算書或列印 PDF。</div>
@@ -87,6 +103,7 @@
         <button id="btnReset" type="button">恢復示例</button>
         <input id="jsonFile" type="file" accept="application/json,.json" hidden>
       </div>
+      <section id="ndtInputErrors" class="input-errors fail" aria-label="輸入錯誤" tabindex="-1" hidden></section>
       <p class="muted">只有按下按鈕才會請求固定路徑 <code>concrete-strength-ndt-confirmed.json</code>；冷開不探測檔案。strict closed schema 需六項完整確認聲明、各自來源及整體聲明來源；未知欄位、缺欄、未確認或缺來源時整份拒絕。載入代表使用者提供聲明，不代表外部核驗，也不改變本工具 assist 狀態。</p>
     </section>
 
@@ -108,7 +125,7 @@
       <h2>回彈錘量測區</h2>
       <p class="muted">每測區輸入至少 10 擊原始值；依原始平均剔除差值超過 ±6 的讀數後重算平均。±6 是本頁假設規則。角度表只有 0°=0 ΔR 示例值；其他角度需儀器資料或逐筆覆寫，不推定未提供的修正量。</p>
       <div class="grid" id="reboundCurveControls"></div>
-      <div class="table-wrap" aria-label="反彈錘量測區資料表"><table id="reboundTable"><thead><tr><th scope="col">測區識別</th><th scope="col">測區位置</th><th scope="col">每擊原始讀值</th><th scope="col">量測角度（°）</th><th scope="col">角度修正覆寫（ΔR）</th><th scope="col">剔除界線來源</th></tr></thead><tbody></tbody></table></div>
+      <div class="table-wrap" aria-label="反彈錘量測區資料表"><table id="reboundTable" role="table"><thead role="rowgroup"><tr role="row"><th scope="col">測區識別</th><th scope="col">測區位置</th><th scope="col">每擊原始讀值</th><th scope="col">量測角度（°）</th><th scope="col">角度修正覆寫（ΔR）</th><th scope="col">剔除界線來源</th></tr></thead><tbody></tbody></table></div>
       <p id="reboundAngleDisclosure" class="muted"></p>
     </section>
 
@@ -127,8 +144,14 @@
       <p id="coreFactorDisclosure" class="muted"></p>
     </section>
 
-    <section class="card">
+    <section class="card" id="ndtResultSummary">
       <h2>每法與三法合併統計</h2>
+      <div id="bannerStatus" class="banner-status" role="status" aria-live="polite">待確認：目前規格假設尚未確認；報告僅供內部審閱。</div>
+      <div class="actions case-actions">
+        <label>報告內容<select id="reportMode"><option value="summary">摘要</option><option value="detailed" selected>詳細</option></select></label>
+        <button id="btnPrint" class="primary" type="button">預覽計算書</button>
+        <button id="repDownloadCurrentText" type="button">下載文字備查 TXT</button>
+      </div>
       <p class="muted">現場等值強度（單筆／方法平均）與特徵強度指標分開列示，單位均為 MPa。合併資料屬數值彙整，n 不是獨立樣本數；不作母體推論。</p>
       <div id="metricGrid" class="metrics"></div>
       <div id="checkList" class="results" aria-live="polite"></div>
@@ -142,14 +165,13 @@
     </section>
 
     <section class="card">
-      <h2>內部審閱計算書</h2>
-      <div class="actions case-actions"><label>報告內容<select id="reportMode"><option value="summary">摘要</option><option value="detailed" selected>詳細</option></select></label><button id="btnPrint" type="button">列印計算書（內部審閱）</button><button id="repDownloadCurrentText" type="button">下載文字備查 TXT</button></div>
+      <h2>內部審閱計算書文字內容</h2>
       <div id="reportPreview">尚未產生計算結果。</div>
     </section>
   </main>
 
   <script src="../local-quick-tool-metadata.js"></script>
-  <script src="../../core/ui/report-utils.js"></script>
+  <script src="../../core/ui/report-utils.js?v=20261206-mobile"></script>
   <template id="ndtReportDocxSource">
     <script src="../../core/ui/report-docx.js"></script>
   </template>
@@ -169,6 +191,7 @@
     let lastResult = null;
     let confirmedDisclosure = null;
     let confirmedModel = null;
+    let readingFieldSequence = 0;
 
     function node(tag, attrs = {}, text = '') {
       const item = document.createElement(tag);
@@ -188,6 +211,24 @@
       return select;
     }
     function appendRow(tableId,values) { const tr=document.createElement('tr'),tbody=document.querySelector('#'+tableId+' tbody'),rowNumber=tbody.rows.length+1; values.forEach(value=>{const td=document.createElement('td');td.append(value);tr.append(td);}); const methodName=tableId==='reboundTable'?'回彈法':tableId==='ultrasonicTable'?'超音波法':'鑽心法',headers=Array.from(tbody.closest('table').querySelectorAll('thead th')).map(th=>th.textContent.trim()); tr.querySelectorAll('input,select,textarea').forEach(control=>{const cell=control.closest('td'),column=cell?Array.prototype.indexOf.call(tr.children,cell):-1;control.setAttribute('aria-label',methodName+'第'+rowNumber+'測區'+(headers[column]||control.dataset.field||'欄位'));}); const td=document.createElement('td'),button=node('button',{type:'button','aria-label':methodName+'第'+rowNumber+'測區刪除'},'刪除');button.addEventListener('click',()=>tr.remove());td.append(button);tr.append(td);tbody.append(tr);
+      if (tableId === 'reboundTable') {
+        tbody.setAttribute('role','rowgroup');
+        tr.setAttribute('role','row');
+        [...tr.cells].forEach((cell,index) => {
+          cell.setAttribute('role','cell');
+          if (headers[index] && !cell.querySelector('button')) cell.dataset.label=headers[index];
+        });
+        const field=tr.querySelector('[data-field="readings"]');
+        const count=node('span',{className:'rebound-reading-count',id:'reboundReadingCount'+(++readingFieldSequence)});
+        count.setAttribute('role','status');
+        field.setAttribute('aria-describedby',count.id);
+        field.after(count);
+        updateReadingCount(field);
+        field.addEventListener('input',() => {
+          updateReadingCount(field);
+          if (!readingIssue(field)) field.removeAttribute('aria-invalid');
+        });
+      }
     }
     function textField(value,key) { return fieldCell(value,key,'text'); }
     function curveControls(targetId,method,preset) {
@@ -210,10 +251,69 @@
         const get=key=>tr.querySelector(`[data-field="${key}"]`);
         const text=key=>get(key).value.trim();
         const number=key=>get(key).value===''?undefined:Number(get(key).value);
-        if(method==='rebound') return {id:text('id'),zone:text('zone'),readings:text('readings').split(/[\s,，;；]+/).filter(Boolean).map(Number),angleDeg:number('angleDeg'),angleCorrectionOverrideDeltaR:number('angleCorrectionOverrideDeltaR'),curveType:getCurve('rebound').type,curveCoefficients:getCurve('rebound').coefficients};
+        if(method==='rebound') return {id:text('id'),zone:text('zone'),readings:parseReboundReadings(text('readings')),angleDeg:number('angleDeg'),angleCorrectionOverrideDeltaR:number('angleCorrectionOverrideDeltaR'),curveType:getCurve('rebound').type,curveCoefficients:getCurve('rebound').coefficients};
         if(method==='ultrasonic') { const mode=text('entryMode'); return mode==='velocity'?{id:text('id'),zone:text('zone'),velocityKmS:number('velocityKmS'),curveType:getCurve('ultrasonic').type,curveCoefficients:getCurve('ultrasonic').coefficients}:{id:text('id'),zone:text('zone'),distanceMm:number('distanceMm'),timeMicroseconds:number('timeMicroseconds'),curveType:getCurve('ultrasonic').type,curveCoefficients:getCurve('ultrasonic').coefficients}; }
         return {id:text('id'),zone:text('zone'),diameterMm:number('diameterMm'),lengthMm:number('lengthMm'),failureLoadKn:number('failureLoadKn'),moistureState:text('moistureState'),samplingDirection:text('samplingDirection'),drillingDamage:text('drillingDamage'),factorOverrides:{lengthDiameter:number('override-lengthDiameter'),diameter:number('override-diameter'),moisture:number('override-moisture'),drillingDamage:number('override-drillingDamage')}};
       });
+    }
+    function parseReboundReadings(value) {
+      return value.split(/[\s,，;；]+/).filter(Boolean).map(Number);
+    }
+
+    function reboundRules() {
+      return confirmedModel?.rebound || Spec.presets.rebound;
+    }
+
+    function updateReadingCount(field) {
+      const count = parseReboundReadings(field.value).length;
+      const minimum = reboundRules().minimumRawReadings;
+      const info = field.nextElementSibling;
+      info.textContent = '已輸入 ' + count + ' 擊／至少 ' + minimum + ' 擊';
+      info.dataset.invalid = String(count < minimum);
+    }
+
+    function readingIssue(field) {
+      const values = parseReboundReadings(field.value);
+      const rules = reboundRules();
+      if (values.length < rules.minimumRawReadings) {
+        return '已輸入 ' + values.length + ' 擊，至少需 ' + rules.minimumRawReadings + ' 擊。';
+      }
+      const invalid = values.findIndex(value => !Number.isFinite(value) || value < 0 || value > Spec.rules.maximumMagnitude);
+      if (invalid !== -1) return '請檢查第 ' + (invalid + 1) + ' 擊讀值。';
+      const retained = Spec.formulas.trimRebound(values, rules.trimDifference).retained.length;
+      return retained < rules.minRetainedReadings
+        ? '剔除後剩 ' + retained + ' 擊，至少需 ' + rules.minRetainedReadings + ' 擊。'
+        : '';
+    }
+
+    function renderInputErrors(result) {
+      const summary = $('ndtInputErrors');
+      summary.replaceChildren();
+      summary.hidden = result.ok;
+      const fields = [...$('reboundTable').querySelectorAll('[data-field="readings"]')];
+      for (const field of fields) {
+        updateReadingCount(field);
+        field.removeAttribute('aria-invalid');
+      }
+      if (result.ok) return;
+
+      const list = node('ul');
+      fields.forEach((field,index) => {
+        const issue = readingIssue(field);
+        if (!issue) return;
+        field.setAttribute('aria-invalid','true');
+        const id = field.closest('tr').querySelector('[data-field="id"]').value.trim();
+        const link = node('button',{type:'button'},(id || '第 ' + (index + 1) + ' 測區') + '回彈讀值：' + issue + ' 跳到欄位');
+        link.addEventListener('click',() => {
+          field.scrollIntoView({block:'center'});
+          field.focus({preventScroll:true});
+        });
+        const item = node('li');
+        item.append(link);
+        list.append(item);
+      });
+      for (const message of result.errors) list.append(node('li',{},message));
+      summary.append(node('strong',{},'請修正輸入後重新計算'),list);
     }
     function gatherInputs() {
       return {project:{name:$('projName').value,number:$('projNo').value,preparer:$('projDesigner').value,instrumentModel:$('instrumentModel').value,concreteDescription:$('concreteDescription').value},designStrengthMpa:$('designStrengthMpa').value===''?undefined:Number($('designStrengthMpa').value),designStrengthSource:$('designStrengthSource').value,rebound:readRows('reboundTable','rebound'),ultrasonic:readRows('ultrasonicTable','ultrasonic'),core:readRows('coreTable','core')};
@@ -257,6 +357,7 @@
       return `${BUILTIN_ASSUMPTION_LABELS[label]}（${label}）`;
     }
     function renderResult(result) {
+      renderInputErrors(result);
       $('crossCheckCoverage').replaceChildren();
       $('metricGrid').replaceChildren();$('checkList').replaceChildren();$('crossCheckTable').querySelector('tbody').replaceChildren();
       renderReadiness();
@@ -330,7 +431,8 @@
       const cross=result.crossCheck.map(row=>`<tr><td>${escapeHtml(row.zone)}</td><td>${fmt(row.reboundMpa)}</td><td>${fmt(row.ultrasonicMpa)}</td><td>${fmt(row.coreMpa)}</td><td><span class="comparison-label">回彈相對差異</span> ${fmt(row.reboundDifferencePercent)}%；R/core ${fmt(row.reboundToCoreRatio)}；<span class="comparison-label">超音波相對差異</span> ${fmt(row.ultrasonicDifferencePercent)}%；UPV/core ${fmt(row.ultrasonicToCoreRatio)}</td><td>${escapeHtml(row.note)}</td></tr>`).join('');
       const evidence=detailTable(['假設項目','確認性質','來源與限制'],result.assumptions.map(item=>[displayAssumptionLabel(item.label),item.assumed?'待補充／假設':'使用者確認聲明，未外部核驗',item.source]),'assumption-table');
       const detail=mode==='detailed'?buildMethodDetails(result):'';
-      return `<!doctype html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>混凝土強度非破壞檢測推估計算書</title><style>body{font-family:"Microsoft JhengHei",Arial,sans-serif;max-width:1100px;margin:20px auto;padding:22px;color:#17212b;line-height:1.6}h1,h2{color:#164e63}table{width:100%;border-collapse:collapse;font-size:.87rem}th,td{border:1px solid #cbd5d8;padding:6px;text-align:left}th{background:#eef8fa}th,td{overflow-wrap:anywhere}.assumption-table{table-layout:fixed}.assumption-table thead th{white-space:nowrap}.assumption-table th:first-child{width:28%}.assumption-table th:nth-child(2){width:22%}h2,h3{break-after:avoid-page}.comparison-label{white-space:nowrap}.cross-table{table-layout:fixed}.cross-table th:first-child{width:7%}.cross-table th:nth-child(2),.cross-table th:nth-child(3),.cross-table th:nth-child(4){width:11%}.cross-table th:nth-child(5){width:30%}.cross-table th:nth-child(6){width:30%}tr{break-inside:avoid-page}thead{display:table-header-group}thead th{white-space:nowrap}.source-reference{break-inside:avoid-page}.warning{padding:11px;background:#fff7ed;border-left:4px solid #f97316}.toolbar{margin-bottom:12px}.paper{max-width:980px;margin:0 auto}@media print{.toolbar,.page-only-report-status,.report-pagination{display:none!important}.paper{max-width:none;margin:0}}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><div class="toolbar"><button onclick="window.print()">列印／存 PDF（內部審閱）</button><button onclick="window.close()">關閉</button></div><main class="paper"><h1>混凝土強度非破壞檢測推估計算書</h1>${documentStateReport.html}<p>文件狀態：內部審閱 assist。資料有效仍不取得正式附件資格。</p><p>計畫：${escapeHtml(result.project.name)}；編號：${escapeHtml(result.project.number)}；整理人：${escapeHtml(result.project.preparer)}；設計比較值：${fmt(result.designStrengthMpa)} MPa。</p><p>設計比較值來源：${escapeHtml(result.designStrengthSource || "未提供，待補充")}</p>${provRow}<p>產出工具：混凝土強度非破壞檢測推估；工具版本：${escapeHtml(PUBLIC_TOOL_VERSION)}；計算引擎：${escapeHtml(Core.version)}；輸出時間：${escapeHtml(trace.generatedAt)}；計算指紋：${escapeHtml(trace.calculationFingerprint)}</p><section class="warning"><h2>工具與責任邊界</h2>${escapeHtml(result.scope)}<br>示例假設及工程預設仍待來源確認。ASTM C805/C805M-25 回彈關聯須依混凝土及儀器建立並以同位置鑽心關聯；ASTM C597-22 不提供通用強度曲線。</section><h2>檢核結論（僅格式與數值）</h2><p>${escapeHtml(result.summary.headline)}</p><h2>方法結果（現場等值強度；MPa）</h2><table><thead><tr><th scope="col">方法</th><th scope="col">n</th><th scope="col">平均</th><th scope="col">樣本 SD</th><th scope="col">CoV</th><th scope="col">特徵強度指標</th><th scope="col">最低單值</th><th scope="col">平均／設計強度</th></tr></thead><tbody>${statsRows}</tbody></table><h2>三法合併描述統計</h2><p>數值彙整，非獨立試體母體（${escapeHtml(pooled.label)}）；${escapeHtml(pooled.populationNote)} n=${pooled.n}；平均 ${fmt(pooled.meanMpa)} MPa；樣本 SD ${fmt(pooled.sampleSdMpa)} MPa；CoV ${fmtPercent(pooled.coefficientOfVariation)}%；特徵強度示例指標 ${pooled.characteristicStatus} ${fmt(pooled.characteristicStrengthMpa)} MPa。</p>${coverageHtml(result)}<h2>三法交叉比對（MPa）</h2><table class="cross-table"><thead><tr><th scope="col">測區</th><th scope="col">回彈</th><th scope="col">超音波</th><th scope="col">鑽心</th><th scope="col">差異／比值</th><th scope="col">資料界線</th></tr></thead><tbody>${cross}</tbody></table><h2>假設及來源責任</h2><p>已確認事項／合理推定／待補充：依下表分列假設與使用者確認聲明；待確認規格檔只表達使用者聲明，不代表外部核驗。</p>${evidence}<section class="source-reference"><h3>方法來源說明</h3><ul><li><a href="${Spec.sources.rebound.url}">ASTM C805/C805M-25</a>：回彈相關用途與個別強度關係。</li><li><a href="${Spec.sources.ultrasonic.url}">ASTM C597-22</a>：超音波速度量測，無通用強度曲線。</li><li><a href="${Spec.sources.core.url}">ACI 鑽心試體說明</a>：鑽心修正因素的背景說明。</li></ul></section>${detail}<p>初估輸出：預設值為假設，需技師確認。所有結果僅陳述輸入資料與模型假設。</p></main></body></html>`;
+      return `<!doctype html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>混凝土強度非破壞檢測推估計算書</title><style>body{font-family:"Microsoft JhengHei",Arial,sans-serif;max-width:1100px;margin:20px auto;padding:22px;color:#17212b;line-height:1.6}h1,h2{color:#164e63}table{width:100%;border-collapse:collapse;font-size:.87rem}th,td{border:1px solid #cbd5d8;padding:6px;text-align:left}th{background:#eef8fa}th,td{overflow-wrap:anywhere}.assumption-table{table-layout:fixed}.assumption-table thead th{white-space:nowrap}.assumption-table th:first-child{width:28%}.assumption-table th:nth-child(2){width:22%}h2,h3{break-after:avoid-page}.comparison-label{white-space:nowrap}.cross-table{table-layout:fixed}.cross-table th:first-child{width:7%}.cross-table th:nth-child(2),.cross-table th:nth-child(3),.cross-table th:nth-child(4){width:11%}.cross-table th:nth-child(5){width:30%}.cross-table th:nth-child(6){width:30%}tr{break-inside:avoid-page}thead{display:table-header-group}thead th{white-space:nowrap}.source-reference{break-inside:avoid-page}.warning{padding:11px;background:#fff7ed;border-left:4px solid #f97316}.toolbar{margin-bottom:12px}.paper{max-width:980px;margin:0 auto}@media print{.toolbar,.page-only-report-status,.report-pagination{display:none!important}.paper{max-width:none;margin:0}}pre{white-space:pre-wrap;overflow-wrap:anywhere}${globalThis.StructReportUtils.mobilePreviewCss || ''}
+</style></head><body class="report-preview"><div class="toolbar"><button onclick="window.print()">列印／存 PDF（內部審閱）</button><button onclick="window.close()">關閉</button></div><main class="paper"><h1>混凝土強度非破壞檢測推估計算書</h1>${documentStateReport.html}<p>文件狀態：內部審閱 assist。資料有效仍不取得正式附件資格。</p><p>計畫：${escapeHtml(result.project.name)}；編號：${escapeHtml(result.project.number)}；整理人：${escapeHtml(result.project.preparer)}；設計比較值：${fmt(result.designStrengthMpa)} MPa。</p><p>設計比較值來源：${escapeHtml(result.designStrengthSource || "未提供，待補充")}</p>${provRow}<p>產出工具：混凝土強度非破壞檢測推估；工具版本：${escapeHtml(PUBLIC_TOOL_VERSION)}；計算引擎：${escapeHtml(Core.version)}；輸出時間：${escapeHtml(trace.generatedAt)}；計算指紋：${escapeHtml(trace.calculationFingerprint)}</p><section class="warning"><h2>工具與責任邊界</h2>${escapeHtml(result.scope)}<br>示例假設及工程預設仍待來源確認。ASTM C805/C805M-25 回彈關聯須依混凝土及儀器建立並以同位置鑽心關聯；ASTM C597-22 不提供通用強度曲線。</section><h2>檢核結論（僅格式與數值）</h2><p>${escapeHtml(result.summary.headline)}</p><h2>方法結果（現場等值強度；MPa）</h2><table><thead><tr><th scope="col">方法</th><th scope="col">n</th><th scope="col">平均</th><th scope="col">樣本 SD</th><th scope="col">CoV</th><th scope="col">特徵強度指標</th><th scope="col">最低單值</th><th scope="col">平均／設計強度</th></tr></thead><tbody>${statsRows}</tbody></table><h2>三法合併描述統計</h2><p>數值彙整，非獨立試體母體（${escapeHtml(pooled.label)}）；${escapeHtml(pooled.populationNote)} n=${pooled.n}；平均 ${fmt(pooled.meanMpa)} MPa；樣本 SD ${fmt(pooled.sampleSdMpa)} MPa；CoV ${fmtPercent(pooled.coefficientOfVariation)}%；特徵強度示例指標 ${pooled.characteristicStatus} ${fmt(pooled.characteristicStrengthMpa)} MPa。</p>${coverageHtml(result)}<h2>三法交叉比對（MPa）</h2><table class="cross-table"><thead><tr><th scope="col">測區</th><th scope="col">回彈</th><th scope="col">超音波</th><th scope="col">鑽心</th><th scope="col">差異／比值</th><th scope="col">資料界線</th></tr></thead><tbody>${cross}</tbody></table><h2>假設及來源責任</h2><p>已確認事項／合理推定／待補充：依下表分列假設與使用者確認聲明；待確認規格檔只表達使用者聲明，不代表外部核驗。</p>${evidence}<section class="source-reference"><h3>方法來源說明</h3><ul><li><a href="${Spec.sources.rebound.url}">ASTM C805/C805M-25</a>：回彈相關用途與個別強度關係。</li><li><a href="${Spec.sources.ultrasonic.url}">ASTM C597-22</a>：超音波速度量測，無通用強度曲線。</li><li><a href="${Spec.sources.core.url}">ACI 鑽心試體說明</a>：鑽心修正因素的背景說明。</li></ul></section>${detail}<p>初估輸出：預設值為假設，需技師確認。所有結果僅陳述輸入資料與模型假設。</p></main></body></html>`;
     }
     function buildReportText(result=lastResult) {
       if(!result||!result.ok)return '尚無有效計算結果。';
@@ -366,7 +468,10 @@
 
     async function openReport() {
       const result = calculate();
-      if (!result.ok) return;
+      if (!result.ok) {
+        $('ndtInputErrors').focus();
+        return;
+      }
       const mode = $('reportMode').value;
       const win = window.open('', '_blank');
       if (!win) return;
@@ -494,7 +599,7 @@
   })();
   </script>
   <script src="../../core/ui/tool-workflow.js"></script>
-  <script src="../tool-workflow-adapters.js" data-tool-key="/concrete-strength-ndt" data-workflow-result="#bannerStatus" data-workflow-calculate="#btnCalc"></script>
+  <script src="../tool-workflow-adapters.js" data-tool-key="/concrete-strength-ndt" data-workflow-result="#ndtInputErrors:not([hidden]), #bannerStatus" data-workflow-calculate="#btnCalc"></script>
   <script src="../../../tool-nav.manifest.js" defer></script>
   <script src="../../../tool-chrome.js" defer></script>
   <script src="../../../tool-page-a11y.js" defer></script>
