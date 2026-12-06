@@ -960,7 +960,7 @@
       title: '基礎局部檢核',
       version: 'V0.6',
       href: '/foundation-local',
-      aliases: ['Meyerhof effective area', 'SPT liquefaction screening'],
+      aliases: ['Meyerhof effective area', 'SPT liquefaction screening', '地耐力', '地基承載力', '基礎沉陷'],
       categories: ['temporary'],
       state: 'formal',
       governance: 'local-quick-contract',
@@ -974,7 +974,7 @@
       title: '設備局部荷重',
       version: 'V0.4',
       href: '/equipment-load',
-      aliases: ['equipment base reaction', '設備支點反力'],
+      aliases: ['equipment base reaction', '設備支點反力', '機台荷重', '設備腳座承壓'],
       categories: ['temporary'],
       state: 'formal',
       governance: 'local-quick-contract',
@@ -988,7 +988,7 @@
       title: '擋土土壓局部檢核',
       version: 'V0.7',
       href: '/earth-pressure',
-      aliases: ['retaining wall pressure', 'Rankine Coulomb'],
+      aliases: ['retaining wall pressure', 'Rankine Coulomb', '擋土牆土壓', '側向土壓'],
       categories: ['temporary'],
       state: 'formal',
       governance: 'local-quick-contract',
@@ -1002,7 +1002,7 @@
       title: '地坪承載檢核（Westergaard）',
       version: 'V0.1',
       href: '/floor-slab-westergaard',
-      aliases: ['Westergaard slab stress', '地坪版載重應力', '輪印位置', '多腳位'],
+      aliases: ['Westergaard slab stress', '地坪版載重應力', '輪印位置', '多腳位', '地坪承重', '地坪承載力'],
       categories: ['temporary'],
       state: 'formal',
       governance: 'local-quick-contract',
@@ -1016,7 +1016,7 @@
       title: '混凝土強度非破壞檢測推估',
       version: 'V0.1',
       href: '/concrete-strength-ndt',
-      aliases: ['反彈錘', '鑽心', '超音波', 'NDT', 'SonReb', '同測區校正', 'concrete strength estimation'],
+      aliases: ['反彈錘', '鑽心', '超音波', 'NDT', 'SonReb', '同測區校正', 'concrete strength estimation', '回彈錘'],
       categories: ['reference'],
       state: 'assist',
       governance: 'local-quick-contract',
@@ -1338,7 +1338,7 @@
     if (terms.every(term => title.includes(term))) return 3;
     const categoriesText = tool.categories.flatMap(id => [id, categoryMap.get(id)?.label || '']);
     const text = normalizeSearch([title, ...aliases, ...categoriesText, tool.summary, tool.fit, tool.output,
-      ...(tool.capabilities || [])].join(' '));
+      ...(tool.capabilities || []), window.toolboxFormats?.terms(tool.href)].join(' '));
     return terms.every(term => text.includes(term)) ? 4 : Infinity;
   }
 
@@ -1735,7 +1735,7 @@
     const query = normalizeSearch(state.query);
     elements.grid.closest('[data-home-app]').classList.toggle('is-searching', !!query);
     const terms = query.split(' ');
-    const scopedTools = tools.filter(matchesCategoryAndMember);
+    const scopedTools = tools.filter(tool => matchesCategoryAndMember(tool) && window.toolboxFormats?.accepts(tool.href, query) !== false);
     const filtered = query ? scopedTools.map(tool => ({ tool, rank: searchRank(tool, query, terms) }))
       .filter(result => Number.isFinite(result.rank))
       .sort((a, b) => a.rank - b.rank)
@@ -1762,7 +1762,7 @@
     }
     elements.count.textContent = `${filtered.length} / ${tools.length} 項工具`;
     elements.empty.hidden = filtered.length !== 0;
-    if (!elements.empty.hidden) renderEmptyState('找不到符合條件的工具', '請清除搜尋、切回「全部」，或改用其他工具名稱。');
+    if (!elements.empty.hidden) renderEmptyState('找不到符合條件的工具', '請檢查關鍵字、匯出格式或工具分類。');
     document.dispatchEvent(new CustomEvent('toolbox-filter', { detail: state }));
   }
 
@@ -2070,6 +2070,7 @@
         try { localStorage.setItem(DETAIL_PREF_KEY, detailToggle.checked ? '1' : '0'); } catch (error) { /* per-viewer convenience only */ }
       });
     }
+    document.addEventListener('toolbox-format', renderTools);
     search?.addEventListener('input', () => { state.query = search.value; renderTools(); });
     clear?.addEventListener('click', () => { search.value = ''; state.query = ''; renderTools(); search.focus(); });
     renderCategoryOverview();

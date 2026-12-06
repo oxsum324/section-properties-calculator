@@ -228,10 +228,50 @@ async function runInteractions(baseUrl, pagesFixture, out, summary) {
     await page.locator('#toolSearch').fill('ＲＣ梁');
     const firstResult = await page.locator('#toolGrid a.tool-card').first().getAttribute('data-route-href');
     check(checks, 'exact-tool-name-first', firstResult === '/rc-beam', { firstResult });
-    const trialTools = page.locator('#toolPreview');
+    const trialTools = page.locator('#previewSearchResults');
     const trialRoutes = await trialTools.locator('[data-preview-route]:visible').evaluateAll(nodes => nodes.map(node => node.dataset.previewRoute));
-    check(checks, 'preview-results-listed-separately', await trialTools.getAttribute('open') !== null
+    check(checks, 'preview-results-listed-separately', await trialTools.isVisible() && !(await page.locator('#toolPreview').isVisible())
       && JSON.stringify(trialRoutes) === JSON.stringify(['/rc-beam-pro', '/rc-beam-simple']), { trialRoutes });
+    await page.locator('#toolSearch').fill('RC 梁試做版');
+    const trialLink = trialTools.getByRole('link', { name: 'RC 梁試做版' });
+    const searchResult = await trialLink.evaluate(link => {
+      const rect = link.getBoundingClientRect();
+      return { aboveFold: rect.top >= 0 && rect.bottom <= innerHeight, top: rect.top, bottom: rect.bottom, height: innerHeight, scrollY };
+    });
+    check(checks, 'mobile-preview-result-in-first-screen', searchResult.aboveFold && searchResult.scrollY === 0
+      && await trialTools.locator('a').count() === 1, searchResult);
+    await Promise.all([page.waitForURL(url => decodeURIComponent(url.pathname).endsWith('/鋼筋混凝土/tools/beam-pro.html')), trialLink.click()]);
+    check(checks, 'mobile-preview-link-opens-review-tool', await page.locator('body[data-rc-preview]').count() === 1);
+    await page.goto(baseUrl, { waitUntil: 'load' });
+
+    const format = page.getByLabel('網頁匯出格式');
+    const resultRoutes = () => page.locator('#toolGrid a.tool-card').evaluateAll(nodes => nodes.map(node => node.dataset.routeHref));
+    await page.locator('#toolSearch').fill('地耐力');
+    const foundation = await resultRoutes();
+    check(checks, 'engineering-alias-finds-foundation', JSON.stringify(foundation) === JSON.stringify(['/foundation-local']), { foundation });
+    await page.locator('#toolSearch').fill('Word');
+    const word = await resultRoutes();
+    check(checks, 'word-search-shows-browser-exports', word.includes('/concrete-strength-ndt') && word.includes('/rc-beam')
+      && !word.includes('/decking') && !word.includes('/excavation-support'), { word });
+
+    await page.locator('#toolSearch').fill('RC 梁試做版');
+    await format.selectOption('docx');
+    const docxExcludesPreview = !(await trialTools.isVisible()) && await page.locator('#emptyState').isVisible();
+    await format.selectOption('txt');
+    const txtExcludesPreview = !(await trialTools.isVisible()) && await page.locator('#emptyState').isVisible();
+    await format.selectOption('pdf');
+    const pdfIncludesPreview = await trialLink.isVisible() && !(await page.locator('#emptyState').isVisible());
+    check(checks, 'format-filter-respects-preview-capability', docxExcludesPreview && txtExcludesPreview && pdfIncludesPreview,
+      { docxExcludesPreview, txtExcludesPreview, pdfIncludesPreview });
+
+    await page.locator('#toolSearch').fill('回彈錘');
+    await format.selectOption('docx');
+    const filteredNdt = await resultRoutes();
+    await format.selectOption('txt');
+    const txtNdt = await resultRoutes();
+    check(checks, 'engineering-search-combines-with-format', [filteredNdt, txtNdt].every(routes =>
+      JSON.stringify(routes) === JSON.stringify(['/concrete-strength-ndt'])), { filteredNdt, txtNdt });
+    await format.selectOption('');
     await page.locator('#clearToolSearch').click();
     await page.locator('#toolGrid .tool-family[data-family="rc"] .tool-family__more').click();
     const expanded = await page.evaluate(() => {

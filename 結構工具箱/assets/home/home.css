@@ -651,6 +651,13 @@ a { color: inherit; text-decoration: none; }
 .tool-search input { flex: 1; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid #b7c3d4; border-radius: 4px; font: inherit; font-size: max(1rem, 16px); }
 .tool-search button { flex-shrink: 0; padding: 10px 12px; border: 1px solid #b7c3d4; border-radius: 4px; background: #fff; color: #123b68; font: inherit; cursor: pointer; }
 .tool-search :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.tool-search__format { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.tool-search__format label { margin: 0; }
+.tool-search__format select { min-height: 44px; padding: 6px 10px; border: 1px solid #b7c3d4; border-radius: 4px; background: #fff; color: #123b68; font: inherit; }
+.preview-search { margin: 0 0 16px; padding: 10px 12px; border: 1px solid #b7c3d4; border-radius: 6px; background: #fff; }
+.preview-search h2 { margin: 0 0 4px; font-size: 1rem; }
+.preview-search ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
+.preview-search a { display: inline-flex; min-height: 44px; align-items: center; color: #123b68; }
 
 /* =========================================================================
    R2 首頁：精簡 hero、家族分段、卡片減密、平台狀態降級、完整狀態專頁

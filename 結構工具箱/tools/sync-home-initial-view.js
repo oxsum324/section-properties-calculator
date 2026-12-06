@@ -9,7 +9,35 @@ const vm = require('vm');
 const root = path.resolve(__dirname, '..');
 const scriptPath = path.join(root, 'assets/home/src/home.source.js');
 const htmlPath = path.join(root, 'index.html');
+const contractReports = [...require('./formal-tools.manifest.json').tools, ...require('./local-quick-tools.manifest.json').tools];
 const escape = value => String(value).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+
+function reportFormats(tools, previewTools) {
+  const textAndWord = [
+    ...contractReports.filter(tool => tool.textExport).map(tool => tool.route),
+    '/beam-analysis', '/frame-analysis',
+    '/rc-beam', '/rc-deep-beam-stm', '/rc-column', '/rc-slab', '/rc-wall',
+    '/rc-shear-wall', '/rc-foundation', '/rc-foundation-deep-beam-stm',
+    '/rc-pile-cap-3d-stm', '/rc-pile', '/rc-retrofit-section',
+    '/steel-formal', '/steel-beam-formal', '/steel-column-formal', '/steel-plate', '/anchor',
+  ];
+  const pdfOnly = [
+    '/condition-survey', '/section', '/composite-section', '/src-beam', '/src-column',
+    '/steel-beam', '/steel-column', '/wind-kzt', '/wind-special', ...previewTools.map(tool => tool.href),
+  ];
+  // 首頁篩選器只列由公開頁面輸出的檔案；本機腳本與本機服務維持工具卡既有說明。
+  const formats = [
+    ...textAndWord.map(route => [route, ['docx', 'txt', 'pdf']]),
+    ['/stone-fixing', ['docx', 'pdf']],
+    ['/decking', ['pdf']],
+    ...pdfOnly.map(route => [route, ['pdf']]),
+  ];
+  const routes = new Set([...tools, ...previewTools].map(tool => tool.href));
+  if (new Set(formats.map(([route]) => route)).size !== formats.length || formats.some(([route]) => !routes.has(route))) {
+    throw new Error('首頁匯出格式清冊含重複或未知工具路由。');
+  }
+  return Object.fromEntries(formats);
+}
 
 function generatedFragments(source) {
   const end = source.indexOf('  const state = {');
@@ -32,21 +60,21 @@ function generatedFragments(source) {
     const links = entries.map(item => `<li><a href="${escape(item.file)}" data-preview-route="${escape(item.href)}" data-member="${escape(item.family)}">${escape(item.title)}</a></li>`).join('');
     return `<div><strong>${escape(component)}</strong><ul>${links}</ul></div>`;
   }).join('');
-  return { overview, previews };
+  return { overview, previews, formats: reportFormats(tools, previewTools) };
 }
 function update(source, html) {
   const fragments = generatedFragments(source);
-  for (const [id, className, fragment] of [['categoryOverview','category-grid',fragments.overview], ['toolPreviewList','tool-preview__list',fragments.previews]]) {
+  const sections = [
+    ['categoryOverview', `<div id="categoryOverview" class="category-grid">${fragments.overview}</div>`],
+    ['toolPreviewList', `<div id="toolPreviewList" class="tool-preview__list">${fragments.previews}</div>`],
+    ['toolFormats', `<script id="toolFormats" type="application/json">${JSON.stringify(fragments.formats)}</script>`],
+  ];
+  for (const [id, fragment] of sections) {
     const marker = `<!-- home-initial:${id}:start -->`;
     const endMarker = `<!-- home-initial:${id}:end -->`;
-    const generated = `${marker}<div id="${id}" class="${className}">${fragment}</div>${endMarker}`;
     const start = html.indexOf(marker), end = html.indexOf(endMarker);
-    if (start >= 0 && end > start) html = html.slice(0, start) + generated + html.slice(end + endMarker.length);
-    else {
-      const original = `<div id="${id}" class="${className}"></div>`;
-      if (!html.includes(original)) throw new Error('首頁初始內容標記不完整：' + id);
-      html = html.replace(original, generated);
-    }
+    if (start < 0 || end <= start) throw new Error('首頁初始內容標記不完整：' + id);
+    html = html.slice(0, start) + marker + fragment + endMarker + html.slice(end + endMarker.length);
   }
   return html;
 }

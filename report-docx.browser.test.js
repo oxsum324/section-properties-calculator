@@ -19,7 +19,7 @@ const CASES = [
   { key: 'concrete-strength-ndt', file: '結構工具箱/tools/concrete-ndt/concrete-strength-ndt.html', button: '#btnCalc', report: '#btnPrint', paper: '.paper' },
 ];
 const RUNTIME = '石材固定/vendor/package/dist/index.iife.js';
-const SOURCES = ['結構工具箱/core/ui/report-docx.js', '結構工具箱/core/ui/report.js', '鋼筋混凝土/shared/report.js', '鋼構工具/core/ui/report.js', RUNTIME, ...CASES.flatMap(item => [item.file, ...(item.sourceFiles || [])])];
+const SOURCES = ['結構工具箱/index.html', '結構工具箱/assets/home/home.css', '結構工具箱/assets/home/home.js', '結構工具箱/core/ui/report-docx.js', '結構工具箱/core/ui/report.js', '鋼筋混凝土/shared/report.js', '鋼構工具/core/ui/report.js', RUNTIME, ...CASES.flatMap(item => [item.file, ...(item.sourceFiles || [])])];
 const sha = value => crypto.createHash('sha256').update(value).digest('hex');
 const compact = value => String(value || '').replace(/\s+/g, '');
 function parseArgs(argv) {
@@ -374,7 +374,9 @@ async function main() {
     browser = await chromium.launch({ headless: true, ...(edge ? { executablePath: edge } : {}), args: ['--no-first-run', '--disable-popup-blocking'] });
     for (const tool of selected) {
       const record = { key: tool.key, scenario: '工具實際產生的示範報告', errors: [], consoleErrors: [], runtimeRequests: [], expectedFailures: [], checks: [] };
-      const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, serviceWorkers: 'block' });
+      const viaMobileSearch = tool.key === 'concrete-strength-ndt';
+      const viewport = viaMobileSearch ? { width: 390, height: 844 } : { width: 1280, height: 900 };
+      const context = await browser.newContext({ viewport, isMobile: viaMobileSearch, hasTouch: viaMobileSearch, acceptDownloads: true, serviceWorkers: 'block' });
       await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
       let report, cdpProbe;
       const ndtConverterRequests = [];
@@ -393,7 +395,17 @@ async function main() {
       });
       try {
         const page = await context.newPage();
-        await page.goto(new URL(tool.file.split('/').map(encodeURIComponent).join('/'), origin.origin + '/').href, { waitUntil: 'networkidle' });
+        const toolUrl = new URL(tool.file.split('/').map(encodeURIComponent).join('/'), origin.origin + '/').href;
+        if (viaMobileSearch) {
+          await page.goto(new URL('/toolbox-home', origin.origin).href, { waitUntil: 'load' });
+          await page.locator('#toolSearch').fill('回彈錘');
+          await page.getByLabel('網頁匯出格式').selectOption('docx');
+          const result = page.locator('#toolGrid a[data-route-href="/concrete-strength-ndt"]');
+          await Promise.all([page.waitForURL(toolUrl), result.click()]);
+          record.checks.push('mobile-word-search-opens-ndt');
+        } else {
+          await page.goto(toolUrl, { waitUntil: 'networkidle' });
+        }
         const snapshot = await prepareCalculationSource(page, tool);
         if (snapshot) {
           record.projectMetadata = snapshot.metadata;
