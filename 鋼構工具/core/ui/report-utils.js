@@ -243,7 +243,8 @@
     const reportUrl = win.URL.createObjectURL(blob);
     let popup;
     try {
-      popup = win.open('about:blank', '_blank', features || '');
+      const mobile = win.matchMedia?.('(max-width: 720px)').matches;
+      popup = win.open('about:blank', '_blank', mobile ? '' : (features || ''));
     } catch (error) {
       win.URL.revokeObjectURL(reportUrl);
       throw error;
@@ -389,7 +390,36 @@
     runtime.setTimeout(function () { runtime.URL.revokeObjectURL(url); }, 1000);
   }
 
-  return Object.freeze({ escapeHtml, formatTimestamp, normalizeFingerprintValue, fingerprintHash,
+  const mobilePreviewCss = `
+@media screen and (max-width: 720px) {
+  body.report-preview { margin:0; padding:12px; }
+  .report-preview :is(.rep-paper,.paper) {
+    min-width:0; max-width:100%; margin:0 auto; padding:16px; overflow-wrap:anywhere;
+  }
+  .report-preview :is(.rep-toolbar,.toolbar) {
+    position:static; display:flex; flex-wrap:wrap; align-items:stretch;
+    justify-content:flex-start; gap:8px; margin:0 0 12px; padding:0; text-align:left;
+  }
+  .report-preview :is(.rep-toolbar,.toolbar) button {
+    flex:1 1 136px; min-width:0; min-height:44px; margin:0; padding:8px 10px;
+    box-sizing:border-box; font-size:14px; line-height:1.35; white-space:normal;
+  }
+  .report-preview :is(.rep-window-status,.rep-content-integrity-status,
+    .rep-approval-control,.rep-approval-meta-control) {
+    flex:1 1 100%; min-width:0; margin:0; overflow-wrap:anywhere;
+  }
+  .report-preview .rep-approval-meta-control label { max-width:100%; flex-wrap:wrap; }
+  .report-preview .rep-approval-meta-control input { max-width:100%; }
+  .report-preview :is(.rep-meta,.rep-meta--traceable) { grid-template-columns:minmax(0,1fr); }
+  .report-preview :is(img,svg,figure) { max-width:100%; }
+  .report-preview table { overflow-wrap:anywhere; }
+  .report-preview table:has(tr > :nth-child(5)) { display:block; max-width:100%; overflow-x:auto; }
+  .report-preview .rep-table-wrap { overflow-x:auto; }
+  .report-preview .rep-footer { position:static; margin:12px 0 0; }
+}
+`;
+
+  return Object.freeze({ mobilePreviewCss, escapeHtml, formatTimestamp, normalizeFingerprintValue, fingerprintHash,
     cleanText, artifactBaseName, sha256Text, downloadBlob, containsTexFormula, formatTexFallback, prepareMathFallbackMarkup,
     setMathJaxFallbackState, setMathJaxReadyState, applyMathJaxFallback, openReportDocument, loadMathJaxOrFallback });
 });
