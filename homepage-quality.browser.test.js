@@ -178,6 +178,104 @@ async function runAxe(baseUrl, out, summary) {
   summary.axe = result; writeJson(path.join(out, 'axe-summary.json'), result);
   if (failed) summary.failed = true;
 }
+async function checkMobileSearchNavigation(browser, baseUrl, out, checks) {
+  for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 844 }]) {
+    const context = await browser.newContext({ viewport, isMobile: true, hasTouch: true });
+    try {
+      const page = await context.newPage();
+      const errors = recordErrorListeners(page);
+      const name = viewport.width;
+      const count = page.locator('#resultCount');
+      const search = page.locator('#toolSearch');
+      const format = page.getByLabel('網頁匯出格式');
+      const category = id => page.locator('#categoryOverview [data-category-id="' + id + '"]');
+      const result = route => page.locator('#toolGrid [data-route-href="' + route + '"]');
+      await page.goto(baseUrl, { waitUntil: 'load' });
+      await page.waitForFunction(() => document.querySelector('#resultCount').textContent.startsWith('53 /'));
+      await search.fill('RC 梁');
+      await page.waitForFunction(() => document.querySelector('#previewSearchResults a'));
+      const fold = await page.evaluate(() => {
+        const routes = ['[data-route-href="/rc-beam"]', '[data-preview-route="/rc-beam-pro"]', '[data-preview-route="/rc-beam-simple"]'];
+        const searchBottom = document.querySelector('.tool-search').getBoundingClientRect().bottom;
+        const items = routes.map(route => {
+          const link = document.querySelector('#toolGrid ' + route);
+          const label = link.querySelector('h3') || link;
+          const box = label.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return { route, top: box.top, bottom: box.bottom, reachable: link.contains(hit) };
+        });
+        return { viewport: innerHeight, searchBottom, scrollY, items };
+      });
+      check(checks, 'mobile-' + name + '-all-beam-versions-on-first-screen',
+        fold.scrollY === 0 && fold.items.every(item => item.top >= fold.searchBottom && item.bottom <= fold.viewport && item.reachable)
+          && fold.items[0].bottom <= fold.items[1].top, fold);
+      await page.screenshot({ path: path.join(out, 'mobile-unified-results-' + name + '.png') });
+      await page.locator('#clearToolSearch').tap();
+
+      await category('wind').tap();
+      await page.waitForFunction(() => {
+        const searchArea = document.querySelector('.tool-search').getBoundingClientRect();
+        const title = document.querySelector('#toolGrid [data-route-href="/wind-overview"] h3')?.getBoundingClientRect();
+        const counter = document.querySelector('#resultCount').getBoundingClientRect();
+        return title && scrollY > 500 && searchArea.top < 2 && counter.top >= searchArea.bottom && title.top >= searchArea.bottom;
+      });
+      const afterCategory = await result('/wind-overview').locator('h3').evaluate(title => {
+        const box = title.getBoundingClientRect();
+        const searchBottom = document.querySelector('.tool-search').getBoundingClientRect().bottom;
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return { top: box.top, searchBottom, count: document.getElementById('resultCount').textContent, reachable: title.contains(hit) };
+      });
+      check(checks, 'mobile-' + name + '-category-scroll-clears-sticky-search',
+        afterCategory.reachable && afterCategory.top >= afterCategory.searchBottom && afterCategory.count.startsWith('13 /'), afterCategory);
+
+      await search.fill('地耐力');
+      const broaden = page.getByRole('button', { name: '改搜全部分類' });
+      check(checks, 'mobile-' + name + '-empty-search-explains-active-category',
+        await page.getByRole('button', { name: '解除篩選：風力規範外力' }).isVisible() && await broaden.isVisible());
+      await broaden.tap();
+      check(checks, 'mobile-' + name + '-broaden-category-preserves-query',
+        await result('/foundation-local').isVisible() && await search.inputValue() === '地耐力'
+          && await category('all').getAttribute('aria-pressed') === 'true');
+      await search.fill('RC 梁試做版');
+      await format.selectOption('docx');
+      const clearFormat = page.getByRole('button', { name: '清除匯出格式' });
+      const formatHint = page.getByRole('button', { name: '解除篩選：Word（DOCX）' });
+      check(checks, 'mobile-' + name + '-empty-search-explains-active-format',
+        await clearFormat.isVisible() && await formatHint.isVisible());
+      await clearFormat.tap();
+      check(checks, 'mobile-' + name + '-clear-format-recovers-preview',
+        await page.locator('#toolGrid [data-preview-route="/rc-beam-pro"]').isVisible()
+          && await format.inputValue() === '' && await search.inputValue() === 'RC 梁試做版');
+
+      await search.fill('風');
+      await page.getByRole('button', { name: '選擇分類' }).tap();
+      await category('wind').tap();
+      await page.waitForFunction(() => document.querySelector('#categoryOverview [data-category-id="wind"]').getAttribute('aria-pressed') === 'true');
+      await format.selectOption('docx');
+      const selected = result('/wind-force').locator('h3');
+      await selected.scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => {
+        const title = document.querySelector('#toolGrid [data-route-href="/wind-force"] h3');
+        const box = title.getBoundingClientRect();
+        return scrollY > 150 && title.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      });
+      const previous = { scroll: await page.evaluate(() => scrollY), count: await count.textContent() };
+      await Promise.all([page.waitForURL(/wind-force\.html/), selected.tap()]);
+      await page.goBack({ waitUntil: 'load' });
+      await page.waitForFunction(y => Math.abs(scrollY - y) <= 4, previous.scroll);
+      const restored = {
+        query: await search.inputValue(), format: await format.inputValue(), active: await category('wind').getAttribute('aria-pressed'),
+        count: await count.textContent(), scroll: await page.evaluate(() => scrollY),
+        routeVisible: await selected.isVisible(), pageErrors: errors.pageErrors
+      };
+      check(checks, 'mobile-' + name + '-back-restores-search-criteria-and-position',
+        restored.query === '風' && restored.format === 'docx' && restored.active === 'true' && restored.count === previous.count
+          && Math.abs(restored.scroll - previous.scroll) <= 4 && restored.routeVisible && errors.pageErrors.length === 0,
+        { previous, restored });
+    } finally { await context.close(); }
+  }
+}
+
 async function runInteractions(baseUrl, pagesFixture, out, summary) {
   const { chromium } = require(path.join(deps, 'node_modules', 'playwright'));
   const browser = await chromium.launch({ headless: true, executablePath: edge, args: ['--no-first-run', '--no-default-browser-check'] });
@@ -334,6 +432,7 @@ async function runInteractions(baseUrl, pagesFixture, out, summary) {
     flow.live = { errors, overview, statusCards: cards, empty, keyboard, dimensions };
     await page.screenshot({ path: path.join(out, 'interaction-mobile-375.png'), fullPage: true });
   } finally { await mobile.close(); }
+  await checkMobileSearchNavigation(browser, baseUrl, out, checks);
   const fileContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
     const page = await fileContext.newPage(), errors = recordErrorListeners(page);

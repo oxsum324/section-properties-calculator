@@ -1100,7 +1100,6 @@
     const category = params.get('category');
     if (category && category !== 'all' && categories.some(item => item.id === category)) {
       state.category = category;
-      state.memberSystem = 'all';
     }
     const member = params.get('member');
     if (member && member !== 'all' && memberSystems.some(item => item.id === member)) {
@@ -1733,7 +1732,6 @@
   function renderTools() {
     renderPersonalTools();
     const query = normalizeSearch(state.query);
-    elements.grid.closest('[data-home-app]').classList.toggle('is-searching', !!query);
     const terms = query.split(' ');
     const scopedTools = tools.filter(tool => matchesCategoryAndMember(tool) && window.toolboxFormats?.accepts(tool.href, query) !== false);
     const filtered = query ? scopedTools.map(tool => ({ tool, rank: searchRank(tool, query, terms) }))
@@ -1741,8 +1739,9 @@
       .sort((a, b) => a.rank - b.rank)
       .map(result => result.tool) : scopedTools;
     // 搜尋時集中顯示符合目前篩選的工具，依名稱相符程度排序。
-    const familyView = state.category === 'all' && !query;
-    const memberView = state.category === 'member' && !query;
+    const searching = query || window.toolboxFormats?.selected();
+    const familyView = state.category === 'all' && !searching;
+    const memberView = state.category === 'member' && !searching;
     elements.grid.classList.toggle('tool-grid--grouped', memberView);
     elements.grid.classList.toggle('tool-grid--families', familyView);
     if (familyView) {
@@ -1758,7 +1757,7 @@
         .filter(group => group.tools.length > 0);
       elements.grid.replaceChildren(...visibleSystems.map(group => renderToolGroup(group.system, group.tools)));
     } else {
-      elements.grid.replaceChildren(...renderToolCards(filtered));
+      elements.grid.replaceChildren(...(searching ? filtered.map(renderToolCard) : renderToolCards(filtered)));
     }
     elements.count.textContent = `${filtered.length} / ${tools.length} 項工具`;
     elements.empty.hidden = filtered.length !== 0;
@@ -2058,7 +2057,7 @@
     const search = document.getElementById('toolSearch');
     const clear = document.getElementById('clearToolSearch');
     const detailToggle = document.getElementById('toolDetailToggle');
-    if (detailToggle && elements.grid) {
+    if (detailToggle) {
       const DETAIL_PREF_KEY = 'structToolbox.home.cardDetail';
       let detailPref = false;
       try { detailPref = localStorage.getItem(DETAIL_PREF_KEY) === '1'; } catch (error) { detailPref = false; }
@@ -2070,7 +2069,8 @@
         try { localStorage.setItem(DETAIL_PREF_KEY, detailToggle.checked ? '1' : '0'); } catch (error) { /* per-viewer convenience only */ }
       });
     }
-    document.addEventListener('toolbox-format', renderTools);
+    window.toolboxFormats?.restore(state);
+    document.addEventListener('toolbox-format', render);
     search?.addEventListener('input', () => { state.query = search.value; renderTools(); });
     clear?.addEventListener('click', () => { search.value = ''; state.query = ''; renderTools(); search.focus(); });
     renderCategoryOverview();
