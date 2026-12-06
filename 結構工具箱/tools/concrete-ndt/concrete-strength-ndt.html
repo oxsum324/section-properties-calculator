@@ -468,10 +468,7 @@
 
     async function openReport() {
       const result = calculate();
-      if (!result.ok) {
-        $('ndtInputErrors').focus();
-        return;
-      }
+      if (!result.ok) return $('ndtInputErrors').focus();
       const mode = $('reportMode').value;
       const win = window.open('', '_blank');
       if (!win) return;
