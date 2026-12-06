@@ -253,45 +253,28 @@ function latestCommittedDateUncached(relativeFile) {
   return value;
 }
 
-const workingTreeChangeCache = new Map();
-function hasWorkingTreeChange(relativeFile) {
-  if (workingTreeChangeCache.has(relativeFile)) return workingTreeChangeCache.get(relativeFile);
-  const value = hasWorkingTreeChangeUncached(relativeFile);
-  workingTreeChangeCache.set(relativeFile, value);
-  return value;
+function gitPaths(args) {
+  const result = spawnSync('git', args, {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    windowsHide: true,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (result.error) throw new Error(`git ${args[0]} failed: ${result.error.message}`);
+  if (result.status !== 0) {
+    throw new Error(`git ${args[0]} failed with exit ${result.status}: ${String(result.stderr || '').trim()}`);
+  }
+  return result.stdout.split('\0').filter(Boolean);
 }
 
-function hasWorkingTreeChangeUncached(relativeFile) {
-  const statusResult = spawnSync('git', ['status', '--porcelain', '--untracked-files=all', '--', relativeFile], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-    windowsHide: true
-  });
-  if (statusResult.error) {
-    throw new Error(`git status failed for ${relativeFile}: ${statusResult.error.message}`);
-  }
-  if (statusResult.status !== 0) {
-    throw new Error(`git status failed for ${relativeFile} with exit ${statusResult.status}: ${String(statusResult.stderr || '').trim()}`);
-  }
-  const statusText = String(statusResult.stdout || '').trim();
-  if (!statusText) return false;
-  if (statusText.startsWith('??')) return true;
-
-  // `git status` can temporarily retain a stat-only modification after an
-  // apply_patch round trip even when the filtered working-tree blob is byte-
-  // identical to the index. Use the content-aware diff exit code for tracked
-  // files so a phantom stat change does not bump every dependent home card.
-  const diffResult = spawnSync('git', ['diff', '--quiet', '--no-ext-diff', '--', relativeFile], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-    windowsHide: true
-  });
-  if (diffResult.error) {
-    throw new Error(`git diff failed for ${relativeFile}: ${diffResult.error.message}`);
-  }
-  if (diffResult.status === 0) return false;
-  if (diffResult.status === 1) return true;
-  throw new Error(`git diff failed for ${relativeFile} with exit ${diffResult.status}: ${String(diffResult.stderr || '').trim()}`);
+// Read actual unstaged content changes and untracked paths once for all routes.
+// Staged-only and stat-only changes retain the same behavior as the per-file diff.
+const workingTreeChanges = new Set([
+  ...gitPaths(['diff', '--name-only', '--no-ext-diff', '--no-renames', '-z', '--']),
+  ...gitPaths(['ls-files', '--others', '--exclude-standard', '-z', '--']),
+]);
+function hasWorkingTreeChange(relativeFile) {
+  return workingTreeChanges.has(relativeFile);
 }
 
 assert.equal(
