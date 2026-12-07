@@ -171,6 +171,7 @@
     </div>
     <button class="btn btn-dark btn-sm" id="btnAutoPick">⚡ 無支撐選型</button>
     <button class="btn btn-primary btn-sm" id="btnPrint">🖨️ 列印黑白摘要</button>
+    <button type="button" class="btn btn-sm no-print" id="btnWord" title="另存可編輯 Word 文書版 (.docx)">⬇ 另存 Word</button>
   </div>
 </header>
 
@@ -321,6 +322,8 @@
 </main>
 
 <script src="./core/materials/steel.js"></script>
+<script src="../結構工具箱/core/ui/report-docx.js"></script>
+<script src="../結構工具箱/core/ui/page-docx-export.js"></script>
 <script>
 (function () {
   'use strict';
@@ -647,6 +650,15 @@
   ['projName', 'memberId'].forEach(id => $(id).addEventListener('input', renderPrintMeta));
   $('btnAutoPick').addEventListener('click', () => { state.pickMode = 'auto'; syncPickModeUI(); recalc(true); });
   $('btnPrint').addEventListener('click', () => { renderPrintMeta(); window.print(); });
+  if (window.PageDocxExport && $('btnWord')) {
+    window.PageDocxExport.bindButton($('btnWord'), {
+      beforeExport: () => renderPrintMeta(),
+      getElements: () => [document.querySelector('.print-header'), document.querySelector('.right-pane')],
+      title: '鋼承板樓板簡易設計摘要',
+      omitAutoTitle: true,
+      fileName: '鋼承板樓板簡易設計摘要',
+    });
+  }
   recalc(true);
 })();
 </script>

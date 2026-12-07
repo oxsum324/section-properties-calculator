@@ -368,6 +368,7 @@
     </div>
     <button class="btn btn-dark btn-sm" id="btnAutoRebar" title="依現行需求搜尋最經濟合規配筋">⚡ 最佳配筋</button>
     <button class="btn btn-primary btn-sm" id="btnPrint">🖨️ 列印黑白摘要</button>
+    <button type="button" class="btn btn-sm no-print" id="btnWord" title="另存可編輯 Word 文書版 (.docx)">⬇ 另存 Word</button>
   </div>
 </header>
 
@@ -744,6 +745,8 @@
 <script src="../shared/flexure.js?v=1"></script>
 <script src="../shared/beam-evaluator.js?v=2"></script>
 <script src="../shared/beam-rebar-designer.js?v=1"></script>
+<script src="../../結構工具箱/core/ui/report-docx.js"></script>
+<script src="../../結構工具箱/core/ui/page-docx-export.js"></script>
 
 <script>
 (function () {
@@ -1656,6 +1659,15 @@
     renderPrintMeta();
     window.print();
   });
+  if (window.PageDocxExport && $('btnWord')) {
+    window.PageDocxExport.bindButton($('btnWord'), {
+      beforeExport: () => renderPrintMeta(),
+      getElements: () => [document.querySelector('.print-header'), document.querySelector('.right-pane')],
+      title: 'RC 梁簡易設計摘要',
+      omitAutoTitle: true,
+      fileName: 'RC梁簡易設計摘要',
+    });
+  }
 
   // Initial calculation
   recalc(true);
