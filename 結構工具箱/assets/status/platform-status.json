@@ -2,8 +2,8 @@
   "publicEvidenceSchemaVersion": 3,
   "snapshotVersion": 1,
   "kind": "platform-status",
-  "generatedAt": "2026-12-07 11:00:11",
-  "runId": "20261207-110011",
+  "generatedAt": "2026-12-07 13:43:27",
+  "runId": "20261207-134327",
   "pass": true,
   "failureCount": 0,
   "source": "component-status-refresh",
@@ -13,5 +13,5 @@
     "core"
   ],
   "sourcePath": "output/audit/platform-status.json",
-  "sourceHash": "a4235fffb1c6e5095c6277b8f3d2ebbc68382987f6dac0b3c820b1da78fb343d"
+  "sourceHash": "6cd0171c35be8f30fcd6785f32bd9b4949a7390391acd2c10894629b9b7adeae"
 }
