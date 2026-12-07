@@ -450,7 +450,7 @@ async function verifyMobileReportFlows(browser, homeUrl, output) {
           assert.match(await helpSummary.innerText(), /A4.*全部頁面/);
           await helpSummary.tap();
           assert.equal(await printHelp.evaluate(node => node.open), true);
-          assert.match(await printHelp.innerText(), /iPhone.*儲存到檔案/);
+          assert.match(await printHelp.innerText(), /iPhone.*儲存到檔案/s);
           assert.match(await printHelp.innerText(), /Android.*另存為 PDF/);
           await report.evaluate(() => {
             window.printCalls = 0;
