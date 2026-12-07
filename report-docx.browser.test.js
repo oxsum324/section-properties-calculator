@@ -416,7 +416,8 @@ async function verifyMobileReportFlows(browser, homeUrl, output) {
             assert.equal(await field.getAttribute('aria-invalid'), null);
             assert.ok(await page.locator('#metricGrid .metric').count() > 0);
           }
-          [report] = await Promise.all([page.waitForEvent('popup'), page.locator(tool.report).tap()]);
+          const reportButton = scenario.key === 'rc-beam' && viewport.width === 390 ? '#btnReport2' : tool.report;
+          [report] = await Promise.all([page.waitForEvent('popup'), page.locator(reportButton).tap()]);
           report.on('pageerror', error => errors.push(error.message));
           const paper = report.locator(tool.paper).first();
           const docxButton = '#repDownloadCurrentWord';
@@ -444,9 +445,23 @@ async function verifyMobileReportFlows(browser, homeUrl, output) {
             await saveDownload(report, '#repDownloadCurrentText', prefix + '.txt');
             assert.ok(compact(fs.readFileSync(prefix + '.txt', 'utf8')).includes(compact(scenario.value)));
           }
+          const printHelp = report.locator('#reportPdfHelp');
+          const helpSummary = printHelp.locator('summary');
+          assert.match(await helpSummary.innerText(), /A4.*全部頁面/);
+          await helpSummary.tap();
+          assert.equal(await printHelp.evaluate(node => node.open), true);
+          assert.match(await printHelp.innerText(), /iPhone.*儲存到檔案/);
+          assert.match(await printHelp.innerText(), /Android.*另存為 PDF/);
+          await report.evaluate(() => {
+            window.printCalls = 0;
+            window.print = () => { window.printCalls += 1; };
+          });
+          await report.getByRole('button', { name: /列印\s*[／/]\s*存\s*PDF/ }).tap();
+          assert.equal(await report.evaluate(() => window.printCalls), 1);
           await report.emulateMedia({ media: 'print' });
+          assert.equal(await printHelp.isVisible(), false, '列印版不顯示 PDF 存檔說明');
           assert.equal(await report.locator(docxButton).isVisible(), false, '列印版不顯示下載按鈕');
-          const pdf = await report.pdf({ path: prefix + '.pdf', preferCSSPageSize: true, printBackground: true });
+          const pdf = await report.pdf({ path: prefix + '.pdf', preferCSSPageSize: true, printBackground: false });
           assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
           await report.emulateMedia({ media: 'screen' });
           await Promise.all([report.waitForEvent('close'), report.getByRole('button', { name: /關閉/ }).tap()]);

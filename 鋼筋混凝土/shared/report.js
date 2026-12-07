@@ -1028,6 +1028,7 @@ ${globalThis.StructReportUtils.mobilePreviewCss || ''}
   <button onclick="window.print()">🖨️ 列印 / 存 PDF</button>
   <button onclick="closeReportWindow()">✕ 關閉</button>
   <span class="rep-window-status" id="repWindowStatus" role="status" aria-live="polite"></span>
+  ${cfg.printLayout === 'beam' ? (globalThis.StructReportUtils.mobilePdfPrintHelpHtml || '') : ''}
 </div>
 <div class="rep-paper">
   ${documentStateHtml}

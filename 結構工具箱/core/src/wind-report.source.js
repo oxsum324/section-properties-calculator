@@ -225,12 +225,13 @@
     `;
   }
 
-  function reportToolbarHtml() {
+  function reportToolbarHtml(includePdfHelp = false) {
     return `
 <div class="rep-toolbar">
   <button onclick="window.print()">🖨️ 列印 / 存 PDF</button>
   <button onclick="closeReportWindow()">✕ 關閉</button>
   <span class="rep-window-status" id="repWindowStatus" role="status" aria-live="polite"></span>
+  ${includePdfHelp ? (global.StructReportUtils.mobilePdfPrintHelpHtml || '') : ''}
 </div>`;
   }
 
@@ -845,7 +846,7 @@ ${global.StructReportUtils.mobilePreviewCss || ''}
 </style>
 </head>
 <body class="report-preview">
-${reportToolbarHtml()}
+${reportToolbarHtml(true)}
 <div class="rep-paper">
   ${documentStateReport.html}
   <!--formal-content-seal:start-->

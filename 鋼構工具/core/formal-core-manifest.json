@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T15:23:03Z",
+  "generatedAt": "2026-12-07T06:48:07Z",
   "mode": "sync",
   "toolRoot": "C:\\Users\\USER\\AppData\\Local\\Temp\\struct-home-first-20261202\\鋼構工具",
   "targetRoot": "C:\\Users\\USER\\AppData\\Local\\Temp\\struct-home-first-20261202\\鋼構工具\\core",
@@ -29,10 +29,10 @@
       "label": "report utilities",
       "source": "C:\\Users\\USER\\AppData\\Local\\Temp\\struct-home-first-20261202\\結構工具箱\\core\\ui\\report-utils.js",
       "target": "C:\\Users\\USER\\AppData\\Local\\Temp\\struct-home-first-20261202\\鋼構工具\\core\\ui\\report-utils.js",
-      "sourceHash": "8268B50D3D10F653483E86FF3D16984DC5DFB08BE4E983841603CACDAFEB20C8",
-      "targetHash": "8268B50D3D10F653483E86FF3D16984DC5DFB08BE4E983841603CACDAFEB20C8",
-      "sourceLastWriteUtc": "2026-12-06T14:57:07Z",
-      "targetLastWriteUtc": "2026-12-06T14:57:07Z",
+      "sourceHash": "0CC07B1F78E6D86075EA8FC601CCF500555E8EDADA1391A9ADF15E0BFC128CFF",
+      "targetHash": "0CC07B1F78E6D86075EA8FC601CCF500555E8EDADA1391A9ADF15E0BFC128CFF",
+      "sourceLastWriteUtc": "2026-12-07T06:48:06Z",
+      "targetLastWriteUtc": "2026-12-07T06:48:06Z",
       "inSync": true
     },
     {
@@ -47,7 +47,6 @@
     }
   ],
   "syncedLabels": [
-    "report core",
     "report utilities"
   ]
 }

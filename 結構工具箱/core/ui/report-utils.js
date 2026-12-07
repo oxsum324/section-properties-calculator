@@ -390,6 +390,14 @@
     runtime.setTimeout(function () { runtime.URL.revokeObjectURL(url); }, 1000);
   }
 
+  const mobilePdfPrintHelpHtml = `
+<details id="reportPdfHelp" style="flex:1 1 100%;margin:4px 0 0;text-align:left;font-size:14px;line-height:1.5">
+  <summary style="min-height:44px;padding:10px 4px;box-sizing:border-box;cursor:pointer">A4、全部頁面與 PDF 存檔說明</summary>
+  <p style="margin:0 0 6px">開啟系統列印後，紙張選「A4」，頁面選「全部」。</p>
+  <p style="margin:0 0 6px"><strong>iPhone</strong>：開啟列印預覽的 PDF，點「分享」，再選「儲存到檔案」。</p>
+  <p style="margin:0 0 4px"><strong>Android</strong>：在列印目的地選「另存為 PDF」，再選儲存位置。</p>
+</details>`;
+
   const mobilePreviewCss = `
 @media screen and (max-width: 720px) {
   body.report-preview { margin:0; padding:12px; }
@@ -419,7 +427,7 @@
 }
 `;
 
-  return Object.freeze({ mobilePreviewCss, escapeHtml, formatTimestamp, normalizeFingerprintValue, fingerprintHash,
+  return Object.freeze({ mobilePdfPrintHelpHtml, mobilePreviewCss, escapeHtml, formatTimestamp, normalizeFingerprintValue, fingerprintHash,
     cleanText, artifactBaseName, sha256Text, downloadBlob, containsTexFormula, formatTexFallback, prepareMathFallbackMarkup,
     setMathJaxFallbackState, setMathJaxReadyState, applyMathJaxFallback, openReportDocument, loadMathJaxOrFallback });
 });
