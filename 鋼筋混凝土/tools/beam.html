@@ -3835,6 +3835,7 @@ ${layerBars.map(L => {
     return openReport({
       title: isDesignMode ? '梁設計計算書' : '梁檢核計算書',
       outputSource:{ tool:'梁 Beam 設計／檢核', version:'V3.6' },
+      printLayout:'beam',
       textExport:true,
       autoPrint:options && options.autoPrint === true,
       subtitle: isDesignMode ? 'RC Beam Design Report' : 'RC Beam Check Report',
