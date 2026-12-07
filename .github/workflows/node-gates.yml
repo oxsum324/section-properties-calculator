@@ -1,0 +1,44 @@
+name: Node gates (Linux)
+
+on:
+  pull_request:
+    branches:
+      - master
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: node-gates-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node-gates:
+    name: Node gates (ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          # The homepage update-date check reads git history.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # build-minified-runtimes.js loads the pinned Terser from this ignored folder
+      # (ensure-homepage-quality-deps.ps1 does the same on Windows).
+      - name: Install pinned Terser
+        run: npm run setup:terser
+
+      - name: Run node gates
+        run: npm test
