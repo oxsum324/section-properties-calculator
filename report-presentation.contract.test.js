@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
+const { Blob, resolveObjectURL } = require('node:buffer');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -13,13 +14,43 @@ const read = (root, file) => fs.readFileSync(path.join(fs.existsSync(path.join(r
 const normalize = value => JSON.parse(JSON.stringify(value));
 class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : ['2026-10-03T12:00:00Z'])); } static now() { return new FixedDate().getTime(); } }
 
+function captureReportPopup(win) {
+  const events = new EventTarget();
+  let html = '';
+  const popup = {
+    document: {
+      open() { html = ''; },
+      write(source) { html = source; },
+      close() {},
+      documentElement: { classList: { add() {} } }
+    },
+    MathJax: { typesetPromise: () => Promise.resolve() },
+    addEventListener: events.addEventListener.bind(events),
+    location: {
+      href: 'about:blank',
+      replace(url) {
+        const blob = resolveObjectURL(url);
+        assert.equal(blob?.type, 'text/html;charset=utf-8');
+        html = blob.text();
+        this.href = url;
+        events.dispatchEvent(new Event('load'));
+      }
+    }
+  };
+  win.Blob = Blob;
+  win.URL.createObjectURL = URL.createObjectURL;
+  win.URL.revokeObjectURL = URL.revokeObjectURL;
+  win.open = () => popup;
+  return { popup, output: async () => html };
+}
+
 function coreContext(root) {
-  let written = '';
-  const popup = { document: { open() {}, write(html) { written = html; }, close() {} } };
-  const context = { window: { open: () => popup }, console, Date: FixedDate };
+  const window = { URL: {} };
+  const capture = captureReportPopup(window);
+  const context = { window, console, Date: FixedDate };
   vm.createContext(context);
   for (const file of ['結構工具箱/core/ui/report-utils.js', '結構工具箱/core/ui/report.js']) vm.runInContext(read(root, file), context, { filename: file });
-  return { context, popup, output: () => written };
+  return { context, ...capture };
 }
 
 async function portable(html) {
@@ -31,7 +62,10 @@ async function portable(html) {
     new vm.Script(script.textContent);
     dom.window.eval(script.textContent);
   }
-  await new Promise(resolve => setTimeout(resolve, 15));
+  const win = dom.window;
+  await new Promise(resolve => win.addEventListener('load', resolve, { once: true }));
+  const mathJax = win.document.querySelector('script[data-report-mathjax-runtime]');
+  if (mathJax) mathJax.dispatchEvent(new win.Event('error'));
   assert.deepEqual(errors, []);
   assert.equal(dom.window.opener, undefined);
   assert.equal(typeof dom.window.serializeReportDocumentHtml, 'function');
@@ -41,12 +75,16 @@ async function portable(html) {
 function steelApp(root, file) {
   const errors = [], virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => errors.push(error.message));
-  const dom = new JSDOM(read(repository, file), { url: 'http://localhost/' + file, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
+  const dom = new JSDOM(read(root, file), { url: 'http://localhost/' + file, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
   const win = dom.window;
   win.Date = FixedDate;
   win.fetch = async () => ({ ok: true, json: async () => ({}) });
   win.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   win.HTMLElement.prototype.scrollIntoView = function () {};
+  win.CSS = { escape(key) {
+    assert.match(key, /^[A-Za-z0-9_-]+$/, 'fixture panel key must be selector-safe');
+    return key;
+  } };
   // T3 僅提供渲染 hooks；本契約不以 mock 代替 T3 的真瀏覽器驗證。
   win.HYToolWorkflow = { install: () => ({ refresh() {} }) };
   for (const script of win.document.scripts) {
@@ -62,11 +100,10 @@ function steelApp(root, file) {
       input.dispatchEvent(new win.Event('change', { bubbles: true }));
       win.document.querySelector('#loadExampleBtn').click();
     },
-    report() {
-      let html = '';
-      win.open = () => ({ document: { open() {}, write(value) { html = value; }, close() {}, documentElement: { classList: { add() {} } } },
-        MathJax: { typesetPromise: () => Promise.resolve() } });
+    async report() {
+      const { output } = captureReportPopup(win);
       win.document.querySelector('#exportReportBtn').click();
+      const html = await output();
       assert.ok(html.length > 1000);
       assert.deepEqual(errors, []);
       return html;
@@ -83,13 +120,19 @@ async function main() {
     steps: [{ group: '代入', body: 'M / R = 2 / 3' }], summary: { ok: true, text: '符合' }, snapshot: { force: 2 } };
   const generic = context.buildReportDocumentHtml(cfg);
   assert.equal(context.openReport(cfg), popup, '共用開窗回傳視窗，讓既有工具可延續操作');
-  assert.equal(output(), generic);
+  assert.equal(await output(), generic);
+  assert.match(popup.location.href, /^blob:/, '預覽應導覽至報表 Blob URL');
+  assert.equal(resolveObjectURL(popup.location.href), undefined, '報表讀取後釋放 Blob URL');
   if (baseline) {
     const old = coreContext(baseline); old.context.openReport(cfg);
-    assert.equal(generic, old.output(), '既有 generic renderer 輸出逐位元不變');
+    assert.equal(generic, await old.output(), '既有 generic renderer 輸出逐位元不變');
   }
   const customCfg = { ...cfg, inputs: undefined, steps: undefined, checks: [{ label: '原 flat check', demand: 2, available: 3 }], formalApprovalAllowed: false };
-  const presentation = { bodyHtml: '<section class="block"><h3>專用計算</h3><table><tbody><tr><th>需求</th><td>2</td></tr></tbody></table></section>', css: '.block{color:#111}', mathJax: true };
+  const presentation = {
+    bodyHtml: String.raw`<section class="block"><h3>專用計算</h3><p>\(M/R\)</p><table><tbody><tr><th>需求</th><td>2</td></tr></tbody></table></section>`,
+    css: '.block{color:#111}',
+    mathJax: true
+  };
   const originalCfg = JSON.stringify(customCfg);
   const custom = context.buildReportDocumentHtml(customCfg, presentation);
   assert.equal(JSON.stringify(customCfg), originalCfg, '渲染不可改動工程 cfg');
@@ -110,6 +153,7 @@ async function main() {
     assert.equal(first.window.document.querySelectorAll('.rep-footer').length, 1);
     assert.equal(first.window.document.querySelector('#repAttachmentApproval').disabled, true);
     assert.ok(first.window.document.documentElement.classList.contains('mathjax-fallback'));
+    assert.equal(first.window.document.querySelector('script[data-report-mathjax-runtime]'), null);
     const saved = await first.window.serializeReportDocumentHtml();
     const other = await second.window.serializeReportDocumentHtml();
     assert.equal(checker.verifyFormalHtmlContentSeal(saved).status, 'verified');
@@ -123,9 +167,9 @@ async function main() {
   const steel = steelApp(target, '鋼構工具/index.html');
   const oldSteel = baseline ? steelApp(baseline, '鋼構工具/index.html') : null;
   const traces = [];
-  // T2 afe3708c 的既有來源投影；不能用新 renderer 自己算的值當唯一 oracle。
+  // 四組維持 T2 afe3708c 的固定投影；連接板和拉力構材採 586426a4 的控制路徑更新後投影。
   const fingerprints = {
-    plate_check: 'CF-01690B1EED6335F2', tension_member: 'CF-4059EF78073A60E4',
+    plate_check: 'CF-A8E06EE5CC616141', tension_member: 'CF-EEE2C8DC21A11680',
     single_plate: 'CF-3951FC40B841CFD4', brace_gusset: 'CF-02AEC266D3D66DFA',
     beam_column_moment: 'CF-85C8D1B50B7F31C1', column_splice: 'CF-D72B0E4043A3E774',
   };
@@ -133,9 +177,9 @@ async function main() {
     for (const type of ['plate_check', 'tension_member', 'single_plate', 'brace_gusset', 'beam_column_moment', 'column_splice']) {
       steel.select(type); if (oldSteel) oldSteel.select(type);
       const payload = normalize(steel.win.buildSteelConnectionSourcePayload());
-      assert.equal(payload.calculationFingerprint, fingerprints[type], type + ' T2 固定來源指紋');
+      assert.equal(payload.calculationFingerprint, fingerprints[type], type + ' 固定來源指紋');
       if (oldSteel) assert.deepEqual(payload, normalize(oldSteel.win.buildSteelConnectionSourcePayload()), type + ' source JSON / 原投影不得漂移');
-      const html = steel.report(), doc = new JSDOM(html).window.document;
+      const html = await steel.report(), doc = new JSDOM(html).window.document;
       assert.equal(doc.querySelector('[data-calculation-fingerprint]').dataset.calculationFingerprint, payload.calculationFingerprint);
       assert.equal(doc.querySelector('[data-formal-approval-allowed]').dataset.formalApprovalAllowed, String(steel.win.latestSteelConnectionResult.passes));
       assert.equal(doc.querySelectorAll('.rep-toolbar').length, 1);
@@ -143,7 +187,7 @@ async function main() {
       assert.equal(doc.querySelectorAll('.rep-footer').length, 1);
       assert.equal(doc.querySelectorAll('.rep-sealed-content > .block').length > 3, true);
       if (oldSteel) {
-        const previous = new JSDOM(oldSteel.report()).window.document;
+        const previous = new JSDOM(await oldSteel.report()).window.document;
         assert.deepEqual([...doc.querySelectorAll('.block')].map(node => node.textContent), [...previous.querySelectorAll('.block')].map(node => node.textContent), type + ' 所有工程區塊逐段文字保留');
         assert.deepEqual([...doc.querySelectorAll('.block svg')].map(node => node.outerHTML), [...previous.querySelectorAll('.block svg')].map(node => node.outerHTML), type + ' 向量示意圖保留');
       }
@@ -155,7 +199,7 @@ async function main() {
       field.value = value; field.dispatchEvent(new steel.win.Event('change', { bubbles: true }));
     }
     const sourcePayload = normalize(steel.win.buildSteelConnectionSourcePayload());
-    const report = await portable(steel.report());
+    const report = await portable(await steel.report());
     try {
       const approval = report.window.document.querySelector('#repAttachmentApproval');
       assert.equal(approval.disabled, false);
