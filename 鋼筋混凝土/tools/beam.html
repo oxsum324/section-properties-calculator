@@ -30,7 +30,7 @@
                      showSteps 勾選且該檢核啟用時)
         ‧ summary  : false；附件適用狀態留在頁面產報前檢查，不寫入計算書
         ‧ notes    : 第一條即「作業模式：設計／檢核」
-        ‧ openReport() 共用模組 (../shared/report.js?v=10&mobile=20261206) 統一輸出
+        ‧ openReport() 共用模組 (../shared/report.js?v=10&mobile=20261206&print=20261207) 統一輸出
         ‧ window.xxxLast 必須包含所有 r.* 欄位 (含 svMin/okBarsPerLayer 等)
 
   (4) 規範附加檢核 (依各構件規範對照)
@@ -870,7 +870,7 @@
 <script src="../../結構工具箱/core/ui/report-utils.js?v=20261206-mobile"></script>
 <script src="../shared/report-utils.js"></script>
 <script src="../../結構工具箱/core/ui/report-docx.js"></script>
-<script src="../shared/report.js?v=10&mobile=20261206"></script>
+<script src="../shared/report.js?v=10&amp;mobile=20261206&amp;print=20261207"></script>
 <script src="../shared/project-storage.js?v=1"></script>
 <script src="../shared/beam-applicability.js?v=1"></script>
 <script src="../shared/beam-evaluator.js?v=2"></script>
@@ -3561,7 +3561,7 @@ ${layerBars.map(L => {
         { label:'頂層主筋', value: layerStr(r.topStack), unit:`(As=${r.AsTop.toFixed(2)} cm²)` },
         { label:'箍筋', value: `${r.stirrup} @ ${r.s} cm`, unit:`(${r.legs} 肢, Av=${r.Av.toFixed(2)} cm²)` }
       ]},
-      { group: '外力 (係數化)', items: [
+      { group: '外力 (係數化)', keepTogether: true, items: [
         { label:'+Mu (底拉)', value:r.MuPos_in.toFixed(2), unit:'tf·m' },
         { label:'−Mu (頂拉)', value:r.MuNeg_in.toFixed(2), unit:'tf·m' },
         { label:'Vu', value:r.Vu_in.toFixed(2), unit:'tf' },
@@ -3691,7 +3691,7 @@ ${layerBars.map(L => {
           note:'Tu 超過門檻時承接專案 22.7 詳算結論，未輸入時列為人工複核；本頁不自動反算 At/Al。'
         }] : [])
       ]}] : []),
-      { group:'幾何規範', items:[
+      { group:'幾何規範', keepTogether:true, items:[
         { label:'SMRF: bw ≥ max(0.3h, 25)',
           formula:'規範 18.3.2，僅耐震模式列為強制檢核',
           sub:`bw = ${r.bw}    max(0.3·${r.h}, 25) = ${Math.max(0.3*r.h,25).toFixed(1)}`,

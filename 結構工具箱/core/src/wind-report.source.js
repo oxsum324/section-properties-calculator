@@ -760,7 +760,13 @@ body { font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-
 .rep-summary { margin:12px 0 20px; padding:14px 18px; border-radius:5px; font-size:18px; font-weight:700; text-align:center; }
 .rep-summary.ok { background:#e8f5ec; color:#1b8a3a; border:2px solid #1b8a3a; }
 .rep-summary.ng { background:#fbeaea; color:#c0392b; border:2px solid #c0392b; }
-.rep-summary.na { background:#f0f0f0; color:#555; border:2px solid #888; }`;
+.rep-summary.na { background:#f0f0f0; color:#555; border:2px solid #888; }
+@media print {
+  .rep-paper .rep-block h3 { background:none; color:#111; padding-bottom:3px; border-bottom:1px solid #444; border-radius:0; }
+  .rep-paper .rep-step h4 { background:none; color:#111; border-left-color:#444; }
+  .rep-paper .rep-step-body { background:none; color:#111; border-color:#888; }
+  .rep-paper .rep-summary.ok, .rep-paper .rep-summary.ng, .rep-paper .rep-summary.na { background:none; color:#111; border-color:#444; }
+}`;
 
   function openWindForceReport() {
     const calcResult = typeof global.calc === 'function' ? global.calc() : true;

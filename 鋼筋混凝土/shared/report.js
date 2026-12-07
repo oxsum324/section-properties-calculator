@@ -998,8 +998,15 @@ table { width:100%; border-collapse:collapse; font-size:12px; }
   body { background:#fff; padding:0; }
   .rep-toolbar { display:none; }
   .rep-paper { position:relative; box-shadow:none; padding:0; max-width:none; }
+  .rep-block { margin-block:10px 12px; }
   .rep-block--last-check { margin-bottom:0; }
   .rep-block--short-tail { break-inside:avoid-page; page-break-inside:avoid; }
+  .rep-input th, .rep-input td, .rep-check th, .rep-check td { padding-block:4px; }
+  .rep-block h3 { background:none; color:#111; padding-bottom:3px; border-bottom:1px solid #444; border-radius:0; }
+  .rep-step h4 { background:none; color:#111; border-left-color:#444; }
+  .rep-step-body { background:none; color:#111; border-color:#888; }
+  .rep-check tr.ok td.judge, .rep-check tr.ng td.judge, .rep-check tr.ng td.lbl { color:#111; }
+  .rep-summary.ok, .rep-summary.ng, .rep-summary.na { background:none; color:#111; border-color:#444; }
   .rep-block h3, .rep-step h4 { break-after:avoid-page; page-break-after:avoid; }
   .rep-block--keep { break-inside:avoid-page; page-break-inside:avoid; }
   .rep-steps-wrap > .rep-step:last-of-type { break-after:avoid-page; page-break-after:avoid; }
