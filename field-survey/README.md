@@ -5,7 +5,7 @@
 ## 目前版本與相容性
 
 - 版本以 `src/model.source.js` 的 `VERSION` 為準，頁首、工具箱首頁卡片與 `package.json` 同步；歷次改版說明見 [CHANGELOG](CHANGELOG.md)。
-- 本機資料庫與 `.csurvey` 案件檔格式 19，可讀格式 1～18。舊版工具不能讀取新版備份，接收端須先更新。
+- 本機資料庫與 `.csurvey` 案件檔格式 19，可讀格式 1～18。V0.31 與 V0.32 共用格式 19。交接案件前請先讓兩端更新到相同版本，避免舊版無法處理新欄位。
 - 資料庫升級會關閉舊版連線；更新前請關閉其他開著本工具的分頁或主畫面視窗，再套用新版。
 - 會勘簽認的實體手機檢核尚待完成，見 [簽認實機檢核](簽認實機檢核.md)。
 
@@ -34,7 +34,14 @@ PDF 分頁及 iframe 列印依據：[MDN Printing](https://developer.mozilla.org
 - 手機使用需 HTTPS；電腦 localhost 可用。不要直接雙擊 HTML，也不要把電腦的 localhost 網址當成手機網址。
 - 不同網址、瀏覽器或使用者設定檔有各自的本機資料。移轉時使用備份還原。
 
-舊版已安裝工具：先到「使用說明 → 保存後套用離線更新」，重開後確認頁首版本與工具箱首頁卡片相同。之後若有新版，頁首會直接提供「套用新版」。請沿用原本瀏覽器以保留本機案件。
+舊版已安裝工具：先到「說明 → 保存後套用離線更新」，重開後確認頁首版本與工具箱首頁卡片相同。之後若有新版，頁首會直接提供「套用新版」。請沿用原本瀏覽器以保留本機案件。
+
+## 操作畫面
+
+- 頁首的「自動」會依畫面寬度調整。「外業採集」收起附件整理，「內業整編」可整理附件。按「自動」即可恢復自動模式。切換前會先按原模式保存，若已封存的內業資料需要更正，請先確認或取消。
+- 建案後按「＋ 戶別」新增鑑定戶，或在「案件與備份」匯入名冊。戶別已有資料時可直接按「＋ 新增位置紀錄」或「＋ 門牌外觀」。
+- 點上方目前的位置代號可回到位置清單。手機可橫向滑動清單，選取後會移到該位置的編輯區。從「戶別進度」展開「現場待補」，按「前往」可跳到對應欄位。
+- 「戶別進度」的統計涵蓋全案。切換案件會清除搜尋條件和篩選，回到第一頁。
 
 ## 一次會勘的操作
 
@@ -124,9 +131,9 @@ PDF 分頁及 iframe 列印依據：[MDN Printing](https://developer.mozilla.org
 
 ## 驗證
 
-- 資料測試：`node --test field-survey/tests/model.test.js`（116 項）。
-- 瀏覽器流程：先備妥 `.github/pages-smoke` 的 Playwright runtime，執行 `node field-survey/tests/browser.test.js`（包含 V0.31 簽認修訂回歸；2026-10-24 舊版流程本機實測 292 秒）；會自行開啟及關閉測試伺服器。Windows 使用已安裝 Chrome，其餘平台使用 Playwright Chromium。
-- 真實舊版升級：`node field-survey/tests/upgrade-v08.cjs`（以 Git 歷史中的舊版程式建立舊案後升級，2026-10-24 本機實測 99 秒）。
+- 資料測試：`node --test field-survey/tests/model.test.js`（含簽認修訂測試）。
+- 瀏覽器流程：先備妥 `.github/pages-smoke` 的 Playwright runtime，執行 `node field-survey/tests/browser.test.js`（包含 V0.31 簽認修訂、V0.32 封存後切換模式及四個分頁的標準字／大字版面測試）；會自行開啟及關閉測試伺服器。Windows 使用已安裝 Chrome，其餘平台使用 Playwright Chromium。
+- 真實舊版升級：`node field-survey/tests/upgrade-v08.cjs`（使用 Git 歷史中的舊版程式建立案件後升級，檢查照片、圈註、離線儲存與舊分頁覆寫保護）。
 - 網路受限環境可執行 node field-survey/tests/run-in-memory.cjs v031 v030 v0303，檢查本機來源的表單、IndexedDB、HTML 與 PNG；此模式不驗證 Service Worker、離線快取或完整升級。
 - 以上三項均列入工具箱正式預檢（`toolbox-entrypoints-contract`、`condition-survey-browser`、`condition-survey-upgrade`）。
 - 證據在忽略發布的 `output/field-survey-validation/`，全部使用合成測試資料。

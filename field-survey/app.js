@@ -1,4 +1,4 @@
-import { setAttachmentHeader } from './model.js';
+import { setAttachmentHeader, exportCaseSeed, parseCaseSeed, recordFactSignature, sealFieldHandoff } from './model.js';
 import { planTemplateCopy, VERSION, removeRecordPhotos, BUILDING_TYPES, floorConfig, buildingType, floorOptions, spaceOptions, sortedUnits, apartmentUnits, validDate, MARK_TONES, CAPTURE_SOURCES, localDateOf, defaultStamp, photoStampText, applyPhotoDate, exifDate, id, now, clone, newProject, newUnit, newRecord, CONDITIONS, COMPONENTS, UNIT_STATES, ROLES, widthLabel, areaAmountText, widthChoices, CRACK_PATTERNS, widthMode, isNetworkCrack, recordComponents, recordConditions, AREA_CONDITIONS, AREA_METHODS, emptySketch, recordIssues, unitIssues, sha256, restoredCopy, rebaseSignoffs, assert } from './model.js';
 import { openStore, allProjects, getProject, getMedia, saveProject, backupState, saveBackupState } from './store.js';
 import { makeBundle, readBundle, makeReceipt, checkReceipt, consolidateBundles } from './bundle.js';
@@ -149,20 +149,63 @@ function formValues() {
   if (values.tiles.crackText || values.tiles.brokenText) values.tiles.overlapCount = null;
   return values;
 }
+async function promptCorrectionLog(beforeSig, afterSig) {
+  return new Promise(resolve => {
+    const modal = $('#modal'), wasInert = modal.inert;
+    let settled = false;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      modal.inert = wasInert;
+      resolve(value);
+    };
+    openModal('內業實測更正留痕', `<p class="modal-note">本案已封存外業基準快照，您正在修改實測尺寸、數量或日期。請填寫更正原因以保存完整追溯鏈（若僅調整空間名稱或報告文字不需此步驟）。</p><form id="correctionForm"><label>更正人員（選填）<input id="correctionEditor" maxlength="80" placeholder="例如 歐技師／內業承辦"></label><label>更正原因<select id="correctionChoice"><option value="抄錄筆誤">抄錄筆誤</option><option value="照片量尺複核修正">照片量尺複核修正</option><option value="單位誤植">單位誤植</option><option value="日期補登／核對">日期補登／核對</option><option value="other">其他原因</option></select></label><label>補充說明（選填）<input id="correctionNote" maxlength="300" placeholder="例如 依近照量尺複核改為 0.25 mm"></label><div class="modal-actions"><button id="cancelCorrection" type="button" class="secondary">還原外業值</button><button type="submit" class="primary">確認更正並保存</button></div></form>`, () => finish(null));
+    modal.inert = false;
+    $('#cancelCorrection').onclick = () => closeModal(true);
+    $('#correctionForm').onsubmit = e => {
+      e.preventDefault();
+      const choice = $('#correctionChoice').value;
+      const note = $('#correctionNote').value.trim();
+      const reason = choice === 'other' ? (note || '其他內業更正') : (note ? `${choice}：${note}` : choice);
+      const editor = $('#correctionEditor').value.trim();
+      finish({ at: now(), editor, reason, before: beforeSig, after: afterSig });
+      closeModal(true);
+    };
+  });
+}
 async function saveForm() {
   clearTimeout(saveTimer);
   if (formSaving) { await formSaving; if (dirty) return saveForm(); return; }
   if (!dirty || !currentRecord() || $('#recordEditor').hidden) return;
   const generation = editGeneration, target = recordId, values = formValues(), beforeFloor = currentRecord().floor;
-  formSaving = commit(next => {
-    const r = next.records.find(x => x.id === target); Object.assign(r, values); markUnitOpen(next, r);
-    clearWrongFloor(next, r);
-  }).then(async () => {
+  formSaving = (async () => {
+    let correctionEntry = null;
+    const office = document.body.dataset.workspaceMode === 'office' || window.innerWidth >= 1180 && preference.get('workspace-mode') !== 'field';
+    if (project.fieldHandoff?.records?.[target] && office) {
+      const beforeSig = recordFactSignature(currentRecord());
+      const afterSig = recordFactSignature({ ...currentRecord(), ...values });
+      if (beforeSig !== afterSig) {
+        correctionEntry = await promptCorrectionLog(beforeSig, afterSig);
+        if (!correctionEntry) {
+          dirty = false;
+          await renderEditor();
+          $('#saveStatus').textContent = '已保存於本機';
+          toast('已取消更正，維持原保存內容');
+          return;
+        }
+      }
+    }
+    await commit(next => {
+      const r = next.records.find(x => x.id === target); Object.assign(r, values);
+      if (correctionEntry) { r.editLog = [...(r.editLog || []), correctionEntry].slice(-500); }
+      markUnitOpen(next, r);
+      clearWrongFloor(next, r);
+    });
     if (generation === editGeneration) dirty = false;
     $('#saveStatus').textContent = dirty ? '尚未保存新變更' : '已保存於本機';
-    renderRecordList(); renderRecordIssues(); renderFieldDetailCard($('#recordDetail'), currentRecord()); $('#recordDateSummary').textContent = recordDateInfo(project, currentRecord()).label;
+    renderRecordList(); renderFieldDetailCard($('#recordDetail'), currentRecord()); $('#recordDateSummary').textContent = recordDateInfo(project, currentRecord()).label;
     if (beforeFloor !== values.floor && currentRecord()?.id === target) { $('#recordTime').textContent = '樓層變更後請核對位置圖'; await renderLocationCard($('#recordLocation'), currentRecord()); }
-  }).finally(() => { formSaving = null; });
+  })().finally(() => { formSaving = null; });
   await formSaving;
 }
 const selectedConditions = () => [...$('#condition').querySelectorAll('input:checked')].map(el => el.value);
@@ -326,21 +369,53 @@ async function projectOptions() {
 async function selectProject(projectId) {
   requireNoRecording(); revokeURLs(); project = projectId ? await getProject(projectId) : null; dirty = false; conflictDraft = null;
   if (project?.records.some(r => !r.fieldNumber || r.floor.trim() && r.space.trim() && !r.roomId)) project = await saveProject(syncRooms(clone(project)), project.revision);
+  $('#reviewSearch').value = ''; $('#reviewFilter').value = ''; reviewPage = 0;
   unitId = project?.units[0]?.id || ''; recordId = project?.records.find(r => r.unitId === unitId)?.id || ''; activeView = 'work'; await render();
 }
 function renderRecordList() {
-  const records = project?.records.filter(r => r.unitId === unitId) || [];
-  $('#recordCount').textContent = records.length;
-  $('#recordList').innerHTML = records.length ? records.map(r => `<button class="record-item ${r.id === recordId ? 'active' : ''}" data-record="${esc(r.id)}"><strong>${esc(recordNumber(r))} · ${esc(r.space || '未填空間')}</strong><small>${esc(r.floor || '未填樓層')} · ${r.photos.filter(p => !p.excluded).length} 張照片${recordIssues(r).length ? ` · <span class="record-issue-badge">待補 ${recordIssues(r).length} 項</span>` : ''}</small></button>`).join('') : '<p class="micro">這一戶尚無位置紀錄</p>';
+  const entries = [];
+  project.records.forEach((record, index) => {
+    if (record.unitId === unitId) entries.push({ record, index, issues: recordIssues(record) });
+  });
+  $('#recordCount').textContent = entries.length;
+  $('#recordList').innerHTML = entries.map(({ record: r, issues }) => {
+    const active = r.id === recordId;
+    return `<button class="record-item ${active ? 'active' : ''}" aria-current="${active}" data-record="${esc(r.id)}">
+      <strong>${esc(recordNumber(r))} · ${esc(r.space || '未填空間')}</strong>
+      <small>${esc(r.floor || '未填樓層')} · ${r.photos.filter(p => !p.excluded).length} 張照片${issues.length ? ` · <span class="record-issue-badge">待補 ${issues.length}</span>` : ''}</small>
+    </button>`;
+  }).join('');
+  renderRecordIssues(entries);
+  if (activeView === 'work') requestAnimationFrame(revealCurrentRecord);
+  $('#unitTools').hidden = !unitId;
+  $('.records-panel').hidden = !unitId;
+  $('#unitSelect').disabled = !project.units.length;
+  $('#recordEmpty h2').textContent = unitId ? '新增第一個位置' : '先新增鑑定戶';
+  $('#recordEmpty p').textContent = unitId ? '按「新增位置紀錄」開始。全景、近照與量尺照可以放在同一筆。' : '按「＋ 戶別」建立第一戶，也可到「案件與備份」匯入名冊。';
   $('#addRecord').disabled = !unitId; $('#editUnit').disabled = !unitId;
   $('#unitPlans').disabled = !unitId; $('#addAddressRecord').disabled = !unitId;
   $('#unitSignoff').disabled = !unitId;
   $('#unitSignoffStatus').textContent = unitId ? signoffStatus(project, unitId, $('#visitSelect').value) : '未簽';
   const signed = (project.signoffs || []).findLast(x => x.level === 'unit' && x.unitId === unitId && x.visitId === $('#visitSelect').value);
-  if (signed) signoffChanged(project, signed).then(changed => { if (changed && unitId === signed.unitId) $('#unitSignoffStatus').textContent = '簽署後紀錄有更動'; }).catch(fail);
+  if (signed) {
+    const source = project;
+    signoffChanged(source, signed).then(changed => {
+      if (changed && project === source && unitId === signed.unitId && $('#visitSelect').value === signed.visitId) {
+        $('#unitSignoffStatus').textContent = '簽署後紀錄有更動';
+      }
+    }).catch(fail);
+  }
   const order = project ? sortedUnits(project) : []; $('#nextUnit').disabled = !unitId || order.findIndex(u => u.id === unitId) >= order.length - 1;
-  $('#unitPlanSummary').textContent = unitId ? `本戶 ${project.plans.filter(p => p.unitId === unitId).length} 張共用圖面。可先依樓層建圖，再新增位置紀錄。` : '先新增戶別，即可匯入或手繪平面圖。';
+  $('#unitPlanSummary').textContent = `${project.plans.filter(p => p.unitId === unitId).length} 張`;
   renderContext();
+}
+function revealCurrentRecord() {
+  // Keep the selected item in the list viewport without moving the form on autosave.
+  const list = $('#recordList'), item = list.querySelector('.active');
+  if (!item || !list.clientWidth) return;
+  const bounds = list.getBoundingClientRect(), rect = item.getBoundingClientRect();
+  if (rect.left < bounds.left || rect.right > bounds.right) list.scrollLeft += rect.left - bounds.left - 3;
+  if (rect.top < bounds.top || rect.bottom > bounds.bottom) list.scrollTop += rect.top - bounds.top - 3;
 }
 function renderContext() {
   if (!project) return;
@@ -348,15 +423,20 @@ function renderContext() {
   $('#contextVisit').textContent = visitOption ? visitOption.textContent.split(' · ')[0] : '尚未指定批次';
   const u = currentUnit(); $('#contextUnit').textContent = u ? u.code : '尚無戶別';
   const r = activeView === 'work' ? currentRecord() : null; $('#contextRecord').hidden = !r;
-  if (r) $('#contextRecord').textContent = `${recordNumber(r)} · ${[r.floor, r.space].filter(x => x.trim()).join(' ') || '樓層／空間未填'}`;
+  if (r) {
+    const label = `${recordNumber(r)} · ${[r.floor, r.space].filter(x => x.trim()).join(' ') || '樓層／空間未填'}`;
+    $('#contextRecord').textContent = label;
+    $('#contextRecord').setAttribute('aria-label', label + '，回到位置清單');
+  }
   const residences = project.units.filter(x => (x.kind || 'residence') === 'residence').length;
   $('#caseUnitSummary').textContent = project.units.length ? `已建 ${project.units.length} 戶：住戶 ${residences}、公設 ${project.units.length - residences}。` : '尚無戶別。';
 }
-function renderRecordIssues() {
-  const r = currentRecord(); if (!r) return;
-  const issues = recordIssues(r), others = project.records.filter(x => x.unitId === r.unitId && x.id !== r.id).map(record => ({ record, issues: recordIssues(record) })).filter(x => x.issues.length);
-  const currentIndex = project.records.indexOf(r);
-  others.sort((a, b) => Math.abs(project.records.indexOf(a.record) - currentIndex) - Math.abs(project.records.indexOf(b.record) - currentIndex));
+function renderRecordIssues(entries) {
+  const current = entries.find(({ record }) => record.id === recordId);
+  if (!current) return;
+  const { issues, index, record: r } = current;
+  const others = entries.filter(entry => entry !== current && entry.issues.length);
+  others.sort((a, b) => Math.abs(a.index - index) - Math.abs(b.index - index));
   $('#recordIssues').innerHTML = issues.length ? `<strong>本位置待補 ${issues.length} 項</strong><div class="choice-chips">${issues.map(text => `<button type="button" class="followup-link" data-fix-record="${esc(r.id)}" data-fix-issue="${esc(text)}">${esc(text)} →</button>`).join('')}</div>` : '<p>本位置未列出必要欄位待補。</p>';
   $('#otherRecordIssues').innerHTML = others.length ? `<strong>本戶其他位置：${others.length} 筆待補</strong>${others.slice(0, 3).map(({ record, issues }) => `<button type="button" class="followup-record" data-fix-record="${esc(record.id)}" data-fix-issue="${esc(issues[0])}"><strong>${esc(recordNumber(record))} · ${esc([record.floor, record.space, record.location].filter(Boolean).join(' · '))}</strong><span>${esc(issues.slice(0, 3).join('、'))}${issues.length > 3 ? `，另 ${issues.length - 3} 項` : ''} →</span></button>`).join('')}` : '';
   $('#recordFollowup').hidden = !issues.length && !others.length;
@@ -364,12 +444,20 @@ function renderRecordIssues() {
   $('#showRecordFollowup').classList.toggle('has-issues', !!(issues.length || others.length));
 }
 function focusFieldSection(selector) {
+  // Wait for action() to release inert; focus the label instead of opening a mobile keyboard.
+  const expectedRecord = recordId;
   requestAnimationFrame(() => {
-    const element = $(selector); if (!element || activeView !== 'work') return;
+    if (activeView !== 'work' || recordId !== expectedRecord) return;
+    const element = $(selector) || $('#recordHeading');
     if (element.closest('#conditionCards')) { $('#conditionPicker').open = false; syncConditionWorkflow(); }
     const target = element.closest('#conditionCards') ? element.closest('label') || element : element.closest('label,fieldset') || element;
     for (let parent = element.parentElement; parent; parent = parent.parentElement) if (parent.tagName === 'DETAILS') parent.open = true;
-    target.tabIndex = -1; target.focus({ preventScroll: true });
+    if (!target.getClientRects().length) {
+      if (selector !== '#recordHeading' && currentRecord()) focusFieldSection('#recordHeading');
+      return;
+    }
+    if (target.tabIndex < 0) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
     window.scrollTo({ top: Math.max(0, window.scrollY + target.getBoundingClientRect().top - $('#contextStrip').getBoundingClientRect().height - 12), behavior: 'instant' });
   });
 }
@@ -463,7 +551,7 @@ async function renderEditor() {
   for (const k of ['width', 'length']) { $('#' + k).value = r[k] ?? ''; $('#' + k).disabled = !r.measured; }
   crackFields.load(r);
   for (const [kind, selector] of [['crack', '#tileCrackCountText'], ['broken', '#tileBrokenCountText'], ['bulge', '#tileBulgeCountText']]) $(selector).value = r.tiles?.[kind + 'Text'] || '';
-  renderChips(r); conditionState(); measurementState(); renderRecordIssues(); await renderMedia();
+  renderChips(r); conditionState(); measurementState(); await renderMedia();
 }
 async function render() {
   await projectOptions(); $('#welcome').hidden = !!project; $('#workspace').hidden = !project; $('#bottomNav').hidden = !project; $('#contextCrumbs').hidden = !project; $('#gotoCase').hidden = !project || activeView === 'case';
@@ -486,18 +574,38 @@ async function showView(view) {
   renderContext();
 }
 function renderReview() {
-  const totalIssues = project.units.reduce((sum, u) => sum + unitIssues(project, u).length, 0);
-  const progress = new Map(project.units.map(u => { const records = project.records.filter(r => r.unitId === u.id); return [u.id, { records, issues: unitIssues(project, u), noDate: records.filter(r => !r.observedOn).length, noDetail: records.filter(r => r.photos.some(p => !p.excluded) && !r.detail).length }]; }));
+  const byId = new Map();
+  const recordsByUnit = new Map(project.units.map(unit => [unit.id, []]));
+  for (const record of project.records) {
+    byId.set(record.id, record);
+    recordsByUnit.get(record.unitId).push(record);
+  }
+  const noPhotoRecords = project.records.filter(r => r.visibility !== 'inaccessible' && !r.photos.some(p => !p.excluded)).length;
+  const unplacedPhotos = project.records.reduce((sum, r) => sum + r.photos.filter(p => !p.excluded && !photoPlacement(r, p) && !r.observationPin).length, 0);
+  const unsignedUnits = project.units.filter(u => signoffStatus(project, u.id, $('#visitSelect').value) === '未簽').length;
+  const stats = [`無照片紀錄 ${noPhotoRecords} 筆`, `未定位照片 ${unplacedPhotos} 張`, `尚未會勘簽認 ${unsignedUnits} 戶`];
+  if (project.fieldHandoff) stats.push(`已封存（${new Date(project.fieldHandoff.sealedAt).toLocaleString('zh-TW', { hour12: false })}）`);
+  $('#reviewHandoffStats').innerHTML = stats.map(label => `<span>${esc(label)}</span>`).join(' ');
+  const progress = new Map(project.units.map(u => {
+    const records = recordsByUnit.get(u.id);
+    return [u.id, {
+      records, issues: unitIssues({ ...project, records }, u),
+      noDate: records.filter(r => !r.observedOn).length,
+      noDetail: records.filter(r => r.photos.some(p => !p.excluded) && !r.detail).length
+    }];
+  }));
+  const totalIssues = [...progress.values()].reduce((sum, unit) => sum + unit.issues.length, 0);
   $('#reviewSummary').innerHTML = [[project.units.length, '戶別／公設'], [[...progress.values()].filter(x => x.records.length).length, '已有位置紀錄'], [totalIssues, '現場待補項目']].map(([n, label]) => `<div class="stat"><strong>${n}</strong><span>${label}</span></div>`).join('');
   const search = $('#reviewSearch').value.trim().toLocaleLowerCase(), filter = $('#reviewFilter').value;
   const units = project.units.filter(u => { const x = progress.get(u.id); return (!search || [u.code, u.address, u.building].join(' ').toLocaleLowerCase().includes(search)) && (!filter || filter === 'unvisited' && !x.records.length || filter === 'issues' && x.issues.length || filter === 'attachments' && (x.noDate || x.noDetail) || filter === 'public' && u.kind === 'public' || u.status === filter); });
   const count = Math.max(1, Math.ceil(units.length / 20)); reviewPage = Math.min(reviewPage, count - 1);
+  $('#reviewPager').hidden = !units.length;
   $('#reviewPager').innerHTML = `<button data-review-page="-1" ${reviewPage === 0 ? 'disabled' : ''}>上一頁</button><span>第 ${reviewPage + 1}／${count} 頁 · ${units.length} 戶</span><button data-review-page="1" ${reviewPage + 1 === count ? 'disabled' : ''}>下一頁</button>`;
   $('#reviewList').innerHTML = units.slice(reviewPage * 20, reviewPage * 20 + 20).map(u => {
     const { issues, records, noDate, noDetail } = progress.get(u.id);
     const photos = records.reduce((n, r) => n + r.photos.filter(p => !p.excluded).length, 0);
-    return `<section class="panel review-unit"><div class="section-heading"><div><h3>${esc(u.code)} · ${UNIT_KINDS[u.kind || 'residence']}</h3><span class="micro">${esc([u.building, u.address].filter(Boolean).join(' · '))}</span></div><button class="secondary" data-unit-state="${esc(u.id)}">${esc(UNIT_STATES[u.status])}</button></div><p>${records.length} 個位置 · ${photos} 張可用照片</p><p class="micro">附件待核對：${noDate} 筆日期未確認 · ${noDetail} 筆尚未選細圖</p><button class="text-button" data-review-record="${esc(records[0]?.id || '')}" data-unit="${esc(u.id)}">${records.length ? '接續本戶紀錄' : '開始本戶紀錄'}</button><button class="secondary" data-review-signoff="${esc(u.id)}">會勘簽認 · ${esc(signoffStatus(project, u.id, $('#visitSelect').value))}</button>${u.reason ? `<p class="modal-note">${esc(u.reason)}</p>` : ''}${u.visitHistory?.length ? `<details><summary>歷次進場（${u.visitHistory.length}）</summary><p class="description">${esc(unitHistoryLabel(project, u))}</p></details>` : ''}${issues.length ? `<details class="review-issues"><summary>現場待補 ${issues.length} 項</summary>` + issues.slice(0, 50).map(issue => `<div class="issue-row"><p>${issue.recordId ? esc(recordNumber(project.records.find(r => r.id === issue.recordId))) + ' · ' : ''}${esc(issue.text)}</p><button class="quiet" data-review-record="${esc(issue.recordId || '')}" data-unit="${esc(u.id)}">前往 →</button></div>`).join('') + (issues.length > 50 ? '<p>其餘待補項目請至本戶逐筆核對。</p>' : '') + '</details>' : '<p class="micro">未列出必要欄位待補；請另核對本次範圍、日期、細圖與照片。</p>'}</section>`;
-  }).join('') || '<p>此範圍尚無鑑定單元。</p>';
+    return `<section class="panel review-unit"><div class="section-heading"><div><h3>${esc(u.code)} · ${UNIT_KINDS[u.kind || 'residence']}</h3><span class="micro">${esc([u.building, u.address].filter(Boolean).join(' · '))}</span></div><button class="secondary" data-unit-state="${esc(u.id)}">${esc(UNIT_STATES[u.status])}</button></div><p>${records.length} 個位置 · ${photos} 張可用照片</p><p class="micro">附件待核對：${noDate} 筆日期未確認 · ${noDetail} 筆尚未選細圖</p><button class="text-button" data-review-record="${esc(records[0]?.id || '')}" data-unit="${esc(u.id)}">${records.length ? '接續本戶紀錄' : '開始本戶紀錄'}</button><button class="secondary" data-review-signoff="${esc(u.id)}">會勘簽認 · ${esc(signoffStatus(project, u.id, $('#visitSelect').value))}</button>${u.reason ? `<p class="modal-note">${esc(u.reason)}</p>` : ''}${u.visitHistory?.length ? `<details><summary>歷次進場（${u.visitHistory.length}）</summary><p class="description">${esc(unitHistoryLabel(project, u))}</p></details>` : ''}${issues.length ? `<details class="review-issues"><summary>現場待補 ${issues.length} 項</summary>` + issues.slice(0, 50).map(issue => `<div class="issue-row"><p>${issue.recordId ? esc(recordNumber(byId.get(issue.recordId))) + ' · ' : ''}${esc(issue.text)}</p><button class="quiet" data-review-issue="${esc(issue.text)}" data-review-record="${esc(issue.recordId || '')}" data-unit="${esc(u.id)}">前往 →</button></div>`).join('') + (issues.length > 50 ? '<p>其餘待補項目請至本戶逐筆核對。</p>' : '') + '</details>' : '<p class="micro">未列出必要欄位待補；請另核對本次範圍、日期、細圖與照片。</p>'}</section>`;
+  }).join('') || (project.units.length ? '<p class="empty">沒有符合的戶別，請調整搜尋或戶況篩選。</p>' : '<p class="empty">尚無鑑定戶，請先在「現場紀錄」新增戶別。</p>');
   const currentRevision = project.revision;
   for (const button of $('#reviewList').querySelectorAll('[data-review-signoff]')) {
     const x = (project.signoffs || []).findLast(x => x.level === 'unit' && x.unitId === button.dataset.reviewSignoff && x.visitId === $('#visitSelect').value);
@@ -609,15 +717,7 @@ async function addRecord() {
   const previous = currentRecord(), r = newRecord(unitId, previous?.floor || currentUnit()?.floor || '', previous?.space || '');
   const visit = organisation.visit; r.visitId = visit?.id || ''; r.observedOn = visit?.start === visit?.end ? visit?.start || '' : '';
   await commit(next => { next.records.push(r); markUnitOpen(next, r); }); recordId = r.id; await render();
-  // Run after action() releases inert; focusing an input here opens the phone keyboard
-  // and can scroll past the new position's heading.
-  requestAnimationFrame(() => {
-    if (recordId !== r.id || activeView !== 'work') return;
-    const heading = $('#recordHeading');
-    heading.focus({ preventScroll: true });
-    const top = window.scrollY + heading.getBoundingClientRect().top - $('#contextStrip').getBoundingClientRect().height - 12;
-    window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
-  });
+  focusFieldSection('#recordHeading');
 }
 // Quick choices come from the case type and the unit kind; free text stays allowed.
 function renderChips(r) {
@@ -631,7 +731,7 @@ async function addAddressRecord() {
   const u = currentUnit(), r = newRecord(unitId, u?.floor || '1F', '外觀');
   Object.assign(r, { location: '門牌', component: '外觀', components: ['外觀'], condition: 'normal', conditions: ['normal'] });
   const visit = organisation.visit; r.visitId = visit?.id || ''; r.observedOn = visit?.start === visit?.end ? visit?.start || '' : '';
-  await commit(next => { next.records.push(r); markUnitOpen(next, r); }); recordId = r.id; await render(); toast('已建立門牌外觀紀錄，請拍門牌與外觀'); $('#takePhoto').focus();
+  await commit(next => { next.records.push(r); markUnitOpen(next, r); }); recordId = r.id; await render(); toast('已建立門牌外觀紀錄，請拍門牌與外觀'); focusFieldSection('#takePhoto');
 }
 async function nextUnit() {
   requireNoRecording(); const order = sortedUnits(project), index = order.findIndex(u => u.id === unitId);
@@ -1022,11 +1122,13 @@ async function prepareHandoff() {
   const scope = $('#exportScope').value, source = clone(project);
   const { blob, manifest } = await makeBundle(source, async mid => (await getMedia(mid))?.blob, scope, (i, n) => busyText(`準備完整案件 ${i} / ${n}`));
   const unit = source.units.find(u => u.id === scope);
-  const name = `${source.code}${unit ? '-' + unit.code : ''}-${localDate()}-r${source.revision}.csurvey`.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_');
+  const baseCode = (source.caseNumber || source.code).trim();
+  const name = `${baseCode}_${unit ? unit.code : '全案'}_${localDate()}-r${source.revision}.csurvey`.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_');
   const file = new File([blob], name, { type: blob.type });
   let canShare = false;
   try { canShare = !!navigator.share && !!navigator.canShare?.({ files: [file] }); } catch {}
-  openModal('完整案件已準備好', `<h3>${esc(source.name)}</h3><p>${scope ? '單戶' : '全案'} · ${manifest.payload.project.records.length} 筆紀錄 · ${size(blob.size)}</p><p>包含位置紀錄、文字說明、照片、錄音、平面圖及可編輯細圖。接收端開啟本工具，選「開啟」即可接續工作。</p><div class="handoff-actions"><button id="saveHandoff" class="primary" ${typeof window.showSaveFilePicker !== 'function' ? 'hidden' : ''}>另存到資料夾</button><button id="shareHandoff" class="secondary" ${canShare ? '' : 'hidden'}>分享案件檔</button><button id="downloadHandoff" class="secondary">下載案件檔</button></div><p id="handoffStatus" class="modal-note" role="status">電腦可選已同步的 Google Drive 資料夾；手機可在分享選單選 Google Drive（若裝置提供）。儲存後請等 Drive 顯示同步完成。</p><p>${cloudFolderLink()}<br><span class="micro">固定交接位置：先保存案件檔，再上傳到此資料夾；需連線。</span></p><details><summary>從雲端交接的操作方式</summary><ol><li>下載或另存這份 .csurvey 案件檔。</li><li>存入共用雲端資料夾；若未安裝 Drive，可開啟上方共用資料夾後手動上傳。</li><li>另一台電腦下載案件檔，在本工具開啟、編輯及製作報告。</li><li>多人交件時先開啟一份主案，再選「彙整」。</li></ol><p class="micro">工具目前不會直接上傳或列出雲端檔案，也無法確認 Drive 的同步進度。這是完整案件交接，不是照片壓縮檔。</p></details>`);
+  openModal('完整案件已準備好', `<h3>${esc(source.name)}</h3><p>${scope ? '單戶' : '全案'} · ${manifest.payload.project.records.length} 筆紀錄 · ${size(blob.size)}</p><p class="micro">標準檔名：<code>${esc(name)}</code> <button id="copyHandoffName" type="button" class="text-button">複製檔名</button></p><p>包含位置紀錄、文字說明、照片、錄音、平面圖及可編輯細圖。接收端開啟本工具，選「開啟」即可接續工作。</p><div class="handoff-actions"><button id="saveHandoff" class="primary" ${typeof window.showSaveFilePicker !== 'function' ? 'hidden' : ''}>另存到資料夾</button><button id="shareHandoff" class="secondary" ${canShare ? '' : 'hidden'}>分享案件檔</button><button id="downloadHandoff" class="secondary">下載案件檔</button></div><p id="handoffStatus" class="modal-note" role="status">電腦可選已同步的 Google Drive 資料夾；手機可在分享選單選 Google Drive（若裝置提供）。儲存後請等 Drive 顯示同步完成。</p><p>${cloudFolderLink()}<br><span class="micro">固定交接位置：先保存案件檔，再上傳到此資料夾；需連線。</span></p><details><summary>從雲端交接的操作方式</summary><ol><li>下載或另存這份 .csurvey 案件檔。</li><li>存入共用雲端資料夾；若未安裝 Drive，可開啟上方共用資料夾後手動上傳。</li><li>另一台電腦下載案件檔，在本工具開啟、編輯及製作報告。</li><li>多人交件時先開啟一份主案，再選「彙整」。</li></ol><p class="micro">工具目前不會直接上傳或列出雲端檔案，也無法確認 Drive 的同步進度。這是完整案件交接，不是照片壓縮檔。</p></details>`);
+  $('#copyHandoffName').onclick = async () => { try { await navigator.clipboard.writeText(name); toast('已複製標準檔名'); } catch { toast('無法複製，請手動選取檔名'); } };
   const status = $('#handoffStatus');
   const exported = async () => {
     const state = await backupState(source.id);
@@ -1092,6 +1194,7 @@ function helpDialog() {
   openModal('手機使用與保存', `<ol class="help-list"><li>在「案件與備份」建立案件（選透天／公寓／大樓並填層數，公寓會自動建立各樓層戶別）、會勘批次與戶別名冊；到「現場紀錄」選鑑定戶，先從「平面圖庫／先建圖」依樓層匯入或手繪，標上入口、樓梯及房間名稱；再進入各空間新增位置，引用圖面標拍攝箭頭，拍全景、近照或量尺照。</li><li>拍照自動壓年月日戳記在附件與副本（原圖不變；可逐張改，或在案件設定整案關閉），紀錄日期依照片日期帶入。點照片可圈選、畫箭頭與文字（紅＝裂縫、藍＝水分／其他損害）；圈註另存，原圖保留。位置圖可加入圖面或草圖照片；手繪簡圖支援雙指縮放、移動、四向擴展及選取刪除。照片旁可核對定位，另可下載照片與位置圖對照副本。</li><li>現況可複選並共用照片；白華、剝落等面積各自填 m²，不合計重疊範圍。裂隙寬度用 mm、長度用 m。現況欄位會自動保存。切換位置前會先保存；上方有錯誤時請先處理。</li><li>離開一戶前查看「戶別進度」，無法入內或部分完成請記原因。</li><li>從「案件與備份」匯出全案或單戶。在電腦開啟同一工具、核對備份及建立還原副本。</li><li>iPhone 可從瀏覽器分享選單加入主畫面；Android 可從瀏覽器選單安裝。需先在線開啟，等上方顯示「離線已就緒」。手機使用需 HTTPS。</li></ol><p class="modal-note">資料只保存在此瀏覽器及你匯出的備份檔，不自動上傳。換瀏覽器、清除網站資料或移除應用程式前，請先完成外部備份。勿以無痕模式保存工作。</p><p>本工具記錄現場可見情形，不自動判定損害原因、結構安全或責任歸屬。尚須在實際手機上確認相機、容量及中斷操作。</p><p class="help-version">版本 ${VERSION} · 純本機資料 · 現況紀錄工作稿</p><button id="applyUpdate" class="secondary" hidden>保存後套用離線更新</button>`);
   $('#modalBody').insertAdjacentHTML('afterbegin', '<p class="modal-note">V0.10.0：可匯入戶別名冊、分次會勘並保留進場歷程。在附件整理選六種細圖、畫損害標註，再依戶編號與規劃分冊。標準附件依序為整體平面圖、照片說明表、照片；保留快速預覽。分冊設定請於每次匯出前核對。</p><details><summary>既有現場功能說明</summary><p>V0.8.0：一般裂縫可逐條填尺寸並以 A／B／C 圈註；磁磚可選 1／2／5／10／15／20 塊或文字數量。新增大字、橫向拍攝與收合說明的繪圖介面；樓梯提供直梯、L 型、折返及長短梯，方向未確認不加箭頭或文字。梁 U 型裂縫以條數記錄、不列總長；磁磚裂隙與破損可記塊數。在「附件整理」依房間選主照片、排序並自動產生照片流水號與位置圖，可下載 HTML 附件及列印 PDF。照片可各自設定拍攝位置，舊案及舊備份可接續使用。網狀裂隙：網狀裂隙的寬度、長度及實測勾選均可略過，不列尺寸待補。簡圖新增開門、開窗、端點／牆線吸附與水平／垂直鎖定。復原一步後才可重做，清空重畫另有按鈕。拍照先同意啟用相機，再於瀏覽器選允許；可預覽、重拍與保存。部位可複選；裂縫可一鍵選 ≤0.3 mm、>0.3 mm。無圖說可直接「手繪簡圖」，點兩下畫房間／線段，保存後點拍攝點及方向標箭頭。簡圖未按比例，寬度區間不代表安全判定。</p></details>');
   $('#modalBody').insertAdjacentHTML('afterbegin', '<p class="modal-note">V0.27：先勾選現況，再按「填寫重點」，待補卡片優先顯示。方向、層位與面積可展開補充；一般情況保留「可觀察」，有遮蔽時再修改。裂縫可選「0.1～0.3 mm」或填寫實測值；卡片收合仍保存原有資料。</p>');
+  $('#modalBody').insertAdjacentHTML('afterbegin', '<p class="modal-note">自動模式會依螢幕寬度調整。選「外業採集」可收起附件整理，回到「內業整編」可整理附件。點上方的位置代號可回到位置清單。需要時開啟「☀ 螢幕常亮」，離開頁面或手動鎖屏仍可能需要解鎖。</p>');
   navigator.serviceWorker?.getRegistration().then(reg => { if (reg?.waiting && $('#applyUpdate')) { $('#applyUpdate').hidden = false; $('#applyUpdate').onclick = () => action(async () => { requireNoRecording(); assert(!conflictDraft, '請先另存目前副本，再套用更新'); closeModal(true); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); reg.waiting.postMessage('ACTIVATE_UPDATE'); }); } });
 }
 async function initOffline() {
@@ -1154,7 +1257,7 @@ $('#recordFollowup').onclick = event => {
 };
 $('#addRecord').onclick = $('#nextRecord').onclick = () => action(addRecord);
 $('#saveRecord').onclick = () => action(async () => toast('目前紀錄已保存'));
-$('#recordList').onclick = e => { const b = e.target.closest('[data-record]'); if (b) action(async () => { requireNoRecording(); recordId = b.dataset.record; renderRecordList(); await renderEditor(); }); };
+$('#recordList').onclick = e => { const b = e.target.closest('[data-record]'); if (b) action(async () => { requireNoRecording(); recordId = b.dataset.record; renderRecordList(); await renderEditor(); focusFieldSection('#recordHeading'); }); };
 $('#takePhoto').onclick = () => action(cameraDialog); $('#pickPhotos').onclick = () => { try { capture('gallery'); } catch (e) { fail(e); } };
 for (const selector of ['#cameraInput', '#galleryInput']) $(selector).onchange = e => { const files = [...e.target.files], context = pendingCapture; e.target.value = ''; if (files.length) action(() => addPhotos(files, context), '保存原始照片'); };
 $('#managePhotos').onclick = () => action(managePhotos);
@@ -1170,9 +1273,26 @@ for (const [container, key] of [['#floorChips', 'floor'], ['#spaceChips', 'space
 $('#showPlan').onclick = () => action(() => planEntry(false)); $('#quickSketch').onclick = () => action(() => planEntry(true)); $('#planInput').onchange = e => { const file = e.target.files[0], context = pendingPlan; e.target.value = ''; if (file) action(() => addPlan(file, context)); };
 $('#recordAudio').onclick = () => action(audioToggle, '準備錄音');
 $('#bottomNav').onclick = e => { const b = e.target.closest('[data-view]'); if (b && project) action(async () => { requireNoRecording(); await showView(b.dataset.view); window.scrollTo(0, 0); }); };
+$('#contextRecord').onclick = () => {
+  const item = $('#recordList .active');
+  if (!item) return;
+  revealCurrentRecord();
+  item.focus({ preventScroll: true });
+  $('.records-panel').scrollIntoView({ block: 'start' });
+};
 $('#gotoCase').onclick = () => { if (project) action(async () => { requireNoRecording(); await showView('case'); window.scrollTo(0, 0); }); };
 $('#visitSelect').addEventListener('change', () => { renderRecordList(); if (activeView === 'review') renderReview(); });
-$('#reviewList').onclick = e => { const status = e.target.closest('[data-unit-state]'), record = e.target.closest('[data-review-record]'), signoff = e.target.closest('[data-review-signoff]'); if (status) action(() => unitDialog(status.dataset.unitState)); if (record) action(async () => { unitId = record.dataset.unit; recordId = record.dataset.reviewRecord; activeView = 'work'; await render(); }); if (signoff) action(() => signoffs.open(signoff.dataset.reviewSignoff, $('#visitSelect').value)); };
+$('#reviewList').onclick = e => {
+  const status = e.target.closest('[data-unit-state]'), record = e.target.closest('[data-review-record]'), signoff = e.target.closest('[data-review-signoff]');
+  if (status) action(() => unitDialog(status.dataset.unitState));
+  if (record) action(async () => {
+    const { unit, reviewRecord, reviewIssue } = record.dataset;
+    unitId = unit; recordId = reviewRecord; activeView = 'work'; await render();
+    if (recordId) focusFieldSection(reviewIssue ? issueField(reviewIssue) : '#recordHeading');
+    else focusFieldSection(reviewIssue === '缺未完成／無法入內原因' ? '#editUnit' : '#addRecord');
+  });
+  if (signoff) action(() => signoffs.open(signoff.dataset.reviewSignoff, $('#visitSelect').value));
+};
 for (const selector of ['#reviewSearch', '#reviewFilter']) $(selector).onchange = () => action(async () => { reviewPage = 0; renderReview(); });
 $('#reviewPager').onclick = event => { const b = event.target.closest('[data-review-page]'); if (b) action(async () => { reviewPage += Number(b.dataset.reviewPage); renderReview(); $('#reviewPager').scrollIntoView({ block: 'start' }); }); };
 $('#exportScope').onchange = () => action(renderBackup);
@@ -1180,7 +1300,37 @@ $('#visibilityChoices').onclick = e => { const b = e.target.closest('[data-visib
 $('#editRecordDate').onclick = () => { $('#recordAdvanced').open = true; $('#recordVisit').focus(); };
 $('#stopAudioVisible').onclick = () => action(stopAudio, '保存錄音');
 $('#togglePhotos').onclick = () => { const open = $('#photoGrid').classList.toggle('expanded'); $('#togglePhotos').setAttribute('aria-expanded', String(open)); $('#togglePhotos').textContent = open ? '收合照片' : `查看全部 ${currentRecord().photos.length} 張照片`; };
+async function sealAndHandoff() {
+  requireNoRecording();
+  assert(project, '請先開啟或建立案件');
+  await commit(next => { sealFieldHandoff(next, $('#visitSelect').value); });
+  await prepareHandoff();
+}
+function exportSeedFile() {
+  assert(project, '請先開啟或建立案件');
+  const seed = exportCaseSeed(project);
+  const baseName = (seed.caseNumber || seed.caseCode).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_');
+  download(new Blob([JSON.stringify(seed, null, 2)], { type: 'application/json' }), `${baseName}_case-seed.json`);
+  toast(`已匯出派案種子（${seed.units.length} 戶），可放入共用雲端資料夾`);
+}
+async function importSeedFile(file) {
+  requireNoRecording();
+  const seed = parseCaseSeed(await file.text());
+  const created = newProject(seed.caseCode, seed.caseName, seed.surveyDate);
+  setAttachmentHeader(created, !!(seed.caseNumber || seed.orgName), seed.caseNumber, seed.orgName);
+  created.buildingType = seed.buildingType;
+  for (const item of seed.units) {
+    created.units.push({ ...newUnit(item.code, item.address), building: item.building, kind: item.kind, floor: item.floor });
+  }
+  await saveProject(created, 0);
+  await selectProject(created.id);
+  toast(`已由派案種子建立案件（${created.units.length} 戶）；現場仍可隨時補建戶別`);
+}
 $('#prepareHandoff').onclick = () => action(prepareHandoff, '準備完整案件交接檔');
+$('#sealAndHandoff').onclick = $('#reviewSealHandoff').onclick = () => action(sealAndHandoff, '封存外業基準並準備回報檔');
+$('#exportCaseSeed').onclick = () => action(async () => exportSeedFile(), '匯出派案種子');
+$('#importCaseSeed').onclick = $('#welcomeImportSeed').onclick = () => { try { requireNoRecording(); $('#seedInput').click(); } catch (e) { fail(e); } };
+$('#seedInput').onchange = e => { const file = e.target.files[0]; e.target.value = ''; if (file) action(() => importSeedFile(file), '由派案種子開案'); };
 $('#mergeBundles').onclick = () => { try { requireNoRecording(); $('#mergeBundleInput').click(); } catch (e) { fail(e); } };
 $('#mergeBundleInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) action(() => inspectColleagueBundles(files), '核對同事案件'); };
 $('#readBackup').onclick = $('#welcomeImport').onclick = () => action(chooseCaseFile, '準備開啟案件');
@@ -1206,6 +1356,26 @@ for (const selector of ['#tileCrackCount', '#tileBrokenCount', '#tileBulgeCount'
 }
 const applyFont = large => { document.body.classList.toggle('large-type', large); $('#fontSize').setAttribute('aria-pressed', String(large)); $('#fontSize').textContent = large ? '標準字' : '大字'; preference.set('large-type', String(large)); };
 applyFont(preference.get('large-type') === 'true'); $('#fontSize').onclick = () => applyFont(!document.body.classList.contains('large-type'));
+function applyWorkspaceMode(mode) {
+  const normalized = mode === 'field' || mode === 'office' ? mode : 'auto';
+  if (normalized === 'auto') delete document.body.dataset.workspaceMode;
+  else document.body.dataset.workspaceMode = normalized;
+  preference.set('workspace-mode', normalized);
+  $('#modeAutoBtn').setAttribute('aria-pressed', String(normalized === 'auto'));
+  $('#modeFieldBtn').setAttribute('aria-pressed', String(normalized === 'field'));
+  $('#modeOfficeBtn').setAttribute('aria-pressed', String(normalized === 'office'));
+}
+applyWorkspaceMode(preference.get('workspace-mode') || 'auto');
+for (const [button, mode] of [['#modeAutoBtn', 'auto'], ['#modeFieldBtn', 'field'], ['#modeOfficeBtn', 'office']]) {
+  $(button).onclick = () => action(async () => {
+    // Finish edits under the previous mode so sealed office changes still prompt for a reason.
+    applyWorkspaceMode(mode);
+    if (mode === 'field' && activeView === 'report' && project) {
+      await showView('work');
+      window.scrollTo(0, 0);
+    }
+  });
+}
 $('#keepAwake').onclick = () => toggleScreenWake().catch(fail);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && wakeRequested) requestScreenWake().catch(fail); });
 $('#recordForm').onclick = e => { const b = e.target.closest('[data-field-preset]'); if (!b) return; $('#condition input[value="normal"]').checked = false; if (b.dataset.fieldPreset === 'u') { $('#component input[value="梁"]').checked = true; $('#condition input[value="crack"]').checked = true; $('#crackPattern').value = 'u'; } else { $('#component input[value="牆面"]').checked = true; $('#surface').value = 'tile'; $('#tileCrack').checked = true; $('#condition input[value="crack"]').checked = true; } changed(); };
