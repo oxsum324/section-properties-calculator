@@ -496,7 +496,8 @@ dialog[data-mode="detail"] #modalBody{position:relative;display:flex;flex-direct
 /* V0.24: common actions stay visible; secondary controls disclose on demand. */
 .case-file-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #backupView{margin-top:18px}#backupAdvanced{margin-top:18px}#backupAdvanced h4{margin-top:22px}
-#photoGrid:not(.expanded)>.photo-card:nth-child(n+4){display:none}
+body:not([data-workspace-mode=field]) #photoGrid:not(.expanded)>.photo-card:nth-child(n+4),
+body[data-workspace-mode=field] #photoGrid:not(.expanded)>.photo-card:nth-last-child(n+4){display:none}
 #photoGrid{margin-bottom:6px}#togglePhotos{margin-bottom:12px}
 #recordAdvanced>section{padding:12px 0;border-bottom:1px solid var(--line)}#recordAdvanced>summary{line-height:1.7}
 #recordAdvancedSummary{display:block}#recordAdvanced h4{margin:0 0 10px}.record-date-link{padding:4px;min-height:42px;text-align:right;overflow-wrap:anywhere}
@@ -729,4 +730,74 @@ body[data-workspace-mode="field"] #bottomNav [data-view="report"]{display:none}
 }
 @media(max-height:500px){
   .records-panel,.editor-footer{position:static}
+}
+
+/* Workspace choices control defaults. All folded tools stay available in the form. */
+.mode-fold{min-width:0;padding:0;border:0}
+.mode-fold>summary,#recordAdvanced>summary,#showRecordFollowup{font-size:15px;font-weight:650;min-height:44px;padding-block:11px;color:var(--green);overflow-wrap:anywhere}
+.large-type :is(.mode-fold,#recordAdvanced,#recordFollowup)>summary{font-size:18px}
+body:not([data-workspace-mode]) .mode-fold[open]>summary{display:none}
+#placeShortcuts{grid-column:1/-1}
+#placeShortcuts .chip-row+.chip-row{margin-top:8px}
+.record-media,.record-facts{min-width:0;display:flow-root}
+.record-facts>label{margin-bottom:17px}
+#mediaReview .capture-help{margin:4px 0 12px}
+#mediaSummary{display:block;line-height:1.5}
+#recordAdvancedSummary:empty,#mediaSummary:empty{display:none}
+body[data-workspace-mode] #mediaReview{border-top:1px solid var(--line)}
+body[data-workspace-mode] #recordAdvanced{padding-top:0}
+body[data-workspace-mode] #caseSetup{margin-bottom:14px}
+body[data-workspace-mode] #caseSetup>summary{background:white;border-radius:12px;padding-inline:14px;border:1px solid var(--line)}
+body[data-workspace-mode] #caseSetup[open]>summary{margin-bottom:10px}
+body[data-workspace-mode] #placeShortcuts>summary{padding:10px 12px;border-radius:10px;background:#eef4ef}
+body[data-workspace-mode] #placeShortcuts[open]>summary{margin-bottom:8px}
+body[data-workspace-mode=field] .capture-row{margin:0 0 12px}
+body[data-workspace-mode=field] .position-fields{gap:8px;margin-bottom:10px}
+body[data-workspace-mode=field] #photoGrid:has(.photo-empty){display:none}
+body[data-workspace-mode=field] #photoGrid:not(.expanded) .photo-card :is(img,.photo-placeholder){height:76px}
+body[data-workspace-mode=field] .component-field{margin:8px 0 12px}
+body[data-workspace-mode=field] .component-field legend{margin-bottom:4px}
+body[data-workspace-mode=field] #caseView .page-heading p{display:none}
+body[data-workspace-mode=field] #recordFollowup{margin-block:0}
+body[data-workspace-mode=field] #recordTime{white-space:normal}
+body[data-workspace-mode=field] .editor-footer{margin-top:10px}
+#toast{pointer-events:none}
+#officeShortcuts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+#officeShortcuts button{flex:1 0 auto;min-height:44px;padding:8px;background:#eaf2ed;color:var(--green);font-size:14px}
+#officeShortcuts [data-section="#recordFollowup"]{color:#85410b;background:#fff0d9}
+body[data-workspace-mode=office] #photoGrid{margin-bottom:12px}
+body[data-workspace-mode=office] #mediaReview>summary{font-size:16px}
+body[data-workspace-mode=office] #recordAdvanced>summary{background:#eff5f1;padding-inline:12px;border-radius:10px}
+body[data-workspace-mode=office] #recordAdvanced{margin-top:12px;border:0}
+@media(min-width:1240px){
+  body[data-workspace-mode=office] .record-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:22px;align-items:start}
+  body[data-workspace-mode=office] .record-facts{padding-left:20px;border-left:1px solid var(--line)}
+  body[data-workspace-mode=office] .record-facts>.component-field:first-child{margin-top:0}
+  body[data-workspace-mode=office] #photoGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body[data-workspace-mode=office] #photoGrid .photo-card img{height:160px}
+}
+
+/* Fit the frequently used choices into two rows without shrinking touch targets. */
+body[data-workspace-mode] :is(#component, #condition) input[type=checkbox]{min-height:0;flex:none}
+body[data-workspace-mode=field] :is(#component,#commonConditions){display:grid;gap:5px;margin:4px 0 8px}
+body[data-workspace-mode=field] #component{grid-template-columns:repeat(4,minmax(0,1fr))}
+body[data-workspace-mode=field] #commonConditions{grid-template-columns:repeat(3,minmax(0,1fr))}
+body[data-workspace-mode=field] :is(#component,#commonConditions) label{justify-content:center;min-height:44px;gap:4px;padding:5px 2px;line-height:1.3;overflow-wrap:anywhere}
+body[data-workspace-mode=field] :is(#component,#commonConditions) input{width:17px;height:17px}
+body[data-workspace-mode=field] #conditionPicker>summary{color:var(--green);font-size:16px;padding-block:8px}
+body[data-workspace-mode=field] #moreConditions{padding:0;margin:0}
+body[data-workspace-mode=field] #normalCondition{margin-top:0}
+body[data-workspace-mode=field] #recordHeading{margin-bottom:8px}
+body[data-workspace-mode=field] .record-dates{flex-direction:row;align-items:center;gap:3px 10px}
+body[data-workspace-mode=field] #recordHeading h2,body[data-workspace-mode=field] #conditionPanel>legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body[data-workspace-mode] #recordHeading .eyebrow{display:inline;letter-spacing:.08em;margin:0}
+#recordMode:empty{display:none}
+body[data-workspace-mode=field].large-type #conditionPicker>summary{font-size:18px}
+body[data-workspace-mode=field].large-type #commonConditions{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:370px){
+  body[data-workspace-mode=field] #commonConditions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body[data-workspace-mode=field].large-type #component{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:761px) and (max-width:1050px){
+  body[data-workspace-mode=field] #commonConditions{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

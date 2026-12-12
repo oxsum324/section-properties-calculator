@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+
+export async function verifyModePanels(browser, base) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const idle = () => page.locator('#busy').waitFor({ state: 'hidden' });
+  const click = async selector => { await page.locator(selector).click(); await idle(); };
+  const open = selector => page.locator(selector).evaluate(el => el.open);
+  const project = () => page.evaluate(async () => (await (await import('./store.js')).allProjects())[0]);
+  const ready = () => page.waitForFunction(() => document.activeElement.id === 'recordHeading');
+  const field = '#modeFieldBtn', office = '#modeOfficeBtn';
+  const checkWidth = async () => {
+    const overflow = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
+      requestAnimationFrame(() => resolve(document.documentElement.scrollWidth - innerWidth)))));
+    assert(overflow <= 1, 'horizontal overflow: ' + overflow);
+  };
+  try {
+    await page.goto(base);
+    await click(field);
+    await click('#startCase');
+    await page.locator('#caseForm [name=code]').fill('DEMO-02');
+    await page.locator('#caseForm [name=name]').fill('鄰房會勘');
+    await click('#caseForm [type=submit]');
+    await click('#addUnit');
+    await page.locator('#unitForm [name=code]').fill('A 棟 2 樓');
+    await click('#unitForm [type=submit]');
+    await click('#addRecord');
+    await ready();
+    const height = () => page.locator('#recordForm').evaluate(el => el.offsetHeight);
+    const compact = await height();
+    for (const selector of ['#placeShortcuts', '#mediaReview', '#recordAdvanced', '#recordFollowup']) assert.equal(await open(selector), false, selector);
+    for (const selector of ['#takePhoto', '#pickPhotos', '#showPlan', '#floor', '#space', '#location', '#component', '#conditionPicker', '#notes']) assert(await page.locator(selector).isVisible(), selector);
+    const camera = await page.locator('#takePhoto').boundingBox();
+    assert(camera.y < (await page.locator('#floor').boundingBox()).y);
+    assert(await page.locator('#takePhoto').evaluate(el => {
+      const b = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+    }));
+    await click('#modeAutoBtn');
+    const normal = await height();
+    assert(compact < normal * 0.82, JSON.stringify({ compact, normal }));
+    await click(field);
+    await click('#placeShortcuts > summary');
+    await click('#floorChips [data-floor="2F"]');
+    await click('#spaceChips [data-space="客廳"]');
+    await click('#placeShortcuts > summary');
+    await page.locator('#location').fill('靠陽台的窗角');
+    await page.locator('#component input[value="牆面"]').check();
+    await page.locator('#condition input[value=crack]').check();
+    await click('#fillConditionDetails');
+    await page.locator('#notes').fill('窗角往上有斜向裂縫');
+    await click('#mediaReview > summary');
+    await page.locator('#recordLocation .location-edit').waitFor();
+    const photos = await page.evaluate(() => Array.from({length:4}, (_, i) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 320; canvas.height = 240;
+      const g = canvas.getContext('2d');
+      g.fillStyle = ['#b4c9cb', '#e7dfd0', '#ded5c1', '#b9c8c3'][i]; g.fillRect(0, 0, 320, 240);
+      g.fillStyle = '#30514e'; g.font = 'bold 32px sans-serif'; g.fillText('示範 ' + (i + 1), 105, 130);
+      return canvas.toDataURL().split(',')[1];
+    }));
+    const chooser = page.waitForEvent('filechooser');
+    await click('#pickPhotos');
+    await (await chooser).setFiles(photos.map((data, i) => ({ name: 'demo-' + i + '.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') })));
+    await page.locator('#photoGrid .photo-card').nth(3).waitFor(); await idle();
+    assert.equal(await open('#mediaReview'), true);
+    assert.equal(await page.locator('#photoGrid .photo-card:visible').count(), 3);
+    assert(await page.locator('#photoGrid .photo-card').first().isHidden());
+    await click('#togglePhotos');
+    assert.equal(await page.locator('#photoGrid .photo-card:visible').count(), 4);
+    await click('#togglePhotos');
+    await click('#mediaReview > summary');
+    await page.locator('#notes').fill('窗角往上有斜向裂縫，已拍近照。');
+    await click(office);
+    const saved = await project();
+    assert.equal(saved.records[0].notes, '窗角往上有斜向裂縫，已拍近照。');
+    assert.equal(saved.records[0].floor, '2F');
+    assert.equal(saved.records[0].space, '客廳');
+    assert.equal(saved.records[0].photos.length, 4);
+    for (const selector of ['#placeShortcuts', '#mediaReview', '#recordLocation > details', '#recordAdvanced', '#recordFollowup', '#visibilityOptions', '#materialOptions', '#conditionCard-crack', '#crackExtras']) assert.equal(await open(selector), true, selector);
+    assert.equal(await page.locator('#photoGrid .photo-card:visible').count(), 4);
+    assert(await page.locator('#widthPresets').isVisible());
+    await click('#recordAdvanced > summary');
+    await click('#officeShortcuts [data-section="#recordAdvanced"]');
+    assert.equal(await open('#recordAdvanced'), true);
+    await click('#recordLocation > details > summary');
+    await click('#recordAdvanced > summary');
+    await page.locator('#notes').fill('窗角往上有斜向裂縫，已拍全景及近照。');
+    await click('[data-view=case]');
+    assert.equal(await open('#caseSetup'), true);
+    assert.equal(await open('#backupAdvanced'), true);
+    await click('[data-view=work]');
+    assert.equal(await open('#recordAdvanced'), false);
+    assert.equal(await open('#recordLocation > details'), false);
+    await click('[data-view=report]');
+    assert.equal(await page.locator('#reportView').getAttribute('data-mode'), 'full');
+    assert(await page.locator('#reportLayout').isVisible());
+    assert.equal(await open('#reportLayout'), true);
+    await click(field);
+    assert(await page.locator('#workView').isVisible());
+    await click('[data-view=case]');
+    assert.equal(await open('#caseSetup'), false);
+    assert(await page.locator('#prepareHandoff').isVisible());
+    await click('#caseSetup > summary');
+    assert(await page.locator('#caseSelect').isVisible());
+    await click('[data-view=work]');
+    const before = await project();
+    for (const mode of [field, office]) {
+      await click(mode);
+      for (const [width, height] of [[320,640],[390,844],[430,932],[844,390],[1366,768]]) {
+        await page.setViewportSize({width, height});
+        await checkWidth(); await click('#fontSize'); await checkWidth(); await click('#fontSize');
+        if (width === 1366 && mode === office) {
+          const left = await page.locator('#photoGrid').boundingBox(), right = await page.locator('#component').boundingBox();
+          assert(left.x + left.width < right.x, 'wide office layout places photos beside conditions');
+        }
+      }
+    }
+    await page.reload(); await page.locator('#recordForm').waitFor();
+    assert.equal(await open('#recordAdvanced'), true);
+    assert.equal(await page.locator('#modeOfficeBtn').getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(await project(), before);
+    await click(field);
+    await click('#nextRecord'); await ready();
+    assert.equal(await open('#mediaReview'), false);
+    assert.equal(await open('#recordAdvanced'), false);
+    await click(office);
+    assert.equal(await open('#mediaReview'), true);
+    assert.equal(await open('#recordAdvanced'), true);
+    assert(await page.locator('#nextRecord').isHidden());
+    assert(await page.locator('#officeNext').isDisabled());
+    const atTwo = await project();
+    assert.equal(atTwo.records.length, 2);
+    await click('#officePrev'); await ready();
+    assert(await page.locator('#officePrev').isDisabled());
+    assert.equal(await page.locator('#notes').inputValue(), before.records[0].notes);
+    await click('#officeNext'); await ready();
+    assert(await page.locator('#officeNext').isDisabled());
+    assert.deepEqual(await project(), atTwo);
+    await click('#modeAutoBtn');
+    assert.equal(await open('#recordAdvanced'), false);
+    assert(await page.locator('#recordLocation').isVisible());
+    assert.deepEqual(errors, []);
+    console.log('PASS field capture and office review: fold defaults, recent photos, editing, manual choices, reload and responsive views', { compact, normal });
+  } finally {
+    await context.close();
+  }
+}

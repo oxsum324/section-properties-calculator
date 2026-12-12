@@ -11,7 +11,13 @@ export function createReportController(api) {
   let settingsDirty = false;
   let settingsWrite = null, settingsEdit = 0, textWrite = null, autoSaves = 0;
   let editQueue = Promise.resolve();
-  let fullEditor = !window.matchMedia('(max-width: 760px)').matches;
+  const defaultEditor = () => document.body.dataset.workspaceMode === 'office' || !window.matchMedia('(max-width: 760px)').matches;
+  let fullEditor = defaultEditor();
+  function resetMode() {
+    fullEditor = defaultEditor();
+    renderMode();
+    $('#reportSearchAdvanced').open = fullEditor;
+  }
   function renderMode() {
     const mode = fullEditor ? 'full' : 'simple';
     if ($('#reportView').dataset.mode !== mode) $('#reportSearchAdvanced').open = fullEditor;
@@ -261,5 +267,5 @@ export function createReportController(api) {
     const targetId = ids[nextIndex];
     if (targetId && targetId !== currentId) action(async () => { await render(targetId); focusPager(); });
   });
-  return { render, saveTextEdits, get dirty() { return settingsDirty || !!$('#reportRooms [data-report-text][data-edited="true"]'); } };
+  return { render, resetMode, saveTextEdits, get dirty() { return settingsDirty || !!$('#reportRooms [data-report-text][data-edited="true"]'); } };
 }

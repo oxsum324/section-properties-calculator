@@ -18,6 +18,7 @@ import { verifyV030 } from './v030-browser.js';
 import { verifyV031 } from './v031-browser.js';
 import { verifyV032 } from './v032-browser.js';
 import { verifyWorkspace } from './workspace-browser.js';
+import { verifyModePanels } from './mode-panels-browser.js';
 import { verifyV0303 } from './v0303-browser.js';
 import { verifyV029 } from './v029-browser.js';
 import { verifyV028 } from './v028-browser.js';
@@ -412,6 +413,7 @@ try {
   await verifyV031(browser, base, out);
   await verifyV032(browser, base);
   await verifyWorkspace(browser, base);
+  await verifyModePanels(browser, base);
   await verifyV029(browser, base, out);
   await verifyV028(browser, base, out);
   await verifyV027(browser, base, out);

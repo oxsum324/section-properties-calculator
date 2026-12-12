@@ -180,7 +180,7 @@ async function saveForm() {
   const generation = editGeneration, target = recordId, values = formValues(), beforeFloor = currentRecord().floor;
   formSaving = (async () => {
     let correctionEntry = null;
-    const office = document.body.dataset.workspaceMode === 'office' || window.innerWidth >= 1180 && preference.get('workspace-mode') !== 'field';
+    const office = officeLayout() || window.innerWidth >= 1180 && preference.get('workspace-mode') !== 'field';
     if (project.fieldHandoff?.records?.[target] && office) {
       const beforeSig = recordFactSignature(currentRecord());
       const afterSig = recordFactSignature({ ...currentRecord(), ...values });
@@ -209,7 +209,22 @@ async function saveForm() {
   await formSaving;
 }
 const selectedConditions = () => [...$('#condition').querySelectorAll('input:checked')].map(el => el.value);
+const officeLayout = () => document.body.dataset.workspaceMode === 'office';
 let workflowRecord = '';
+// Set defaults only on entering a record or switching modes. Saving and typing
+// must leave the user's disclosure choices and active input alone.
+function resetRecordPanels(office) {
+  const field = document.body.dataset.workspaceMode === 'field';
+  for (const id of ['placeShortcuts', 'mediaReview']) $('#' + id).open = !field;
+  for (const id of ['recordFollowup', 'recordAdvanced', 'materialOptions', 'crackExtras']) $('#' + id).open = office;
+  if (recording) $('#recordAdvanced').open = true;
+  $('#moreConditions').open = office && !!$('#conditionGroups input:checked');
+  $('#visibilityOptions').open = office || $('#visibility').value !== 'visible';
+  $('#crackSizeFields').open = office || $('#measurement').dataset.optional !== 'true';
+  for (const detail of $('#conditionCards').querySelectorAll('details')) detail.open = office;
+  for (const detail of document.querySelectorAll('#recordLocation > details, #recordDetail > details')) detail.open = office;
+  setPhotosExpanded(office);
+}
 function initConditionWorkflow() {
   const keys = [...new Set(['crack', 'tile', ...Object.keys(CONDITIONS).filter(k => k && !['tileBroken', 'tileBulge'].includes(k))])];
   $('#conditionCards').innerHTML = keys.map(key => `<details id="conditionCard-${key}" class="condition-card" data-condition-card="${key}" hidden><summary><strong>${key === 'tile' ? '磁磚損害' : esc(CONDITIONS[key])}</strong><span data-condition-status></span></summary><div class="condition-card-body"></div></details>`).join('');
@@ -241,16 +256,16 @@ function syncConditionWorkflow(arrange = false) {
   if (!currentRecord() || !$('#conditionCards').children.length) return;
   const selected = selectedConditions(), tileCrack = selected.includes('crack') && $('#surface').value === 'tile';
   const active = [...new Set(selected.map(key => key === 'crack' && tileCrack || ['tileBroken', 'tileBulge'].includes(key) ? 'tile' : key))];
-  const isNewRecord = workflowRecord !== recordId;
-  if (isNewRecord) {
-    workflowRecord = recordId; $('#conditionPicker').open = !selected.length; $('#materialOptions').open = false;
-    $('#visibilityOptions').open = $('#visibility').value !== 'visible'; $('#crackExtras').open = false;
-    for (const detail of $('#conditionCards').querySelectorAll('details')) detail.open = false;
+  const office = officeLayout();
+  if (workflowRecord !== recordId) {
+    workflowRecord = recordId;
+    resetRecordPanels(office);
+    $('#conditionPicker').open = office || !selected.length;
     arrange = true;
   }
   $('#conditionPickerSummary').textContent = selected.length ? `調整現況 · 已選 ${selected.length} 項` : '選擇現況（可複選）';
   $('#fillConditionDetails').disabled = !selected.length;
-  $('#conditionCards').hidden = $('#conditionPicker').open || !selected.length;
+  $('#conditionCards').hidden = !selected.length || (!office && $('#conditionPicker').open);
   $('#materialSummary').textContent = `材質：${$('#surface').selectedOptions[0]?.textContent || '未指定'} · 磁磚快填`;
   let values, issues = [];
   try { values = { ...currentRecord(), ...formValues() }; issues = recordIssues(values); } catch { /* Keep incomplete numeric input editable. */ }
@@ -271,7 +286,7 @@ function syncConditionWorkflow(arrange = false) {
   // Arrange only on entering a record or explicitly finishing selection, never while typing.
   if (arrange) {
     ordered.sort((a, b) => Number(b.pending > 0) - Number(a.pending > 0) || active.indexOf(a.card.dataset.conditionCard) - active.indexOf(b.card.dataset.conditionCard));
-    for (const item of ordered) { $('#conditionCards').append(item.card); item.card.open = false; }
+    for (const item of ordered) { $('#conditionCards').append(item.card); item.card.open = office; }
     const firstPending = ordered.find(item => item.pending); if (firstPending) firstPending.card.open = true;
   }
   // Tile quantities share one card; optional dimensions remain available there.
@@ -312,7 +327,7 @@ function conditionState() {
   const summaries = [];
   if ($('#resident').value.trim()) summaries.push('有住戶陳述');
   if (currentRecord()?.audioIds.length) summaries.push(`錄音 ${currentRecord().audioIds.length} 段`);
-  $('#recordAdvancedSummary').textContent = summaries.length ? '・' + summaries.join('・') : '陳述、錄音與日期';
+  $('#recordAdvancedSummary').textContent = summaries.join(' · ');
   syncConditionWorkflow();
 }
 function measurementState() {
@@ -325,7 +340,7 @@ function measurementState() {
   $('#crackExtras').hidden = individual;
   $('#crackSizeFields').hidden = individual;
   const optionalKey = String(optional);
-  if ($('#measurement').dataset.optional !== optionalKey) { $('#measurement').dataset.optional = optionalKey; $('#crackSizeFields').open = !optional; }
+  if ($('#measurement').dataset.optional !== optionalKey) { $('#measurement').dataset.optional = optionalKey; $('#crackSizeFields').open = officeLayout() || !optional; }
   if (!optional) $('#crackSizeFields').open = true;
   const pattern = $('#crackPattern').value, layer = $('#crackLayer input:checked')?.value || 'unknown';
   $('#crackExtraSummary').textContent = [pattern ? CRACK_PATTERNS[pattern] : '', layer !== 'unknown' ? CRACK_LAYERS[layer] : ''].filter(Boolean).join(' · ');
@@ -369,6 +384,7 @@ async function projectOptions() {
 async function selectProject(projectId) {
   requireNoRecording(); revokeURLs(); project = projectId ? await getProject(projectId) : null; dirty = false; conflictDraft = null;
   if (project?.records.some(r => !r.fieldNumber || r.floor.trim() && r.space.trim() && !r.roomId)) project = await saveProject(syncRooms(clone(project)), project.revision);
+  workflowRecord = '';
   $('#reviewSearch').value = ''; $('#reviewFilter').value = ''; reviewPage = 0;
   unitId = project?.units[0]?.id || ''; recordId = project?.records.find(r => r.unitId === unitId)?.id || ''; activeView = 'work'; await render();
 }
@@ -385,6 +401,9 @@ function renderRecordList() {
       <small>${esc(r.floor || '未填樓層')} · ${r.photos.filter(p => !p.excluded).length} 張照片${issues.length ? ` · <span class="record-issue-badge">待補 ${issues.length}</span>` : ''}</small>
     </button>`;
   }).join('');
+  const selectedIndex = entries.findIndex(({ record }) => record.id === recordId);
+  $('#officePrev').disabled = selectedIndex <= 0;
+  $('#officeNext').disabled = selectedIndex < 0 || selectedIndex === entries.length - 1;
   renderRecordIssues(entries);
   if (activeView === 'work') requestAnimationFrame(revealCurrentRecord);
   $('#unitTools').hidden = !unitId;
@@ -440,6 +459,9 @@ function renderRecordIssues(entries) {
   $('#recordIssues').innerHTML = issues.length ? `<strong>本位置待補 ${issues.length} 項</strong><div class="choice-chips">${issues.map(text => `<button type="button" class="followup-link" data-fix-record="${esc(r.id)}" data-fix-issue="${esc(text)}">${esc(text)} →</button>`).join('')}</div>` : '<p>本位置未列出必要欄位待補。</p>';
   $('#otherRecordIssues').innerHTML = others.length ? `<strong>本戶其他位置：${others.length} 筆待補</strong>${others.slice(0, 3).map(({ record, issues }) => `<button type="button" class="followup-record" data-fix-record="${esc(record.id)}" data-fix-issue="${esc(issues[0])}"><strong>${esc(recordNumber(record))} · ${esc([record.floor, record.space, record.location].filter(Boolean).join(' · '))}</strong><span>${esc(issues.slice(0, 3).join('、'))}${issues.length > 3 ? `，另 ${issues.length - 3} 項` : ''} →</span></button>`).join('')}` : '';
   $('#recordFollowup').hidden = !issues.length && !others.length;
+  const shortcut = $('#officeShortcuts [data-section="#recordFollowup"]');
+  shortcut.hidden = $('#recordFollowup').hidden;
+  shortcut.textContent = issues.length ? '待補 ' + issues.length : '本戶待補';
   $('#showRecordFollowup').textContent = issues.length || others.length ? `${issues.length ? `本位置待補 ${issues.length} 項` : '本位置未列待補'}${others.length ? ` · 本戶另 ${others.length} 筆待補` : ''} ↓` : '未列出必要欄位待補';
   $('#showRecordFollowup').classList.toggle('has-issues', !!(issues.length || others.length));
 }
@@ -500,14 +522,18 @@ async function managePhotos() {
     box.parentElement.querySelector('.photo-placeholder').replaceWith(image);
   }
 }
+function setPhotosExpanded(expanded) {
+  const count = currentRecord().photos.length;
+  $('#photoGrid').classList.toggle('expanded', expanded);
+  $('#togglePhotos').hidden = count <= 3;
+  $('#togglePhotos').setAttribute('aria-expanded', String(expanded));
+  $('#togglePhotos').textContent = expanded ? '收合照片' : '查看全部 ' + count + ' 張照片';
+}
 async function renderMedia() {
   const token = ++renderToken, r = currentRecord();
   if (!r) return;
   $('#managePhotos').disabled = !r.photos.length;
-  if ($('#photoGrid').dataset.record !== r.id) { $('#photoGrid').dataset.record = r.id; $('#photoGrid').classList.remove('expanded'); }
-  const expanded = $('#photoGrid').classList.contains('expanded');
-  $('#togglePhotos').hidden = r.photos.length <= 3; $('#togglePhotos').setAttribute('aria-expanded', String(expanded));
-  $('#togglePhotos').textContent = expanded ? '收合照片' : `查看全部 ${r.photos.length} 張照片`;
+  setPhotosExpanded($('#photoGrid').classList.contains('expanded'));
   $('#photoGrid').innerHTML = r.photos.length ? r.photos.map((p, i) => `<button type="button" class="photo-card" data-photo="${esc(p.mediaId)}" aria-label="照片 ${i + 1} 圈註"><span class="photo-placeholder">讀取照片…</span>${p.marks.length ? '<span class="mark-badge">已圈註</span>' : ''}<span class="photo-label"><span>${i + 1} · ${esc(p.excluded ? '不採用' : ROLES[p.role])}</span><span>編輯 ↗</span></span></button>`).join('') : '<div class="photo-empty">先拍一張位置全景，再加入近照或量尺照。</div>';
   $('#audioList').replaceChildren();
   await renderLocationCard($('#recordLocation'), r); if (token !== renderToken) return;
@@ -528,8 +554,6 @@ async function renderMedia() {
 async function renderEditor() {
   renderToken++;
   const r = currentRecord(); $('#recordEditor').hidden = !r; $('#recordEmpty').hidden = !!r; renderContext(); if (!r) return;
-  if ($('#recordFollowup').dataset.record !== r.id) { $('#recordFollowup').open = false; $('#recordFollowup').dataset.record = r.id; }
-  if ($('#recordAdvanced').dataset.record !== r.id) { $('#recordAdvanced').open = false; $('#recordAdvanced').dataset.record = r.id; }
   $('#recordCode').textContent = recordNumber(r); $('#recordTime').textContent = new Date(r.updatedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
   $('#recordVisit').innerHTML = '<option value="">未指定／原案紀錄</option>' + (project.visits || []).map(v => `<option value="${esc(v.id)}">${esc(v.name)} · ${v.start}${v.end !== v.start ? '～' + v.end : ''}</option>`).join('');
   $('#recordVisit').value = r.visitId || ''; $('#observedOn').value = r.observedOn || ''; $('#recordDateSummary').textContent = recordDateInfo(project, r).label;
@@ -538,7 +562,6 @@ async function renderEditor() {
   for (const el of $('#condition').querySelectorAll('input')) el.checked = recordConditions(r).includes(el.value);
   // Recognize legacy tile quantities without rewriting old saved records on load.
   if (isTile(r) && !recordConditions(r).includes('normal')) for (const [key, kind] of [['tileBroken', 'broken'], ['tileBulge', 'bulge']]) if (r.tiles?.[kind]) $('#condition input[value="' + key + '"]').checked = true;
-  $('#moreConditions').open = false; $('#areaMeasurements').open = false;
   for (const el of $('#crackLayer').querySelectorAll('input')) el.checked = el.value === (r.crackLayer || 'unknown');
   for (const el of $('#leakForms').querySelectorAll('input')) el.checked = r.leakForms?.includes(el.value) || false;
   for (const key of Object.keys(AREA_CONDITIONS)) { $('#area-' + key).value = r.areas?.[key]?.value ?? ''; $('#area-method-' + key).value = r.areas?.[key]?.method || 'measured'; }
@@ -845,6 +868,7 @@ async function addPhotos(files, context) {
   return added;
 }
 async function renderLocationCard(stage, r, onEdit = () => action(() => planEntry()), photo = null) {
+  const expanded = mediaPanelOpen(stage, r);
   const position = photo ? photoPlacement(r, photo) : r.placement;
   const plan = project.plans.find(p => p.id === position?.planId);
   stage.innerHTML = `<strong>${esc(recordNumber(r))} · ${esc(r.floor || '未填樓層')} · 位置核對</strong><p class="micro">${plan ? esc(plan.title) + ' · 圓點是拍攝點，箭頭是拍攝方向。' : '尚未定位。可引用本戶同樓層的共用圖面。'}</p>${plan ? '<div class="location-thumbnail"></div>' : ''}<button type="button" class="secondary location-edit">${plan ? '核對／調整位置' : '引用圖面並定位'}</button><p class="micro">照片預設沿用本筆拍攝位置；遠近照片可各自調整機位，不需重建狀況紀錄。</p>`;
@@ -858,7 +882,7 @@ async function renderLocationCard(stage, r, onEdit = () => action(() => planEntr
     title.textContent = `照片定位 ${r.photos.filter(p => photoPlacement(r, p)).length} / ${r.photos.length}`;
     more.innerHTML = `<summary>${plan ? esc(plan.title) : '共用位置未設定'} · 查看圖面</summary>`;
     for (const node of [...stage.children]) if (node !== title && node !== edit) more.append(node);
-    stage.append(more);
+    more.open = expanded; stage.append(more);
   }
 }
 function assertPlanContext(context) {
@@ -911,12 +935,22 @@ async function standardFloorDialog(context, preferred = '') {
   await refresh();
 }
 function fieldDetailStatus(r) { return r.detail ? (r.detail.kind === 'text' ? detailLabel(r.detail) : `已保存細圖 · ${r.detail.marks.length} 筆標記`) : '尚未建立細部示意圖'; }
+function mediaPanelOpen(stage, r) {
+  const previous = stage.dataset.record === r.id ? stage.querySelector(':scope > details') : null;
+  stage.dataset.record = r.id;
+  return previous ? previous.open : officeLayout();
+}
 function renderFieldDetailCard(stage, r) {
+  const expanded = mediaPanelOpen(stage, r);
+  const status = [];
+  if (r.photos.length) status.push('已定位 ' + r.photos.filter(p => photoPlacement(r, p)).length + '/' + r.photos.length);
+  if (r.detail) status.push('已有細圖');
+  $('#mediaSummary').textContent = status.join(' · ');
   stage.innerHTML = `<strong>本筆細部示意圖</strong><p class="micro">${esc(fieldDetailStatus(r))}。本筆遠拍、近拍共用，附件同步引用。</p>${detailContextHTML(r, esc)}<div class="choice-chips"><button type="button" class="primary" data-field-detail="${esc(r.id)}">${r.detail ? '查看／補畫細圖' : '＋ 畫細部示意圖'}</button>${r.photos.length ? `<button type="button" class="secondary" data-latest-photo="${esc(r.photos.at(-1).mediaId)}">最近照片：核對方向 → 細圖</button>` : ''}</div>`;
   stage.querySelector('[data-field-detail]').onclick = () => action(() => editRecordDetail(r.id));
   const latest = stage.querySelector('[data-latest-photo]'); if(latest) latest.onclick = () => action(() => planEntry(false, latest.dataset.latestPhoto));
   const context = stage.querySelector('.detail-comparison');
-  if (context) { const more = document.createElement('details'); more.innerHTML = `<summary>核對細圖與現況${context.querySelectorAll('.detail-reminder').length ? '・有待核對項目' : ''}</summary>`; context.before(more); more.append(context); }
+  if (context) { const more = document.createElement('details'); more.innerHTML = `<summary>核對細圖與現況${context.querySelectorAll('.detail-reminder').length ? '・有待核對項目' : ''}</summary>`; more.open = expanded; context.before(more); more.append(context); }
 }
 async function editRecordDetail(rid, origin = 'field', photoId = '') {
   requireNoRecording(); const r = project.records.find(r => r.id === rid); assert(r, '找不到原位置紀錄');
@@ -1256,6 +1290,9 @@ $('#recordFollowup').onclick = event => {
   });
 };
 $('#addRecord').onclick = $('#nextRecord').onclick = () => action(addRecord);
+// Follow the visible unit list through its existing save/recording guard. Never create a blank record here.
+$('#officePrev').onclick = () => $('#recordList .active')?.previousElementSibling?.click();
+$('#officeNext').onclick = () => $('#recordList .active')?.nextElementSibling?.click();
 $('#saveRecord').onclick = () => action(async () => toast('目前紀錄已保存'));
 $('#recordList').onclick = e => { const b = e.target.closest('[data-record]'); if (b) action(async () => { requireNoRecording(); recordId = b.dataset.record; renderRecordList(); await renderEditor(); focusFieldSection('#recordHeading'); }); };
 $('#takePhoto').onclick = () => action(cameraDialog); $('#pickPhotos').onclick = () => { try { capture('gallery'); } catch (e) { fail(e); } };
@@ -1299,7 +1336,7 @@ $('#exportScope').onchange = () => action(renderBackup);
 $('#visibilityChoices').onclick = e => { const b = e.target.closest('[data-visibility]'); if (b) { $('#visibility').value = b.dataset.visibility; changed(); } };
 $('#editRecordDate').onclick = () => { $('#recordAdvanced').open = true; $('#recordVisit').focus(); };
 $('#stopAudioVisible').onclick = () => action(stopAudio, '保存錄音');
-$('#togglePhotos').onclick = () => { const open = $('#photoGrid').classList.toggle('expanded'); $('#togglePhotos').setAttribute('aria-expanded', String(open)); $('#togglePhotos').textContent = open ? '收合照片' : `查看全部 ${currentRecord().photos.length} 張照片`; };
+$('#togglePhotos').onclick = () => setPhotosExpanded(!$('#photoGrid').classList.contains('expanded'));
 async function sealAndHandoff() {
   requireNoRecording();
   assert(project, '請先開啟或建立案件');
@@ -1356,11 +1393,39 @@ for (const selector of ['#tileCrackCount', '#tileBrokenCount', '#tileBulgeCount'
 }
 const applyFont = large => { document.body.classList.toggle('large-type', large); $('#fontSize').setAttribute('aria-pressed', String(large)); $('#fontSize').textContent = large ? '標準字' : '大字'; preference.set('large-type', String(large)); };
 applyFont(preference.get('large-type') === 'true'); $('#fontSize').onclick = () => applyFont(!document.body.classList.contains('large-type'));
+$('#officeShortcuts').onclick = event => {
+  const shortcut = event.target.closest('[data-section]');
+  if (!shortcut) return;
+  const selector = shortcut.dataset.section;
+  const target = $(selector);
+  if (target.tagName === 'DETAILS') target.open = true;
+  if (selector === '#photoGrid') $('#mediaReview').open = true;
+  if (selector === '#conditionPanel') $('#conditionPicker').open = true;
+  focusFieldSection(selector);
+};
 function applyWorkspaceMode(mode) {
   const normalized = mode === 'field' || mode === 'office' ? mode : 'auto';
   if (normalized === 'auto') delete document.body.dataset.workspaceMode;
   else document.body.dataset.workspaceMode = normalized;
   preference.set('workspace-mode', normalized);
+  const field = normalized === 'field', office = normalized === 'office';
+  $('#recordMode').textContent = field ? '外業採集 · ' : office ? '內業整編 · ' : '';
+  $('#officeShortcuts').hidden = $('#officePrev').hidden = $('#officeNext').hidden = !office;
+  $('#nextRecord').hidden = $('#footerCamera').hidden = office;
+  $('#caseSetup').open = !field;
+  for (const id of ['backupAdvanced', 'handoffHistory', 'reportAdvanced', 'reportLayout']) $('#' + id).open = office;
+  // Move the original controls, keeping the file inputs, handlers and form state.
+  (field ? $('.position-fields') : $('.record-body')).before($('.capture-row'));
+  if (field) {
+    $('.position-reference').after($('#placeShortcuts'));
+    $('#recordAdvanced').before($('#mediaReview'));
+  } else {
+    $('.position-reference').before($('#placeShortcuts'));
+    $('.record-media').append($('#mediaReview'));
+  }
+  workflowRecord = '';
+  if (currentRecord()) syncConditionWorkflow();
+  reports?.resetMode();
   $('#modeAutoBtn').setAttribute('aria-pressed', String(normalized === 'auto'));
   $('#modeFieldBtn').setAttribute('aria-pressed', String(normalized === 'field'));
   $('#modeOfficeBtn').setAttribute('aria-pressed', String(normalized === 'office'));
@@ -1369,7 +1434,9 @@ applyWorkspaceMode(preference.get('workspace-mode') || 'auto');
 for (const [button, mode] of [['#modeAutoBtn', 'auto'], ['#modeFieldBtn', 'field'], ['#modeOfficeBtn', 'office']]) {
   $(button).onclick = () => action(async () => {
     // Finish edits under the previous mode so sealed office changes still prompt for a reason.
+    if (mode === (document.body.dataset.workspaceMode || 'auto')) return;
     applyWorkspaceMode(mode);
+    if (activeView === 'report' && mode !== 'field' && project) await reports.render();
     if (mode === 'field' && activeView === 'report' && project) {
       await showView('work');
       window.scrollTo(0, 0);
