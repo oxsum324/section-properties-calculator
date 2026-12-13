@@ -219,6 +219,11 @@ const selectedConditions = () => [...$('#condition').querySelectorAll('input:che
 const officeLayout = () => document.body.dataset.workspaceMode === 'office';
 const fieldLayout = () => document.body.dataset.workspaceMode === 'field';
 function showFieldPanel(id = '') {
+  if (id === 'fieldPlace' && currentRecord()) {
+    $('#fieldPlaceHint').textContent = hasPlanMarks(currentRecord())
+      ? '此處修改本筆樓層會清除圖面定位。換樓續拍請點上方「樓層」。'
+      : '此處只修改本筆。換樓或換房續拍請用上方快選。';
+  }
   for (const button of $('#fieldShortcuts').children) {
     const panel = document.getElementById(button.getAttribute('aria-controls'));
     panel.hidden = panel.id !== id;
@@ -804,13 +809,14 @@ function unitDialog(editId = '') {
     });
   };
 }
-async function addRecord(space) {
+async function addRecord({ floor, space, focus = true } = {}) {
   requireNoRecording(); assert(unitId, '請先新增或選擇鑑定戶');
   if (fieldLayout()) $('#toast').hidden = true;
-  const previous = currentRecord(), r = newRecord(unitId, previous?.floor || currentUnit()?.floor || '', space ?? previous?.space ?? '');
+  const previous = currentRecord();
+  const r = newRecord(unitId, floor ?? (previous?.floor || currentUnit()?.floor || ''), space ?? previous?.space ?? '');
   const visit = organisation.visit; r.visitId = visit?.id || ''; r.observedOn = visit?.start === visit?.end ? visit?.start || '' : '';
   await commit(next => { next.records.push(r); markUnitOpen(next, r); }); recordId = r.id; await render();
-  focusFieldSection('#recordHeading');
+  if (focus) focusFieldSection('#recordHeading');
 }
 // Quick choices come from the case type and the unit kind; free text stays allowed.
 function renderChips(r) {
@@ -840,15 +846,19 @@ function hasFieldWork(r) {
     Object.keys(r.areas || {}).length || Object.values(r.tiles || {}).some(v => v || v === 0) ||
     r.editLog?.length || project.fieldHandoff?.records?.[r.id]);
 }
-function openPlacePicker(key, trigger) {
+function openPlacePicker(key, trigger, afterFloor = false) {
   const r = currentRecord();
   if (!fieldLayout() || !r || activeView !== 'work') return;
   const floor = key === 'floor', label = floor ? '樓層' : '空間';
   const selected = r[key].trim();
-  const nextRoom = !floor && !!selected && hasFieldWork(r);
-  const hint = floor ? '只更改本筆樓層，空間名稱會保留。'
-    : nextRoom ? '選其他空間會自動新增下一筆。<br>更正房名請用「位置細節」。'
-    : selected ? '本筆尚未填寫，選擇空間後可直接拍照。' : '選擇這一筆的空間。';
+  const startNext = selected ? hasFieldWork(r) : floor && hasPlanMarks(r);
+  let hint;
+  if (afterFloor) hint = '選房間後就能拍照，不會再新增一筆。';
+  else if (startNext) hint = floor
+    ? '換樓層會新增一筆，再選房間。<br>更正樓層請用「位置細節」。'
+    : '選其他空間會自動新增下一筆。<br>更正房名請用「位置細節」。';
+  else if (floor) hint = !selected && r.space.trim() ? '設定本筆樓層，保留已填的房名。' : '設定本筆樓層，接著選房間。';
+  else hint = selected ? '本筆尚未填寫，選擇空間後可直接拍照。' : '選擇這一筆的空間。';
   const used = new Set();
   // Recent choices belong to this unit. A room on another floor is not a shortcut here.
   for (let i = project.records.length - 1; i >= 0; i--) {
@@ -864,47 +874,40 @@ function openPlacePicker(key, trigger) {
   const group = (title, values) => values.length ? `<fieldset><legend>${title}</legend><div class="place-choices">${values.map(v =>
     `<button type="button" data-place-value="${esc(v)}" aria-pressed="${v === selected}">${esc(v)}</button>`).join('')}</div></fieldset>` : '';
   const scope = [currentUnit().code, recordNumber(r), floor ? r.space : r.floor].filter(Boolean).join(' · ');
-  openModal('切換' + label, `<p class="place-scope">${esc(scope)}</p>
+  openModal(afterFloor ? '選擇空間' : '切換' + label, `<p class="place-scope">${esc(scope)}</p>
     <p class="micro">${hint}</p>
     <form id="placePicker">
       ${group(floor ? '本戶最近用過' : r.floor.trim() ? '同層最近用過' : '尚未填樓層的空間', recent)}
       ${group(floor ? '案件樓層' : '常用空間', rest)}
       <div class="custom-place"><input id="customPlace" maxlength="100" required aria-label="自訂${label}" placeholder="輸入其他${label}" autocomplete="off" enterkeyhint="done">
-      <button type="submit" class="primary">${nextRoom ? '換房續拍' : '套用'}</button></div>
-    </form>`, () => requestAnimationFrame(() => {
-      if (!$('#modal').open && currentRecord()?.id === r.id) trigger.focus({ preventScroll: true });
-    }));
+      <button type="submit" class="primary">${floor ? '選樓層' : startNext ? '換房續拍' : '套用'}</button></div>
+    </form>`, () => {
+      if (afterFloor) focusFieldSection('#recordHeading');
+      else requestAnimationFrame(() => {
+        if (!$('#modal').open && currentRecord()?.id === r.id) trigger.focus({ preventScroll: true });
+      });
+    });
   $('#modal').dataset.mode = 'place';
   $('#modalBody').scrollTop = 0;
-  const apply = value => action(async () => {
-    assert(currentRecord()?.id === r.id && fieldLayout(), '位置已變更，請重新選擇');
-    if (nextRoom) {
-      await addRecord(value);
-      $('#fieldSaveState').textContent = '上一筆已存';
-    } else {
-      setPlaceValue(key, value);
-      await saveForm();
-    }
-    closeModal(true);
-  });
   const choose = value => {
     if (!value) { $('#customPlace').focus(); return; }
     if (value === selected) { closeModal(); return; }
-    if (!floor || !hasPlanMarks(r)) return apply(value);
-    const picker = $('#placePicker'), prior = document.activeElement, top = $('#modalBody').scrollTop;
-    picker.hidden = true;
-    picker.insertAdjacentHTML('afterend', `<div id="floorChange">
-      <p class="modal-note" id="floorWarning" role="alert">從 <bdi>${esc(selected)}</bdi> 改到 <bdi>${esc(value)}</bdi>，會清除這一筆在原樓層的圖面定位。照片與圈註會保留。</p>
-      <div class="modal-actions"><button id="cancelFloor" type="button" class="secondary">取消</button>
-      <button id="applyFloor" type="button" class="danger" aria-describedby="floorWarning">確定換樓層</button></div></div>`);
-    $('#cancelFloor').onclick = () => {
-      $('#floorChange').remove();
-      picker.hidden = false;
-      $('#modalBody').scrollTop = top;
-      if (picker.contains(prior)) prior.focus({ preventScroll: true });
-    };
-    $('#applyFloor').onclick = () => apply(value);
-    $('#cancelFloor').focus();
+    action(async () => {
+      assert(currentRecord()?.id === r.id && fieldLayout(), '位置已變更，請重新選擇');
+      if (startNext) {
+        // Create the new entry with its final floor in one save. Never move the source plan pins.
+        await addRecord(floor ? { floor: value, space: '', focus: false } : { space: value });
+        $('#fieldSaveState').textContent = '上一筆已存';
+      } else {
+        setPlaceValue(key, value);
+        if (floor && selected) setPlaceValue('space', '');
+        await saveForm();
+      }
+      // A blank room belongs to this entry, even if the picker is dismissed and reopened.
+      if (floor && !currentRecord().space.trim()) {
+        openPlacePicker('space', $('#quickSpace'), true);
+      } else closeModal(true);
+    });
   };
   $('#placePicker').onclick = event => {
     const button = event.target.closest('[data-place-value]');
