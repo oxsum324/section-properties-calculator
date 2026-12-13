@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "public-release-decision-anchor",
   "active": true,
-  "runId": "20261212-221429",
-  "receiptId": "PRD-92BD2F4665ACFB843E443AD7",
-  "receiptSha256": "873a9289e2b19e0596d14929191f43fd66b2d733f9d43312353d2c32596ffdda"
+  "runId": "20261213-102208",
+  "receiptId": "PRD-16FEA7FA0F820210C18386B9",
+  "receiptSha256": "547d5affb9dde714778b48f25f9ed6a6197e0c312baacf1aa2765cfbf5959158"
 }
