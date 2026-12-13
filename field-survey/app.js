@@ -178,6 +178,7 @@ async function saveForm() {
   if (formSaving) { await formSaving; if (dirty) return saveForm(); return; }
   if (!dirty || !currentRecord() || $('#recordEditor').hidden) return;
   const generation = editGeneration, target = recordId, values = formValues(), beforeFloor = currentRecord().floor;
+  const checkPlan = !fieldLayout() || hasPlanMarks(currentRecord());
   formSaving = (async () => {
     let correctionEntry = null;
     const office = officeLayout() || window.innerWidth >= 1180 && preference.get('workspace-mode') !== 'field';
@@ -204,7 +205,13 @@ async function saveForm() {
     if (generation === editGeneration) dirty = false;
     $('#saveStatus').textContent = dirty ? '尚未保存新變更' : '已保存於本機';
     renderRecordList(); renderFieldDetailCard($('#recordDetail'), currentRecord()); $('#recordDateSummary').textContent = recordDateInfo(project, currentRecord()).label;
-    if (beforeFloor !== values.floor && currentRecord()?.id === target) { $('#recordTime').classList.add('floor-notice'); $('#recordTime').textContent = '樓層變更後請核對位置圖'; await renderLocationCard($('#recordLocation'), currentRecord()); }
+    if (beforeFloor !== values.floor && currentRecord()?.id === target) {
+      if (checkPlan) {
+        $('#recordTime').classList.add('floor-notice');
+        $('#recordTime').textContent = '樓層變更後請核對位置圖';
+      }
+      await renderLocationCard($('#recordLocation'), currentRecord());
+    }
   })().finally(() => { formSaving = null; });
   await formSaving;
 }
@@ -232,8 +239,7 @@ function backToCapture() {
   focusFieldSection('#recordHeading');
 }
 function updateFieldHints(selected, limited) {
-  const place = [$('#floor').value, $('#space').value, $('#location').value].filter(Boolean).join(' ');
-  $('#placeHint').textContent = place || '樓層、空間';
+  $('#placeHint').textContent = $('#location').value.trim() || '參照物';
   $('#measureHint').textContent = selected.length ? selected.map(key => CONDITIONS[key]).join('、') : '依現況填寫';
   $('#noteHint').textContent = $('#notes').value.trim().slice(0, 40) || (limited ? '待補原因' : '觀察範圍');
   const extra = $('#conditionGroups').querySelectorAll('input:checked');
@@ -401,7 +407,11 @@ function changed(event) {
   }
   if (target?.name === 'conditions' && (target.value === 'normal' && target.checked || target.value === 'crack' && !target.checked)) $('#tileCrack').checked = false;
   if (target?.name === 'conditions' && target.value === 'normal' && target.checked) $('#tileBroken').checked = $('#tileBulge').checked = false;
-  if (target?.id === 'floor' || target?.id === 'space') for (const b of $(target.id === 'floor' ? '#floorChips' : '#spaceChips').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset[target.id] === target.value));
+  if (target?.id === 'floor' || target?.id === 'space') {
+    const chips = $(target.id === 'floor' ? '#floorChips' : '#spaceChips');
+    for (const b of chips.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset[target.id] === target.value));
+    if (fieldLayout()) updatePlaceLabels($('#floor').value, $('#space').value);
+  }
   if (!currentRecord()) return; dirty = true; editGeneration++; $('#saveStatus').textContent = '尚未保存'; clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveForm().catch(fail); }, 500);
   conditionState();
   measurementState();
@@ -429,7 +439,7 @@ function renderRecordList() {
     const active = r.id === recordId;
     return `<button class="record-item ${active ? 'active' : ''}" aria-current="${active}" data-record="${esc(r.id)}">
       <strong>${esc(recordNumber(r))} · ${esc(r.space || '未填空間')}</strong>
-      <small>${esc(r.floor || '未填樓層')} · ${r.photos.filter(p => !p.excluded).length} 張照片${issues.length ? ` · <span class="record-issue-badge">待補 ${issues.length}</span>` : ''}</small>
+      <small><span class="record-floor">${esc(r.floor || '未填樓層')}</span> · ${r.photos.filter(p => !p.excluded).length} 張照片${issues.length ? ` · <span class="record-issue-badge">待補 ${issues.length}</span>` : ''}</small>
     </button>`;
   }).join('');
   const selectedIndex = entries.findIndex(({ record }) => record.id === recordId);
@@ -467,16 +477,27 @@ function revealCurrentRecord() {
   if (rect.left < bounds.left || rect.right > bounds.right) list.scrollLeft += rect.left - bounds.left - 3;
   if (rect.top < bounds.top || rect.bottom > bounds.bottom) list.scrollTop += rect.top - bounds.top - 3;
 }
+function updatePlaceLabels(floor, space) {
+  $('#quickFloor strong').textContent = floor.trim() || '選樓層';
+  $('#quickSpace strong').textContent = space.trim() || '選空間';
+}
 function renderContext() {
   if (!project) return;
   const visitOption = $('#visitSelect').value ? $('#visitSelect').selectedOptions[0] : null;
   $('#contextVisit').textContent = visitOption ? visitOption.textContent.split(' · ')[0] : '尚未指定批次';
   const u = currentUnit(); $('#contextUnit').textContent = u ? u.code : '尚無戶別';
   const r = activeView === 'work' ? currentRecord() : null; $('#contextRecord').hidden = !r;
+  const quick = fieldLayout() && !!r;
+  $('#contextCrumbs').classList.toggle('place-switching', quick);
+  $('#quickFloor').hidden = $('#quickSpace').hidden = !quick;
   if (r) {
     const label = `${recordNumber(r)} · ${[r.floor, r.space].filter(x => x.trim()).join(' ') || '樓層／空間未填'}`;
-    $('#contextRecord').textContent = label;
-    $('#contextRecord').setAttribute('aria-label', label + '，回到位置清單');
+    if (quick) {
+      $('#contextRecord').innerHTML = `<small>${esc(u.code)}</small><strong>${esc(recordNumber(r))}</strong>`;
+      if (dirty) updatePlaceLabels($('#floor').value, $('#space').value);
+      else updatePlaceLabels(r.floor, r.space);
+    } else $('#contextRecord').textContent = label;
+    $('#contextRecord').setAttribute('aria-label', (quick ? u.code + '，' : '') + label + '，回到位置清單');
   }
   const residences = project.units.filter(x => (x.kind || 'residence') === 'residence').length;
   $('#caseUnitSummary').textContent = project.units.length ? `已建 ${project.units.length} 戶：住戶 ${residences}、公設 ${project.units.length - residences}。` : '尚無戶別。';
@@ -785,6 +806,7 @@ function unitDialog(editId = '') {
 }
 async function addRecord() {
   requireNoRecording(); assert(unitId, '請先新增或選擇鑑定戶');
+  if (fieldLayout()) $('#toast').hidden = true;
   const previous = currentRecord(), r = newRecord(unitId, previous?.floor || currentUnit()?.floor || '', previous?.space || '');
   const visit = organisation.visit; r.visitId = visit?.id || ''; r.observedOn = visit?.start === visit?.end ? visit?.start || '' : '';
   await commit(next => { next.records.push(r); markUnitOpen(next, r); }); recordId = r.id; await render();
@@ -796,6 +818,64 @@ function renderChips(r) {
   const chip = (attr, value, pressed) => `<button type="button" data-${attr}="${esc(value)}" aria-pressed="${pressed}">${esc(value)}</button>`;
   $('#floorChips').innerHTML = floorOptions(project).map(f => chip('floor', f, f === r.floor)).join('');
   $('#spaceChips').innerHTML = spaces.main.map(s => chip('space', s, s === r.space)).join('') + '<span class="chip-divider" aria-hidden="true"></span>' + spaces.exterior.map(s => chip('space', s, s === r.space)).join('');
+}
+function setPlaceValue(key, value) {
+  const input = $('#' + key);
+  if (input.value === value) return;
+  input.value = value;
+  changed({ target: input });
+}
+function hasPlanMarks(r) {
+  return r.placement || r.observationPin || r.photos.some(p => p.placement);
+}
+function openPlacePicker(key, trigger) {
+  const r = currentRecord();
+  if (!fieldLayout() || !r || activeView !== 'work') return;
+  const floor = key === 'floor', label = floor ? '樓層' : '空間';
+  const selected = r[key].trim();
+  const used = new Set();
+  // Recent choices belong to this unit. A room on another floor is not a shortcut here.
+  for (let i = project.records.length - 1; i >= 0; i--) {
+    const item = project.records[i];
+    if (item.unitId !== r.unitId || (!floor && item.floor.trim() !== r.floor.trim())) continue;
+    const value = item[key].trim();
+    if (value) used.add(value);
+  }
+  const spaces = spaceOptions(project, currentUnit());
+  const options = floor ? floorOptions(project) : [...spaces.main, ...spaces.exterior];
+  const recent = [...used].slice(0, 6);
+  const rest = [...new Set([...options, ...used])].filter(v => !recent.includes(v));
+  const group = (title, values) => values.length ? `<fieldset><legend>${title}</legend><div class="place-choices">${values.map(v =>
+    `<button type="button" data-place-value="${esc(v)}" aria-pressed="${v === selected}">${esc(v)}</button>`).join('')}</div></fieldset>` : '';
+  const scope = [currentUnit().code, recordNumber(r), floor ? r.space : r.floor].filter(Boolean).join(' · ');
+  openModal('切換' + label, `<p class="place-scope">${esc(scope)}</p>
+    ${r.photos.length ? '<p class="micro">只改這一筆。換房續拍，請先新增下一筆。</p>' : ''}
+    <form id="placePicker">
+      ${group(floor ? '本戶最近用過' : r.floor.trim() ? '同層最近用過' : '尚未填樓層的空間', recent)}
+      ${group(floor ? '案件樓層' : '常用空間', rest)}
+      <div class="custom-place"><input id="customPlace" maxlength="100" required aria-label="自訂${label}" placeholder="輸入其他${label}" autocomplete="off" enterkeyhint="done">
+      <button type="submit" class="primary">套用</button></div>
+    </form>`, () => requestAnimationFrame(() => {
+      if (!$('#modal').open && currentRecord()?.id === r.id) trigger.focus({ preventScroll: true });
+    }));
+  $('#modal').dataset.mode = 'place';
+  $('#modalBody').scrollTop = 0;
+  const choose = value => {
+    if (!value) { $('#customPlace').focus(); return; }
+    if (value === selected) { closeModal(); return; }
+    if (floor && hasPlanMarks(r) && !confirm('更換這一筆的樓層會清除原樓層的圖面定位，照片與圈註仍會保留。確定更換？')) return;
+    action(async () => {
+      assert(currentRecord()?.id === r.id && fieldLayout(), '位置已變更，請重新選擇');
+      setPlaceValue(key, value);
+      await saveForm();
+      closeModal(true);
+    });
+  };
+  $('#placePicker').onclick = event => {
+    const button = event.target.closest('[data-place-value]');
+    if (button) choose(button.dataset.placeValue);
+  };
+  $('#placePicker').onsubmit = event => { event.preventDefault(); choose($('#customPlace').value.trim()); };
 }
 async function addAddressRecord() {
   requireNoRecording(); assert(unitId, '請先新增或選擇鑑定戶');
@@ -911,7 +991,12 @@ async function addPhotos(files, context) {
       await commit(next => { next.media.push(metadata); const r = next.records.find(x => x.id === context.recordId); r.photos.push({ mediaId: metadata.id, role: r.photos.length ? 'close' : 'overview', caption: '', marks: [], excluded: false, excludedReason: '', capturedOn: capture.on, captureSource: capture.source, stamp: defaultStamp(capture.on, capture.source), stampHidden: false }); applyPhotoDate(next, r, capture.on); markUnitOpen(next, r); }, [asset]); saved++; added.push(metadata.id);
     } catch (e) { if (e.name === 'RevisionConflictError') { e.message = `${file.name} 尚未保存；已暫留原檔供另存副本，其餘照片請在副本重新加入。${e.message}`; throw e; } errors.push(`${file.name}：${e.message || '儲存失敗'}`); }
   }
-  await render(); if (saved) toast(`${saved} 張原始照片已保存於本機`);
+  await render();
+  if (saved) {
+    // Do not cover the two pinned place controls with the photo confirmation.
+    if (fieldLayout() && activeView === 'work') $('#fieldSaveState').textContent = `已存 ${saved} 張原圖`;
+    else toast(`${saved} 張原始照片已保存於本機`);
+  }
   if (errors.length) throw new Error(`已保存 ${saved} 張；其餘 ${errors.length} 張未新增：${errors.slice(0, 5).join('；')}`);
   return added;
 }
@@ -1354,7 +1439,10 @@ $('#bulkSignoffs').onclick = () => action(() => signoffs.selectMany());
 $('#visitSignoff').onclick = () => action(() => signoffs.open('', $('#visitSelect').value));
 $('#signoffSettingsButton').onclick = () => action(() => signoffs.settings());
 $('#addAddressRecord').onclick = () => action(addAddressRecord); $('#nextUnit').onclick = () => action(nextUnit); $('#editCase').onclick = () => action(caseSettingsDialog);
-for (const [container, key] of [['#floorChips', 'floor'], ['#spaceChips', 'space']]) $(container).onclick = e => { const b = e.target.closest('button'); if (!b) return; $('#' + key).value = b.dataset[key]; for (const x of $(container).querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b)); changed({ target: $('#' + key) }); };
+for (const [container, key, button] of [['#floorChips', 'floor', '#quickFloor'], ['#spaceChips', 'space', '#quickSpace']]) {
+  $(container).onclick = e => { const b = e.target.closest('button'); if (b) setPlaceValue(key, b.dataset[key]); };
+  $(button).onclick = () => action(() => openPlacePicker(key, $(button)));
+}
 $('#showPlan').onclick = () => action(() => planEntry(false)); $('#quickSketch').onclick = () => action(() => planEntry(true)); $('#planInput').onchange = e => { const file = e.target.files[0], context = pendingPlan; e.target.value = ''; if (file) action(() => addPlan(file, context)); };
 $('#recordAudio').onclick = () => action(audioToggle, '準備錄音');
 $('#bottomNav').onclick = e => { const b = e.target.closest('[data-view]'); if (b && project) action(async () => { requireNoRecording(); await showView(b.dataset.view); window.scrollTo(0, 0); }); };
@@ -1514,6 +1602,7 @@ function applyWorkspaceMode(mode) {
   }
   workflowRecord = '';
   if (currentRecord()) syncConditionWorkflow();
+  renderContext();
   reports?.resetMode();
   $('#modeAutoBtn').setAttribute('aria-pressed', String(normalized === 'auto'));
   $('#modeFieldBtn').setAttribute('aria-pressed', String(normalized === 'field'));

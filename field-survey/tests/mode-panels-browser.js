@@ -14,7 +14,7 @@ export async function verifyModePanels(browser, base) {
   const checkCapture = async () => {
     // Read the screen as it stands, without Playwright scrolling any control into view.
     const result = await page.evaluate(() => {
-      const controls = document.querySelectorAll('#takePhoto, #component label, #commonConditions label, #moreSummary, #normalCondition label, #fieldShortcuts button, #nextRecord');
+      const controls = document.querySelectorAll('#quickFloor, #quickSpace, #takePhoto, #component label, #commonConditions label, #moreSummary, #normalCondition label, #fieldShortcuts button, #nextRecord');
       const blocked = [];
       for (const el of controls) {
         const b = el.getBoundingClientRect();
@@ -26,11 +26,18 @@ export async function verifyModePanels(browser, base) {
       return { blocked, count: controls.length, top: document.querySelector('#commonConditions').getBoundingClientRect().top,
         screen: [innerWidth, innerHeight], large: document.body.classList.contains('large-type') };
     });
-    assert.equal(result.count, 21);
+    assert.equal(result.count, 23);
     assert.deepEqual(result.blocked, [], JSON.stringify(result));
     return result.top;
   };
   const place = '[aria-controls=fieldPlace]', measure = '[aria-controls=fieldMeasure]', note = '[aria-controls=fieldNote]';
+  const switchPlace = async (key, value) => {
+    await click(key === 'floor' ? '#quickFloor' : '#quickSpace');
+    await page.locator('#placePicker').waitFor();
+    await click(`#placePicker [data-place-value="${value}"]`);
+    assert.equal(await page.locator('#' + key).inputValue(), value);
+    assert(await page.locator('#fieldPlace').isHidden());
+  };
   const back = async () => { await click('#fieldBack'); await ready(); };
   const checkWidth = async () => {
     const overflow = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
@@ -55,6 +62,13 @@ export async function verifyModePanels(browser, base) {
     for (const selector of ['#takePhoto', '#pickPhotos', '#showPlan', '#component', '#conditionPicker', place, measure, note]) assert(await page.locator(selector).isVisible(), selector);
     for (const selector of ['#floor', '#space', '#location', '#notes', '#fieldBack']) assert(await page.locator(selector).isHidden(), selector);
     const startY = await checkCapture();
+    assert.equal(await page.locator('#quickFloor strong').innerText(), '選樓層');
+    assert.equal(await page.locator('#quickSpace strong').innerText(), '選空間');
+    await switchPlace('floor', '2F');
+    await switchPlace('space', '主臥');
+    assert.equal(await checkCapture(), startY);
+    assert.equal(await page.locator('#quickFloor strong').innerText(), '2F');
+    assert.equal(await page.locator('#quickSpace strong').innerText(), '主臥');
     assert.equal(await page.locator('#component input').count(), 8);
     assert.equal(await page.locator('#fieldPlace #component').count(), 0);
     const component = value => page.locator('#component input[value="' + value + '"]');
@@ -66,6 +80,8 @@ export async function verifyModePanels(browser, base) {
     await back();
     assert.equal(await checkCapture(), startY);
     await click('#modeAutoBtn');
+    assert(await page.locator('#quickSpace').isHidden());
+    assert.match(await page.locator('#contextRecord').innerText(), /2F 主臥/);
     const normal = await height();
     assert(compact < normal * 0.82, JSON.stringify({ compact, normal }));
     await click(field);
@@ -78,6 +94,7 @@ export async function verifyModePanels(browser, base) {
     await click('#placeShortcuts > summary');
     await page.locator('#location').fill('靠陽台的窗角');
     await back();
+    assert.equal(await page.locator('#quickSpace strong').innerText(), '客廳');
     const captureTop = await page.evaluate(() => scrollY);
     for (const part of ['梁', '柱', '牆面']) await component(part).check();
     assert.equal(await page.locator('#component input:checked').count(), 3);
@@ -146,6 +163,7 @@ export async function verifyModePanels(browser, base) {
     assert.equal(saved.records[0].widthMode, 'range0103');
     assert.deepEqual(saved.records[0].conditions, ['crack', 'damp']);
     assert(await page.locator('#fieldTools').isHidden());
+    assert(await page.locator('#quickFloor').isHidden());
     for (const selector of ['#placeShortcuts', '#mediaReview', '#recordLocation > details', '#recordAdvanced', '#recordFollowup', '#visibilityOptions', '#materialOptions', '#conditionCard-crack', '#crackExtras']) assert.equal(await open(selector), true, selector);
     assert.equal(await page.locator('#photoGrid .photo-card:visible').count(), 4);
     assert(await page.locator('#widthPresets').isVisible());
@@ -227,6 +245,37 @@ export async function verifyModePanels(browser, base) {
     await click('#officeNext'); await ready();
     assert(await page.locator('#officeNext').isDisabled());
     assert.deepEqual(await project(), atTwo);
+    // Changing rooms must not move an existing photo or change the previous room.
+    await page.setViewportSize({width:320, height:568});
+    await click(field);
+    await click('#recordList button:last-child'); await ready();
+    const freshY = await checkCapture();
+    const custom = '書房 B & <窗側>';
+    await click('#quickSpace');
+    await page.locator('#customPlace').fill(custom);
+    await click('#placePicker button[type=submit]');
+    assert.equal(await page.locator('#quickSpace strong').innerText(), custom);
+    assert.equal(await checkCapture(), freshY);
+    assert(await page.locator('#fieldPlace').isHidden());
+    const roomTwo = await project();
+    assert.equal(roomTwo.records[1].space, custom);
+    assert.notEqual(roomTwo.records[1].roomId, roomTwo.records[0].roomId);
+    await click('#nextRecord'); await ready();
+    assert.equal(await page.locator('#quickSpace strong').innerText(), custom);
+    assert.equal((await project()).records[2].roomId, roomTwo.records[1].roomId);
+    await switchPlace('space', '客廳');
+    const roomThree = await project();
+    assert.equal(roomThree.records[2].roomId, roomTwo.records[0].roomId);
+    assert.deepEqual(roomThree.records.slice(0, 2), roomTwo.records);
+    await click('#quickSpace');
+    assert(await page.getByRole('button', { name: custom, exact: true }).isVisible());
+    await click('#closeModal');
+    assert.deepEqual(await project(), roomThree);
+    await switchPlace('floor', '3F');
+    await click('#quickSpace');
+    assert.equal(await page.getByRole('button', { name: custom, exact: true }).count(), 0);
+    await click('#closeModal');
+    assert.equal(await checkCapture(), freshY);
     await click('#modeAutoBtn');
     assert.equal(await open('#recordAdvanced'), false);
     assert(await page.locator('#recordLocation').isVisible());

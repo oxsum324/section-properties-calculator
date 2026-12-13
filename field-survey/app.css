@@ -875,3 +875,47 @@ body[data-workspace-mode=field].large-type #commonConditions{grid-template-colum
 @media(min-width:761px) and (max-width:1050px){
   body[data-workspace-mode=field] #commonConditions{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Use the existing context row so choosing a room never displaces capture controls. */
+#contextCrumbs.place-switching{display:grid;grid-template-columns:auto minmax(88px,140px) minmax(76px,100px) minmax(96px,180px);gap:6px}
+.place-switching #contextUnit,.place-switching #contextRecord::before,.place-switching #contextRecord::after{display:none}
+.place-switching :is(#contextRecord,#quickFloor,#quickSpace){
+  min-width:0;min-height:44px;padding:3px 22px 3px 9px;border:1px solid #b5d2c7;border-radius:9px;
+  position:relative;display:flex;flex-direction:column;justify-content:center;align-items:stretch;text-align:left;
+  line-height:1.15;background:#e4f0ea;color:var(--green)
+}
+.place-switching :is(#quickFloor,#quickSpace)::after,.place-switching #contextRecord strong::after{
+  content:"▾";position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--accent)
+}
+.place-switching #contextRecord strong::after{content:"▴"}
+.place-switching #contextRecord{background:#fff;border-color:var(--line)}
+.place-switching :is(small,strong){display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.place-switching small{font-size:12px;color:#49675f;font-weight:550}
+.place-switching strong{font-size:16px;line-height:1.25}
+.large-type .place-switching strong{font-size:18px}
+@media(max-width:1000px){
+  .place-switching #contextVisit{display:none}
+  #contextCrumbs.place-switching{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.18fr)}
+}
+@media(max-width:760px){
+  .context-strip:has(.place-switching){padding-bottom:2px}
+  /* Filling an empty floor can remove a wrapped line above the active camera. */
+  body[data-workspace-mode=field] .record-list .record-item small{line-height:1.4;min-height:2.8em}
+  body[data-workspace-mode=field] .record-floor{display:inline-block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;vertical-align:bottom}
+  .place-switching :is(#contextRecord,#quickFloor,#quickSpace){padding:2px 18px 2px 7px}
+  .place-switching #contextRecord strong{font-size:14px}
+}
+#modal[data-mode=place]{width:min(460px,calc(100vw - 20px));max-height:calc(100dvh - 24px);border-radius:16px}
+#modal[data-mode=place] .modal-heading{padding:5px 12px 5px 16px}
+#modal[data-mode=place] #modalBody{overflow:auto;overscroll-behavior:contain;padding:12px 14px max(16px,env(safe-area-inset-bottom))}
+.place-scope{font-weight:650;color:var(--green);overflow-wrap:anywhere}
+.place-scope+.micro{margin-top:3px}
+#placePicker fieldset{min-width:0;border:0;padding:0;margin:14px 0}
+#placePicker legend{padding:0;margin:0 0 6px;font-size:14px;font-weight:650;color:var(--muted)}
+.place-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.place-choices button{background:#eff4ef;color:var(--green);min-height:44px;padding:6px 2px;overflow-wrap:anywhere}
+.place-choices button[aria-pressed=true]{color:white;background:var(--green)}
+.custom-place{display:flex;gap:8px}
+.custom-place input{min-width:0;flex:1;font-size:16px}
+@media(min-width:360px){.place-choices{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:400px){.large-type .place-choices{grid-template-columns:repeat(3,minmax(0,1fr))}}
