@@ -11,6 +11,27 @@ export async function verifyModePanels(browser, base) {
   const project = () => page.evaluate(async () => (await (await import('./store.js')).allProjects())[0]);
   const ready = () => page.waitForFunction(() => document.activeElement.id === 'recordHeading');
   const field = '#modeFieldBtn', office = '#modeOfficeBtn';
+  const checkCapture = async () => {
+    // Read the screen as it stands, without Playwright scrolling any control into view.
+    const result = await page.evaluate(() => {
+      const controls = document.querySelectorAll('#takePhoto, #commonConditions label, #moreSummary, #normalCondition label, #fieldShortcuts button, #nextRecord');
+      const blocked = [];
+      for (const el of controls) {
+        const b = el.getBoundingClientRect();
+        if (b.height < 44 || b.top < 0 || b.bottom > innerHeight ||
+            [b.top + 3, b.top + b.height / 2, b.bottom - 3].some(y => !el.contains(document.elementFromPoint(b.left + b.width / 2, y)))) {
+          blocked.push([el.textContent.trim(), b.top, b.bottom]);
+        }
+      }
+      return { blocked, count: controls.length, top: document.querySelector('#commonConditions').getBoundingClientRect().top,
+        screen: [innerWidth, innerHeight], large: document.body.classList.contains('large-type') };
+    });
+    assert.equal(result.count, 13);
+    assert.deepEqual(result.blocked, [], JSON.stringify(result));
+    return result.top;
+  };
+  const place = '[aria-controls=fieldPlace]', measure = '[aria-controls=fieldMeasure]', note = '[aria-controls=fieldNote]';
+  const back = async () => { await click('#fieldBack'); await ready(); };
   const checkWidth = async () => {
     const overflow = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
       requestAnimationFrame(() => resolve(document.documentElement.scrollWidth - innerWidth)))));
@@ -31,26 +52,37 @@ export async function verifyModePanels(browser, base) {
     const height = () => page.locator('#recordForm').evaluate(el => el.offsetHeight);
     const compact = await height();
     for (const selector of ['#placeShortcuts', '#mediaReview', '#recordAdvanced', '#recordFollowup']) assert.equal(await open(selector), false, selector);
-    for (const selector of ['#takePhoto', '#pickPhotos', '#showPlan', '#floor', '#space', '#location', '#component', '#conditionPicker', '#notes']) assert(await page.locator(selector).isVisible(), selector);
-    const camera = await page.locator('#takePhoto').boundingBox();
-    assert(camera.y < (await page.locator('#floor').boundingBox()).y);
-    assert(await page.locator('#takePhoto').evaluate(el => {
-      const b = el.getBoundingClientRect();
-      return el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
-    }));
+    for (const selector of ['#takePhoto', '#pickPhotos', '#showPlan', '#conditionPicker', place, measure, note]) assert(await page.locator(selector).isVisible(), selector);
+    for (const selector of ['#floor', '#space', '#location', '#component', '#notes', '#fieldBack']) assert(await page.locator(selector).isHidden(), selector);
+    const startY = await checkCapture();
+    await click(place);
+    assert(await page.locator('#floor').isVisible());
+    await back();
+    assert.equal(await checkCapture(), startY);
     await click('#modeAutoBtn');
     const normal = await height();
     assert(compact < normal * 0.82, JSON.stringify({ compact, normal }));
     await click(field);
+    await click('#recordList button'); await ready();
+    const beforePhotos = await checkCapture();
+    await click(place);
     await click('#placeShortcuts > summary');
     await click('#floorChips [data-floor="2F"]');
     await click('#spaceChips [data-space="客廳"]');
     await click('#placeShortcuts > summary');
     await page.locator('#location').fill('靠陽台的窗角');
     await page.locator('#component input[value="牆面"]').check();
+    await back();
     await page.locator('#condition input[value=crack]').check();
-    await click('#fillConditionDetails');
+    await page.locator('#condition input[value=damp]').check();
+    await click(measure);
+    assert(await page.locator('#widthPresets').isVisible());
+    await click('#widthPresets [data-width=range0103]');
+    await click(note);
+    assert(await page.locator('#fieldMeasure').isHidden());
     await page.locator('#notes').fill('窗角往上有斜向裂縫');
+    await back();
+    assert.equal(await checkCapture(), beforePhotos);
     await click('#mediaReview > summary');
     await page.locator('#recordLocation .location-edit').waitFor();
     const photos = await page.evaluate(() => Array.from({length:4}, (_, i) => {
@@ -71,7 +103,22 @@ export async function verifyModePanels(browser, base) {
     await click('#togglePhotos');
     assert.equal(await page.locator('#photoGrid .photo-card:visible').count(), 4);
     await click('#togglePhotos');
-    await click('#mediaReview > summary');
+    await back();
+    assert.match(await page.locator('#fieldPhotoCount').innerText(), /4 張/);
+    for (const [width, height] of [[320,568],[360,640],[375,667],[390,844],[430,932]]) {
+      await page.setViewportSize({width, height});
+      await click('#recordList button'); await ready();
+      await checkCapture();
+      if (width >= 375) {
+        await click('#fontSize');
+        await click('#recordList button'); await ready();
+        await checkCapture();
+        await click('#fontSize');
+      }
+    }
+    await page.setViewportSize({width:390, height:844});
+    await click(note);
+    assert.equal(await page.locator('#notes').inputValue(), '窗角往上有斜向裂縫');
     await page.locator('#notes').fill('窗角往上有斜向裂縫，已拍近照。');
     await click(office);
     const saved = await project();
@@ -79,6 +126,9 @@ export async function verifyModePanels(browser, base) {
     assert.equal(saved.records[0].floor, '2F');
     assert.equal(saved.records[0].space, '客廳');
     assert.equal(saved.records[0].photos.length, 4);
+    assert.equal(saved.records[0].widthMode, 'range0103');
+    assert.deepEqual(saved.records[0].conditions, ['crack', 'damp']);
+    assert(await page.locator('#fieldTools').isHidden());
     for (const selector of ['#placeShortcuts', '#mediaReview', '#recordLocation > details', '#recordAdvanced', '#recordFollowup', '#visibilityOptions', '#materialOptions', '#conditionCard-crack', '#crackExtras']) assert.equal(await open(selector), true, selector);
     assert.equal(await page.locator('#photoGrid .photo-card:visible').count(), 4);
     assert(await page.locator('#widthPresets').isVisible());
@@ -123,7 +173,20 @@ export async function verifyModePanels(browser, base) {
     assert.equal(await page.locator('#modeOfficeBtn').getAttribute('aria-pressed'), 'true');
     assert.deepEqual(await project(), before);
     await click(field);
+    await page.setViewportSize({width:390, height:844});
+    await click('#recordList button'); await ready();
+    await checkCapture();
     await click('#nextRecord'); await ready();
+    await checkCapture();
+    assert.equal(await page.locator('#condition input:checked').count(), 0);
+    assert.equal(await page.locator('#notes').inputValue(), '');
+    assert.equal(await page.locator('#space').inputValue(), '客廳');
+    assert.equal(await page.locator('#photoGrid .photo-card').count(), 0);
+    await click('#showRecordFollowup');
+    await click('#recordIssues [data-fix-issue="缺部位"]');
+    await page.locator('#fieldPlace:not([hidden])').waitFor();
+    assert(await page.locator('#component').isVisible());
+    await back();
     assert.equal(await open('#mediaReview'), false);
     assert.equal(await open('#recordAdvanced'), false);
     await click(office);

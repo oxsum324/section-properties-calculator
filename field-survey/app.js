@@ -204,17 +204,48 @@ async function saveForm() {
     if (generation === editGeneration) dirty = false;
     $('#saveStatus').textContent = dirty ? '尚未保存新變更' : '已保存於本機';
     renderRecordList(); renderFieldDetailCard($('#recordDetail'), currentRecord()); $('#recordDateSummary').textContent = recordDateInfo(project, currentRecord()).label;
-    if (beforeFloor !== values.floor && currentRecord()?.id === target) { $('#recordTime').textContent = '樓層變更後請核對位置圖'; await renderLocationCard($('#recordLocation'), currentRecord()); }
+    if (beforeFloor !== values.floor && currentRecord()?.id === target) { $('#recordTime').classList.add('floor-notice'); $('#recordTime').textContent = '樓層變更後請核對位置圖'; await renderLocationCard($('#recordLocation'), currentRecord()); }
   })().finally(() => { formSaving = null; });
   await formSaving;
 }
 const selectedConditions = () => [...$('#condition').querySelectorAll('input:checked')].map(el => el.value);
 const officeLayout = () => document.body.dataset.workspaceMode === 'office';
+const fieldLayout = () => document.body.dataset.workspaceMode === 'field';
+function showFieldPanel(id = '') {
+  for (const button of $('#fieldShortcuts').children) {
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    panel.hidden = panel.id !== id;
+    button.setAttribute('aria-expanded', String(!panel.hidden));
+  }
+  updateFieldBack();
+}
+function updateFieldBack() {
+  $('#fieldBack').hidden = !fieldLayout() || !$('#recordForm').querySelector(
+    '.field-panel:not([hidden]), #moreConditions[open], #photoGrid.expanded, #mediaReview[open], #recordAdvanced[open], #recordFollowup[open]');
+}
+function backToCapture() {
+  showFieldPanel();
+  $('#conditionPicker').open = true;
+  for (const id of ['moreConditions', 'mediaReview', 'recordFollowup']) $('#' + id).open = false;
+  if (!recording) $('#recordAdvanced').open = false;
+  setPhotosExpanded(false);
+  focusFieldSection('#recordHeading');
+}
+function updateFieldHints(selected, limited) {
+  const components = [...$('#component').querySelectorAll('input:checked')].map(input => input.value);
+  const place = [$('#floor').value, $('#space').value, $('#location').value].filter(Boolean).join(' ');
+  $('#placeHint').textContent = components.join('、') || place || '樓層、空間';
+  $('#measureHint').textContent = selected.length ? selected.map(key => CONDITIONS[key]).join('、') : '依現況填寫';
+  $('#noteHint').textContent = $('#notes').value.trim().slice(0, 40) || (limited ? '待補原因' : '觀察範圍');
+  const extra = $('#conditionGroups').querySelectorAll('input:checked');
+  $('#moreSummary').textContent = extra.length ? '更多現況 · ' + extra.length : '更多現況';
+}
 let workflowRecord = '';
 // Set defaults only on entering a record or switching modes. Saving and typing
 // must leave the user's disclosure choices and active input alone.
 function resetRecordPanels(office) {
-  const field = document.body.dataset.workspaceMode === 'field';
+  const field = fieldLayout();
+  showFieldPanel();
   for (const id of ['placeShortcuts', 'mediaReview']) $('#' + id).open = !field;
   for (const id of ['recordFollowup', 'recordAdvanced', 'materialOptions', 'crackExtras']) $('#' + id).open = office;
   if (recording) $('#recordAdvanced').open = true;
@@ -260,12 +291,12 @@ function syncConditionWorkflow(arrange = false) {
   if (workflowRecord !== recordId) {
     workflowRecord = recordId;
     resetRecordPanels(office);
-    $('#conditionPicker').open = office || !selected.length;
+    $('#conditionPicker').open = office || fieldLayout() || !selected.length;
     arrange = true;
   }
   $('#conditionPickerSummary').textContent = selected.length ? `調整現況 · 已選 ${selected.length} 項` : '選擇現況（可複選）';
   $('#fillConditionDetails').disabled = !selected.length;
-  $('#conditionCards').hidden = !selected.length || (!office && $('#conditionPicker').open);
+  $('#conditionCards').hidden = !selected.length || (!office && !fieldLayout() && $('#conditionPicker').open);
   $('#materialSummary').textContent = `材質：${$('#surface').selectedOptions[0]?.textContent || '未指定'} · 磁磚快填`;
   let values, issues = [];
   try { values = { ...currentRecord(), ...formValues() }; issues = recordIssues(values); } catch { /* Keep incomplete numeric input editable. */ }
@@ -294,6 +325,7 @@ function syncConditionWorkflow(arrange = false) {
   if ($('#measurement').parentElement !== measurementHome) measurementHome.append($('#measurement'));
   const limited = $('#visibility').value !== 'visible';
   $('#visibilitySummary').textContent = '觀察範圍：' + ({ visible: '可觀察', partial: '部分受限', inaccessible: '無法觀察' }[$('#visibility').value]) + '　修改';
+  if (fieldLayout()) updateFieldHints(selected, limited);
   $('#notesLabel').textContent = limited ? '觀察範圍與原因／本位置說明' : '本位置說明（選填）';
   $('#notesLabel').classList.toggle('needs-input', limited && !$('#notes').value.trim());
 }
@@ -471,7 +503,9 @@ function focusFieldSection(selector) {
   requestAnimationFrame(() => {
     if (activeView !== 'work' || recordId !== expectedRecord) return;
     const element = $(selector) || $('#recordHeading');
-    if (element.closest('#conditionCards')) { $('#conditionPicker').open = false; syncConditionWorkflow(); }
+    const panel = element.closest('.field-panel');
+    if (panel) showFieldPanel(panel.id);
+    if (!fieldLayout() && element.closest('#conditionCards')) { $('#conditionPicker').open = false; syncConditionWorkflow(); }
     const target = element.closest('#conditionCards') ? element.closest('label') || element : element.closest('label,fieldset') || element;
     for (let parent = element.parentElement; parent; parent = parent.parentElement) if (parent.tagName === 'DETAILS') parent.open = true;
     if (!target.getClientRects().length) {
@@ -524,7 +558,10 @@ async function managePhotos() {
 }
 function setPhotosExpanded(expanded) {
   const count = currentRecord().photos.length;
+  $('#fieldPhotoCount').hidden = !fieldLayout();
+  $('#fieldPhotoCount').textContent = ` · ${count} 張`;
   $('#photoGrid').classList.toggle('expanded', expanded);
+  updateFieldBack();
   $('#togglePhotos').hidden = count <= 3;
   $('#togglePhotos').setAttribute('aria-expanded', String(expanded));
   $('#togglePhotos').textContent = expanded ? '收合照片' : '查看全部 ' + count + ' 張照片';
@@ -554,7 +591,7 @@ async function renderMedia() {
 async function renderEditor() {
   renderToken++;
   const r = currentRecord(); $('#recordEditor').hidden = !r; $('#recordEmpty').hidden = !!r; renderContext(); if (!r) return;
-  $('#recordCode').textContent = recordNumber(r); $('#recordTime').textContent = new Date(r.updatedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+  $('#recordCode').textContent = recordNumber(r); $('#recordTime').classList.remove('floor-notice'); $('#recordTime').textContent = new Date(r.updatedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
   $('#recordVisit').innerHTML = '<option value="">未指定／原案紀錄</option>' + (project.visits || []).map(v => `<option value="${esc(v.id)}">${esc(v.name)} · ${v.start}${v.end !== v.start ? '～' + v.end : ''}</option>`).join('');
   $('#recordVisit').value = r.visitId || ''; $('#observedOn').value = r.observedOn || ''; $('#recordDateSummary').textContent = recordDateInfo(project, r).label;
   for (const key of ['floor', 'space', 'location', 'visibility', 'notes', 'resident']) $('#' + key).value = r[key];
@@ -1403,6 +1440,36 @@ $('#officeShortcuts').onclick = event => {
   if (selector === '#conditionPanel') $('#conditionPicker').open = true;
   focusFieldSection(selector);
 };
+// Keep one set of live controls. Placeholders preserve the original form order for office and auto.
+const fieldParts = [
+  ['#fieldPlace', $('.position-fields')], ['#fieldPlace', $('#component').closest('fieldset')],
+  ['#fieldMeasure', $('#conditionCards')], ['#fieldMeasure', $('#materialOptions')],
+  ['#fieldNote', $('#visibilityOptions')], ['#fieldNote', $('#notes').closest('label')]
+].map(([target, node]) => {
+  const home = document.createComment('field control');
+  node.before(home);
+  return { target: $(target), node, home };
+});
+$('#fieldBack').onclick = backToCapture;
+for (const id of ['moreConditions', 'mediaReview', 'recordAdvanced', 'recordFollowup']) {
+  $('#' + id).addEventListener('toggle', updateFieldBack);
+}
+$('#fieldShortcuts').onclick = event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.getAttribute('aria-expanded') === 'true') { backToCapture(); return; }
+  const id = button.getAttribute('aria-controls');
+  showFieldPanel(id);
+  if (id === 'fieldMeasure') {
+    syncConditionWorkflow(true);
+    const first = $('#conditionCards > details[open]:not([hidden])') || $('#conditionCards > details:not([hidden])');
+    if (first) first.open = true;
+    else $('#materialOptions').open = true;
+  }
+  if (id === 'fieldNote') $('#notes').focus({ preventScroll: true });
+  // Keep the three switches in view while editing the fields below them.
+  $('#fieldShortcuts').scrollIntoView({ block: 'start' });
+};
 function applyWorkspaceMode(mode) {
   const normalized = mode === 'field' || mode === 'office' ? mode : 'auto';
   if (normalized === 'auto') delete document.body.dataset.workspaceMode;
@@ -1411,15 +1478,26 @@ function applyWorkspaceMode(mode) {
   const field = normalized === 'field', office = normalized === 'office';
   $('#recordMode').textContent = field ? '外業採集 · ' : office ? '內業整編 · ' : '';
   $('#officeShortcuts').hidden = $('#officePrev').hidden = $('#officeNext').hidden = !office;
-  $('#nextRecord').hidden = $('#footerCamera').hidden = office;
+  $('#nextRecord').hidden = office;
+  $('#footerCamera').hidden = office || field;
+  $('#fillConditionDetails').hidden = field;
+  $('#fieldTools').hidden = !field;
+  $('#moreSummary').textContent = '更多現況';
+  for (const { target, node, home } of fieldParts) {
+    if (field) target.append(node);
+    else home.after(node);
+  }
   $('#caseSetup').open = !field;
   for (const id of ['backupAdvanced', 'handoffHistory', 'reportAdvanced', 'reportLayout']) $('#' + id).open = office;
   // Move the original controls, keeping the file inputs, handlers and form state.
-  (field ? $('.position-fields') : $('.record-body')).before($('.capture-row'));
+  $('.record-body').before($('.capture-row'));
   if (field) {
+    $('#conditionPanel').after($('#fieldTools'));
+    $('.record-facts').after($('.record-media'));
     $('.position-reference').after($('#placeShortcuts'));
     $('#recordAdvanced').before($('#mediaReview'));
   } else {
+    $('.record-facts').before($('.record-media'));
     $('.position-reference').before($('#placeShortcuts'));
     $('.record-media').append($('#mediaReview'));
   }
