@@ -860,16 +860,30 @@ function openPlacePicker(key, trigger) {
     }));
   $('#modal').dataset.mode = 'place';
   $('#modalBody').scrollTop = 0;
+  const apply = value => action(async () => {
+    assert(currentRecord()?.id === r.id && fieldLayout(), '位置已變更，請重新選擇');
+    setPlaceValue(key, value);
+    await saveForm();
+    closeModal(true);
+  });
   const choose = value => {
     if (!value) { $('#customPlace').focus(); return; }
     if (value === selected) { closeModal(); return; }
-    if (floor && hasPlanMarks(r) && !confirm('更換這一筆的樓層會清除原樓層的圖面定位，照片與圈註仍會保留。確定更換？')) return;
-    action(async () => {
-      assert(currentRecord()?.id === r.id && fieldLayout(), '位置已變更，請重新選擇');
-      setPlaceValue(key, value);
-      await saveForm();
-      closeModal(true);
-    });
+    if (!floor || !hasPlanMarks(r)) return apply(value);
+    const picker = $('#placePicker'), prior = document.activeElement, top = $('#modalBody').scrollTop;
+    picker.hidden = true;
+    picker.insertAdjacentHTML('afterend', `<div id="floorChange">
+      <p class="modal-note" id="floorWarning" role="alert">從 <bdi>${esc(selected)}</bdi> 改到 <bdi>${esc(value)}</bdi>，會清除這一筆在原樓層的圖面定位。照片與圈註會保留。</p>
+      <div class="modal-actions"><button id="cancelFloor" type="button" class="secondary">取消</button>
+      <button id="applyFloor" type="button" class="danger" aria-describedby="floorWarning">確定換樓層</button></div></div>`);
+    $('#cancelFloor').onclick = () => {
+      $('#floorChange').remove();
+      picker.hidden = false;
+      $('#modalBody').scrollTop = top;
+      if (picker.contains(prior)) prior.focus({ preventScroll: true });
+    };
+    $('#applyFloor').onclick = () => apply(value);
+    $('#cancelFloor').focus();
   };
   $('#placePicker').onclick = event => {
     const button = event.target.closest('[data-place-value]');

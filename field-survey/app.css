@@ -910,6 +910,7 @@ body[data-workspace-mode=field].large-type #commonConditions{grid-template-colum
 #modal[data-mode=place] #modalBody{overflow:auto;overscroll-behavior:contain;padding:12px 14px max(16px,env(safe-area-inset-bottom))}
 .place-scope{font-weight:650;color:var(--green);overflow-wrap:anywhere}
 .place-scope+.micro{margin-top:3px}
+#floorWarning{font-size:1em;overflow-wrap:anywhere}
 #placePicker fieldset{min-width:0;border:0;padding:0;margin:14px 0}
 #placePicker legend{padding:0;margin:0 0 6px;font-size:14px;font-weight:650;color:var(--muted)}
 .place-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
