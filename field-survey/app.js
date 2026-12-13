@@ -232,9 +232,8 @@ function backToCapture() {
   focusFieldSection('#recordHeading');
 }
 function updateFieldHints(selected, limited) {
-  const components = [...$('#component').querySelectorAll('input:checked')].map(input => input.value);
   const place = [$('#floor').value, $('#space').value, $('#location').value].filter(Boolean).join(' ');
-  $('#placeHint').textContent = components.join('、') || place || '樓層、空間';
+  $('#placeHint').textContent = place || '樓層、空間';
   $('#measureHint').textContent = selected.length ? selected.map(key => CONDITIONS[key]).join('、') : '依現況填寫';
   $('#noteHint').textContent = $('#notes').value.trim().slice(0, 40) || (limited ? '待補原因' : '觀察範圍');
   const extra = $('#conditionGroups').querySelectorAll('input:checked');
@@ -514,7 +513,18 @@ function focusFieldSection(selector) {
     }
     if (target.tabIndex < 0) target.tabIndex = -1;
     target.focus({ preventScroll: true });
-    window.scrollTo({ top: Math.max(0, window.scrollY + target.getBoundingClientRect().top - $('#contextStrip').getBoundingClientRect().height - 12), behavior: 'instant' });
+    const strip = $('#contextStrip');
+    const pinned = strip.offsetHeight + (parseFloat(getComputedStyle(strip).top) || 0);
+    let top = target.getBoundingClientRect().top - pinned - 12;
+    if (fieldLayout() && target.id === 'recordHeading') {
+      // Use the space above the camera before allowing the footer to cover a shortcut.
+      const footer = $('.editor-footer');
+      const footerTop = innerHeight - (parseFloat(getComputedStyle(footer).bottom) || 0) - footer.offsetHeight;
+      if ($('#fieldShortcuts').getBoundingClientRect().bottom - top + 6 > footerTop) {
+        top = $('#takePhoto').getBoundingClientRect().top - pinned - 6;
+      }
+    }
+    window.scrollTo({ top: Math.max(0, window.scrollY + top), behavior: 'instant' });
   });
 }
 function issueField(text) {
@@ -560,6 +570,7 @@ function setPhotosExpanded(expanded) {
   const count = currentRecord().photos.length;
   $('#fieldPhotoCount').hidden = !fieldLayout();
   $('#fieldPhotoCount').textContent = ` · ${count} 張`;
+  $('#takePhoto').dataset.photos = count ? ` · ${count} 張` : '';
   $('#photoGrid').classList.toggle('expanded', expanded);
   updateFieldBack();
   $('#togglePhotos').hidden = count <= 3;
@@ -1442,7 +1453,7 @@ $('#officeShortcuts').onclick = event => {
 };
 // Keep one set of live controls. Placeholders preserve the original form order for office and auto.
 const fieldParts = [
-  ['#fieldPlace', $('.position-fields')], ['#fieldPlace', $('#component').closest('fieldset')],
+  ['#fieldPlace', $('.position-fields')],
   ['#fieldMeasure', $('#conditionCards')], ['#fieldMeasure', $('#materialOptions')],
   ['#fieldNote', $('#visibilityOptions')], ['#fieldNote', $('#notes').closest('label')]
 ].map(([target, node]) => {

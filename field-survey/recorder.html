@@ -116,7 +116,7 @@
 <div class="record-facts">
 <div id="fieldTools" hidden>
   <div id="fieldShortcuts" role="group" aria-label="補填本筆細節">
-    <button type="button" aria-controls="fieldPlace" aria-expanded="false">位置與部位<small id="placeHint"></small></button>
+    <button type="button" aria-controls="fieldPlace" aria-expanded="false">位置細節<small id="placeHint"></small></button>
     <button type="button" aria-controls="fieldMeasure" aria-expanded="false">量測與材質<small id="measureHint"></small></button>
     <button type="button" aria-controls="fieldNote" aria-expanded="false">補充說明<small id="noteHint"></small></button>
   </div>
@@ -124,7 +124,7 @@
   <div class="field-panel" id="fieldMeasure" hidden></div>
   <div class="field-panel" id="fieldNote" hidden></div>
 </div>
-<fieldset class="component-field"><legend>部位（可複選）</legend><div class="choice-chips" id="component"></div></fieldset>
+<fieldset class="component-field" id="componentPanel"><legend>部位（可複選）</legend><div class="choice-chips" id="component"></div></fieldset>
 <fieldset id="conditionPanel" class="component-field"><legend>本位置現況</legend><details id="conditionPicker" open><summary id="conditionPickerSummary">選擇現況</summary><div id="condition"><div class="choice-chips" id="commonConditions"></div><details id="moreConditions"><summary id="moreSummary">更多現況</summary><div id="conditionGroups"></div></details><div class="choice-chips" id="normalCondition"></div></div><span class="sr-only" id="conditionSelectionStatus" role="status"></span><button id="fillConditionDetails" type="button" class="primary">填寫重點</button><details id="materialOptions"><summary id="materialSummary">材質／磁磚快填</summary><section class="material-fields"><label>表面材質<select id="surface"><option value="">未指定</option><option value="tile">磁磚</option><option value="other">其他</option></select></label><div class="choice-chips" id="fieldPresets"><button data-field-preset="tile" type="button">牆面磁磚快填</button></div></section></details></details><div id="conditionCards" tabindex="-1"></div></fieldset><div id="tileFieldSource" hidden><div class="measurement" hidden="" id="tileFields"><strong>磁磚受損塊數</strong><div class="choice-chips"><label id="tileCrackOption"><input id="tileCrack" type="checkbox"/>裂隙</label><label><input id="tileBroken" type="checkbox"/>破損</label><label><input id="tileBulge" type="checkbox"/>拱起</label></div><div class="two-col"><label id="tileCrackQuantity">裂隙（塊）<input id="tileCrackCount" inputmode="numeric" max="99999" min="0" placeholder="未記" step="1" type="number"/></label><label id="tileBrokenQuantity">破損（塊）<input id="tileBrokenCount" inputmode="numeric" max="99999" min="0" placeholder="未記" step="1" type="number"/></label><label id="tileBulgeQuantity">拱起（塊，選填）<input id="tileBulgeCount" inputmode="numeric" max="99999" min="0" placeholder="未記" step="1" type="number"/></label></div><label id="tileOverlapQuantity">其中同時裂隙及破損（塊）<input id="tileOverlapCount" inputmode="numeric" max="99999" min="0" placeholder="不清楚時留空；互不重疊填 0" step="1" type="number"/></label><label class="check-label"><input id="tileApprox" type="checkbox"/>塊數為約數</label><p class="micro" id="tileTotal"></p><p class="micro">拱起與其他損害並存時不自動合計；塊數不換算面積。</p></div></div>
 
 

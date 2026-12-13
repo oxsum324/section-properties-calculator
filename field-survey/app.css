@@ -803,7 +803,10 @@ body[data-workspace-mode=field] #fieldShortcuts{display:grid;grid-template-colum
 #fieldShortcuts button[aria-expanded=true]{background:#d7eee6;border-color:var(--accent)}
 #fieldShortcuts button[aria-expanded=true] small{color:var(--green)}
 .field-panel{margin-top:12px}
-#fieldPlace .component-field{margin-bottom:0}
+body[data-workspace-mode=field] #componentPanel{margin:0 0 6px}
+body[data-workspace-mode=field] #componentPanel legend{font-size:16px;color:var(--green);line-height:1.5;margin:0 0 6px;padding:0}
+body[data-workspace-mode=field] #component{margin:0}
+body[data-workspace-mode=field].large-type #componentPanel legend{font-size:18px}
 #fieldNote>label{margin-top:10px}
 body[data-workspace-mode=field] #mediaReview{margin-top:10px}
 body[data-workspace-mode=field] .editor-footer{background:#fff;box-shadow:0 -4px 14px #173d3b0a}
@@ -814,8 +817,8 @@ body[data-workspace-mode=field].large-type #moreSummary{font-size:18px}
 body[data-workspace-mode=field].large-type #fieldShortcuts small{font-size:16px}
 @media(max-width:760px){
   body[data-workspace-mode=field] .editor-panel{padding:10px}
-  body[data-workspace-mode=field] #commonConditions label{padding:5px 1px;gap:3px}
-  body[data-workspace-mode=field]:not(.large-type) #commonConditions label{font-size:clamp(14px,4vw,16px)}
+  body[data-workspace-mode=field] :is(#component,#commonConditions) label{padding:5px 1px;gap:3px}
+  body[data-workspace-mode=field]:not(.large-type) :is(#component,#commonConditions) label{font-size:clamp(14px,4vw,16px)}
   body[data-workspace-mode=field]:not(.large-type) :is(#moreSummary,#normalCondition label){font-size:15px}
   body[data-workspace-mode=field] #recordEditor{
     min-height:calc(100dvh - var(--survey-context-height,78px) - var(--survey-nav-height,82px) - 24px);
@@ -828,11 +831,26 @@ body[data-workspace-mode=field].large-type #fieldShortcuts small{font-size:16px}
 }
 body[data-workspace-mode=field].large-type #fieldShortcuts button{font-size:18px}
 @media(max-height:720px) and (max-width:760px){
+  /* On shorter screens only the unit and current position need to stay pinned. */
+  body[data-workspace-mode=field]:has(#workView:not([hidden]) #recordEditor:not([hidden])) #contextStrip{top:-44px}
+  body[data-workspace-mode=field] #recordForm :is(input,select,textarea,button),
+  body[data-workspace-mode=field] #fieldShortcuts{scroll-margin-top:calc(var(--survey-context-height,87px) - 44px + 6px)}
   body[data-workspace-mode=field] #fieldShortcuts small{display:none}
+  body[data-workspace-mode=field] #componentPanel{margin:0 0 4px}
+  body[data-workspace-mode=field] #componentPanel legend{margin-bottom:3px}
+  body[data-workspace-mode=field] #fieldShortcuts button{min-height:44px}
+  body[data-workspace-mode=field] #bottomNav{padding-block:2px max(2px,env(safe-area-inset-bottom))}
+  body[data-workspace-mode=field] #bottomNav button{min-height:44px}
+  body[data-workspace-mode=field] #bottomNav span{display:none}
   body[data-workspace-mode=field] #fieldShortcuts button{padding:5px 2px}
   body[data-workspace-mode=field] .capture-row{margin-bottom:2px}
   body[data-workspace-mode=field] .capture-row button{min-height:44px}
-  body[data-workspace-mode=field] #conditionPanel{margin-bottom:6px}
+  body[data-workspace-mode=field] #conditionPanel{margin-bottom:5px}
+  body[data-workspace-mode=field] #conditionPicker[open]>summary{display:none}
+  body[data-workspace-mode=field] #conditionPanel:has(#conditionPicker[open])>legend{
+    position:static;clip-path:none;width:auto;height:auto;margin-bottom:3px;padding:0;color:var(--green);font-size:16px;line-height:1.5
+  }
+  body[data-workspace-mode=field].large-type #conditionPanel:has(#conditionPicker[open])>legend{font-size:18px}
   body[data-workspace-mode=field] .editor-footer{padding:4px}
   body[data-workspace-mode=field] .editor-footer #fieldSaveState{flex:1}
   body[data-workspace-mode=field].large-type #fieldShortcuts button{font-size:17px}
@@ -846,6 +864,10 @@ body[data-workspace-mode] #recordHeading .eyebrow{display:inline;letter-spacing:
 #recordMode:empty{display:none}
 body[data-workspace-mode=field].large-type #conditionPicker>summary{font-size:18px}
 body[data-workspace-mode=field].large-type #commonConditions{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:760px) and (max-height:620px){
+  body[data-workspace-mode=field] #takePhoto svg{display:none}
+  body[data-workspace-mode=field] #takePhoto::after{content:attr(data-photos);font-size:14px}
+}
 @media(max-width:370px){
   body[data-workspace-mode=field]:not(.large-type) #fieldShortcuts button{font-size:14px}
   body[data-workspace-mode=field].large-type #component{grid-template-columns:repeat(3,minmax(0,1fr))}
