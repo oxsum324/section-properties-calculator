@@ -905,7 +905,7 @@ body[data-workspace-mode=field].large-type #commonConditions{grid-template-colum
   .place-switching :is(#contextRecord,#quickFloor,#quickSpace){padding:2px 18px 2px 7px}
   .place-switching #contextRecord strong{font-size:14px}
 }
-#modal[data-mode=place]{width:min(460px,calc(100vw - 20px));max-height:calc(100dvh - 24px);border-radius:16px}
+#modal[data-mode=place]{width:min(460px,calc(100vw - 20px));max-width:calc(100vw - 20px);max-height:calc(100dvh - 24px);border-radius:16px}
 #modal[data-mode=place] .modal-heading{padding:5px 12px 5px 16px}
 #modal[data-mode=place] #modalBody{overflow:auto;overscroll-behavior:contain;padding:12px 14px max(16px,env(safe-area-inset-bottom))}
 .place-scope{font-weight:650;color:var(--green);overflow-wrap:anywhere}
@@ -918,5 +918,14 @@ body[data-workspace-mode=field].large-type #commonConditions{grid-template-colum
 .place-choices button[aria-pressed=true]{color:white;background:var(--green)}
 .custom-place{display:flex;gap:8px}
 .custom-place input{min-width:0;flex:1;font-size:16px}
-@media(min-width:360px){.place-choices{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:320px){.place-choices{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:320px) and (max-width:359px){
+  #modal[data-mode=place] #modalBody{padding:8px 9px max(10px,env(safe-area-inset-bottom))}
+  body:not(.large-type) .place-choices button{font-size:15px}
+}
+@media(max-height:660px){
+  #placePicker fieldset{margin:8px 0}
+  #placePicker legend{margin-bottom:3px}
+  .place-choices{gap:4px}
+}
 @media(max-width:400px){.large-type .place-choices{grid-template-columns:repeat(3,minmax(0,1fr))}}

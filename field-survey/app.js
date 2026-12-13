@@ -804,10 +804,10 @@ function unitDialog(editId = '') {
     });
   };
 }
-async function addRecord() {
+async function addRecord(space) {
   requireNoRecording(); assert(unitId, '請先新增或選擇鑑定戶');
   if (fieldLayout()) $('#toast').hidden = true;
-  const previous = currentRecord(), r = newRecord(unitId, previous?.floor || currentUnit()?.floor || '', previous?.space || '');
+  const previous = currentRecord(), r = newRecord(unitId, previous?.floor || currentUnit()?.floor || '', space ?? previous?.space ?? '');
   const visit = organisation.visit; r.visitId = visit?.id || ''; r.observedOn = visit?.start === visit?.end ? visit?.start || '' : '';
   await commit(next => { next.records.push(r); markUnitOpen(next, r); }); recordId = r.id; await render();
   focusFieldSection('#recordHeading');
@@ -828,11 +828,27 @@ function setPlaceValue(key, value) {
 function hasPlanMarks(r) {
   return r.placement || r.observationPin || r.photos.some(p => p.placement);
 }
+// Only reuse an empty entry. Even a single check, measurement, note or plan pin
+// belongs to the room where it was recorded, independently of photo count.
+function hasFieldWork(r) {
+  return Boolean(r.photos.length || r.audioIds.length || hasPlanMarks(r) || r.detail ||
+    r.location || r.notes || r.resident || r.reportText || r.visibility !== 'visible' ||
+    recordComponents(r).length || recordConditions(r).length || r.surface || r.leakForms?.length ||
+    r.measured || r.width != null || r.length != null || widthMode(r) !== 'unknown' ||
+    r.cracks?.length || r.legacyCrack || r.crackPattern || r.crackCount != null || r.countApprox ||
+    (r.crackLayer && r.crackLayer !== 'unknown') || r.uPartial || r.uScope === 'each' ||
+    Object.keys(r.areas || {}).length || Object.values(r.tiles || {}).some(v => v || v === 0) ||
+    r.editLog?.length || project.fieldHandoff?.records?.[r.id]);
+}
 function openPlacePicker(key, trigger) {
   const r = currentRecord();
   if (!fieldLayout() || !r || activeView !== 'work') return;
   const floor = key === 'floor', label = floor ? '樓層' : '空間';
   const selected = r[key].trim();
+  const nextRoom = !floor && !!selected && hasFieldWork(r);
+  const hint = floor ? '只更改本筆樓層，空間名稱會保留。'
+    : nextRoom ? '選其他空間會自動新增下一筆。<br>更正房名請用「位置細節」。'
+    : selected ? '本筆尚未填寫，選擇空間後可直接拍照。' : '選擇這一筆的空間。';
   const used = new Set();
   // Recent choices belong to this unit. A room on another floor is not a shortcut here.
   for (let i = project.records.length - 1; i >= 0; i--) {
@@ -849,12 +865,12 @@ function openPlacePicker(key, trigger) {
     `<button type="button" data-place-value="${esc(v)}" aria-pressed="${v === selected}">${esc(v)}</button>`).join('')}</div></fieldset>` : '';
   const scope = [currentUnit().code, recordNumber(r), floor ? r.space : r.floor].filter(Boolean).join(' · ');
   openModal('切換' + label, `<p class="place-scope">${esc(scope)}</p>
-    ${r.photos.length ? '<p class="micro">只改這一筆。換房續拍，請先新增下一筆。</p>' : ''}
+    <p class="micro">${hint}</p>
     <form id="placePicker">
       ${group(floor ? '本戶最近用過' : r.floor.trim() ? '同層最近用過' : '尚未填樓層的空間', recent)}
       ${group(floor ? '案件樓層' : '常用空間', rest)}
       <div class="custom-place"><input id="customPlace" maxlength="100" required aria-label="自訂${label}" placeholder="輸入其他${label}" autocomplete="off" enterkeyhint="done">
-      <button type="submit" class="primary">套用</button></div>
+      <button type="submit" class="primary">${nextRoom ? '換房續拍' : '套用'}</button></div>
     </form>`, () => requestAnimationFrame(() => {
       if (!$('#modal').open && currentRecord()?.id === r.id) trigger.focus({ preventScroll: true });
     }));
@@ -862,8 +878,13 @@ function openPlacePicker(key, trigger) {
   $('#modalBody').scrollTop = 0;
   const apply = value => action(async () => {
     assert(currentRecord()?.id === r.id && fieldLayout(), '位置已變更，請重新選擇');
-    setPlaceValue(key, value);
-    await saveForm();
+    if (nextRoom) {
+      await addRecord(value);
+      $('#fieldSaveState').textContent = '上一筆已存';
+    } else {
+      setPlaceValue(key, value);
+      await saveForm();
+    }
     closeModal(true);
   });
   const choose = value => {
