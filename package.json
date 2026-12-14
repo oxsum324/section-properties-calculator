@@ -1,0 +1,13 @@
+{
+  "name": "section-properties-calculator",
+  "private": true,
+  "description": "Cross-platform quick checks for the structural toolbox. Full Windows preflight stays in run-preflight-tools*.bat.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node run-node-gates.js",
+    "test:list": "node run-node-gates.js --list",
+    "setup:terser": "npm install --prefix output/playwright/phase2-quality-deps --no-save --no-audit --no-fund terser@5.44.0"
+  }
+}
