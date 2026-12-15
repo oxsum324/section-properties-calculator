@@ -3,6 +3,10 @@ import { clickSurvey } from './ui-click.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+async function openAdvancedSignoff(page) {
+  await page.evaluate(() => { const d = document.querySelector('#signoffAdvancedDetails'); if (d) d.open = true; });
+}
+
 async function signAndReturn(page) {
   await page.locator('#signoffCanvas').waitFor();
   const box = await page.locator('#signoffCanvas').boundingBox();
@@ -11,7 +15,7 @@ async function signAndReturn(page) {
   await page.mouse.up(); await clickSurvey(page, '#signoffSave');
   await page.locator('#signoffReturn').waitFor();
   await page.locator('#signoffReturn').hover(); await page.mouse.down(); await page.waitForTimeout(1650); await page.mouse.up();
-  await page.locator('#signoffForm').waitFor();
+  await page.locator('#signoffForm').waitFor({ state: 'attached' });
 }
 
 export async function verifyV030(browser, base, out) {
@@ -28,11 +32,13 @@ export async function verifyV030(browser, base, out) {
     await page.reload(); await page.locator('#unitSignoff').waitFor();
     assert.match(await page.locator('#unitSignoff').textContent(), /開始觸控簽名/);
     await clickSurvey(page, '#unitSignoff');
+    await openAdvancedSignoff(page);
     assert.equal(await page.locator('#signoffForm [name=name]').evaluate(el => el.required), false);
     assert.match(await page.locator('#signoffForm button[type=submit]').textContent(), /交付手機開始觸控簽名/);
     await page.screenshot({ path: path.join(out, 'v0.30-signoff-start-mobile.png') });
     await clickSurvey(page, '#signoffForm button[type=submit]');
     await page.locator('#signoffCanvas').waitFor();
+    assert.match(await page.locator('#signoffHandoff h1').textContent(), /住戶簽名/);
     assert.equal(await page.locator('#app').evaluate(el => el.inert), true, 'handoff locks the main interface');
     await clickSurvey(page, '#signoffSave');
     assert.match(await page.locator('#signoffDrawError').textContent(), /筆跡過短/);
@@ -55,17 +61,21 @@ export async function verifyV030(browser, base, out) {
     assert.equal(result.signers, 1); assert.equal(result.kind, 'image/png'); assert(result.imageSize > 0 && result.pngSize > 0);
     assert.equal(result.multiPages, 3); assert.equal(result.multiPNGs, 3); assert.equal(result.multiAttachmentPages, 2);
     assert(result.unnamed && result.html.includes('姓名：未另填'));
+    assert(result.html.includes('住戶簽名（所有權人或代表人）') && !result.html.includes('<h2>會同人員</h2>') && !result.html.includes('<h2>鑑定人員</h2>'));
     assert(result.meta && result.attachment && result.sections.includes('signoff-sheet'));
     assert.equal(result.backupVersion, 19); assert(result.equal);
+    await openAdvancedSignoff(page);
     await page.locator('#signoffForm [name=role]').selectOption('surveyor');
     await page.locator('#signoffForm [name=name]').fill('甲技師');
     await clickSurvey(page, '#signoffForm button[type=submit]'); await signAndReturn(page);
+    await openAdvancedSignoff(page);
     await page.locator('#signoffForm [name=role]').selectOption('resident');
     await page.locator('#signoffForm [name=signerStatus]').selectOption('refused');
     await page.locator('#signoffForm [name=name]').fill('乙住戶');
     await page.locator('#signoffForm [name=signerReason]').fill('當場表示不簽');
     await clickSurvey(page, '#signoffForm button[type=submit]');
     await page.waitForFunction(() => document.querySelectorAll('.signoff-existing .panel').length === 3);
+    await openAdvancedSignoff(page);
     await page.locator('#signoffForm [name=role]').selectOption('contractor');
     await page.locator('#signoffForm [name=signerStatus]').selectOption('paper');
     await page.locator('#signoffForm [name=name]').fill('施工代表');
@@ -112,6 +122,7 @@ export async function verifyV030(browser, base, out) {
     await page.locator('#signoffSettings').waitFor();
     await clickSurvey(page, '#closeModal');
     await clickSurvey(page, '#caseSignoff');
+    await openAdvancedSignoff(page);
     await page.locator('#signoffForm [name=role]').selectOption('surveyor');
     await page.locator('#signoffForm [name=name]').fill('甲技師');
     await page.locator('#signoffForm [name=useProfile]').check();
@@ -195,6 +206,29 @@ export async function verifyV030(browser, base, out) {
     for (const key of ['hasBanner', 'hasWatermark', 'hasShortCode', 'hasOwnRecord', 'noOtherUnit', 'noInternalArchive', 'pngValid']) {
       assert.equal(residentCopyCheck[key], true, `residentCopyCheck.${key}`);
     }
+    await clickSurvey(page, '#closeModal');
+
+    // Verify Annex 3 multi-unit tabular signature roster (auto-pasting resident signature + ROC date into matching unit rows)
+    await clickSurvey(page, '#bottomNav [data-view="case"]');
+    await clickSurvey(page, '#bulkSignoffs');
+    await page.locator('#makeBulkRoster').waitFor();
+    await clickSurvey(page, '#makeBulkRoster');
+    await page.locator('#signoffPreview').waitFor();
+    await page.waitForFunction(() => document.querySelector('#signoffPreview')?.contentDocument?.querySelector('.roster-table'));
+    const rosterCheck = await page.evaluate(async () => {
+      const s = await import('./store.js'), sign = await import('./signoff.js'), p = (await s.allProjects())[0];
+      const html = document.querySelector('#signoffPreview').contentDocument.documentElement.outerHTML;
+      const pngs = await sign.signoffRosterPNGs(p, p.units.map(u => u.id), s.getMedia);
+      return {
+        hasColumns: html.includes('鑑定戶編號') && html.includes('鑑定標的物地址') && html.includes('簽名') && html.includes('日期'),
+        hasUnit1Sig: html.includes('class="roster-sig"') && html.includes('A101'),
+        hasUnit2Row: html.includes('B202'),
+        hasRocDate: /\b\d{3}\/\d{1,2}\/\d{1,2}\b/.test(html),
+        pngCount: pngs.length,
+        pngValid: pngs.every(b => b.type === 'image/png' && b.size > 0)
+      };
+    });
+    assert.deepEqual(rosterCheck, { hasColumns: true, hasUnit1Sig: true, hasUnit2Row: true, hasRocDate: true, pngCount: 1, pngValid: true });
     await clickSurvey(page, '#closeModal');
 
     // Legacy case without p.visits ("尚未指定批次") must auto-initialize first visit and sign cleanly

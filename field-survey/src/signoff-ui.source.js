@@ -1,5 +1,5 @@
-import { clone, id, now, sha256, latestSignoffVisit, photoStampText, SIGNER_ROLES, assert } from './model.js';
-import { RESIDENT_COPY_NOTICE, signoffModalHTML, residentCopyModalHTML, createSignatureDrawing, handoffPreviewHTML, decorateResidentCopyHTML, proposedSignoff, revisedSignoff, exportSignoff, sealSignoff, signoffChanged, signoffHTML, signoffPNGs, residentCopyPNGs } from './signoff.js';
+import { clone, id, now, sha256, latestSignoffVisit, photoStampText, sortedUnits, SIGNER_ROLES, assert } from './model.js';
+import { signoffModalHTML, residentCopyModalHTML, bulkSignoffPickerHTML, handoffScreenHTML, createSignatureDrawing, decorateResidentCopyHTML, proposedSignoff, revisedSignoff, exportSignoff, sealSignoff, signoffChanged, signoffHTML, signoffPNGs, signoffRosterHTML, signoffRosterPNGs, residentCopyPNGs } from './signoff.js';
 import { getProfileSignature, saveProfileSignature } from './store.js';
 import { markedImage } from './annotation.js';
 import { renderAttachment } from './report.js';
@@ -218,11 +218,26 @@ export function createSignoffController(api) {
     });
   }
   function selectMany() {
-    const p = getProject(), units = p.units.filter(u => (p.signoffs || []).some(x => x.level === 'unit' && x.unitId === u.id && x.signers.some(y => !y.voided)));
-    assert(units.length, '尚無可匯出的簽認單');
-    openModal('選擇簽認單戶別', `<p>勾選要輸出的戶別；每戶採用最後一次會勘；尚未簽認會直接標示。</p><div class="choice-chips"><button id="selectAllSignoffs">全選</button><button id="clearAllSignoffs">清除</button></div><div id="bulkSignoffUnits">${units.map(u => `<label class="check-label"><input type="checkbox" value="${esc(u.id)}" checked>${esc(u.code)} · ${esc(u.address)}</label>`).join('')}</div><button id="makeBulkSignoffs" class="primary full">製作所選簽認單</button>`);
+    const p = getProject(), units = sortedUnits(p);
+    assert(units.length, '尚無戶別可匯出');
+    openModal('匯出會勘紀錄表／附件三名冊', bulkSignoffPickerHTML(p, units));
     $('#selectAllSignoffs').onclick = () => $('#bulkSignoffUnits').querySelectorAll('input').forEach(i => { i.checked = true; });
+    $('#selectSignedOnly').onclick = () => $('#bulkSignoffUnits').querySelectorAll('input').forEach(i => { i.checked = i.dataset.signed === '1'; });
     $('#clearAllSignoffs').onclick = () => $('#bulkSignoffUnits').querySelectorAll('input').forEach(i => { i.checked = false; });
+    $('#makeBulkRoster').onclick = () => action(async () => {
+      const ids = [...$('#bulkSignoffUnits').querySelectorAll('input:checked')].map(i => i.value);
+      assert(ids.length, '請至少勾選一戶');
+      const html = await signoffRosterHTML(p, ids, getMedia);
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      openModal(`附件三：${ids.length} 戶住戶簽名名冊`, '<p>各戶住戶簽名與日期已自動貼入對應列（未簽戶留空）。列印時選 A4，關閉瀏覽器頁首頁尾。</p><div class="choice-chips"><button id="printBulkSignoffs" class="secondary">列印／另存 PDF</button><button id="downloadBulkSignoffs" class="primary">下載 HTML</button><button id="downloadBulkPng" class="secondary">下載各頁 PNG</button></div><iframe id="signoffPreview" title="附件三住戶簽名名冊預覽"></iframe>', () => URL.revokeObjectURL(url));
+      $('#signoffPreview').src = url;
+      $('#printBulkSignoffs').onclick = () => $('#signoffPreview').contentWindow.print();
+      $('#downloadBulkSignoffs').onclick = () => download(new Blob([html], { type: 'text/html;charset=utf-8' }), `${p.code}-附件三-住戶簽名名冊-${ids.length}戶.html`);
+      $('#downloadBulkPng').onclick = () => action(async () => {
+        const images = await signoffRosterPNGs(p, ids, getMedia);
+        for (const [i, blob] of images.entries()) download(blob, `${p.code}-附件三-住戶簽名名冊-第${i + 1}頁.png`);
+      }, '產生附件三名冊 PNG');
+    }, '製作附件三住戶簽名名冊');
     $('#makeBulkSignoffs').onclick = () => action(async () => {
       const ids = [...$('#bulkSignoffUnits').querySelectorAll('input:checked')].map(i => i.value);
       assert(ids.length, '請至少勾選一戶');
@@ -236,18 +251,18 @@ export function createSignoffController(api) {
       }
       const html = '<!doctype html>' + doc.documentElement.outerHTML;
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-      openModal(`${selected.length} 戶簽認單`, `<p>每戶一頁。請核對各戶日期、簽名與簽後更動提示。</p><div class="choice-chips"><button id="printBulkSignoffs" class="secondary">列印／另存 PDF</button><button id="downloadBulkSignoffs" class="primary">下載 HTML</button><button id="downloadBulkPng" class="secondary">下載各戶 PNG</button></div><iframe id="signoffPreview" title="所選會勘簽認單預覽"></iframe>`, () => URL.revokeObjectURL(url));
+      openModal(`${selected.length} 戶會勘紀錄表`, `<p>每戶一頁。請核對各戶日期、簽名與簽後更動提示。</p><div class="choice-chips"><button id="printBulkSignoffs" class="secondary">列印／另存 PDF</button><button id="downloadBulkSignoffs" class="primary">下載 HTML</button><button id="downloadBulkPng" class="secondary">下載各戶 PNG</button></div><iframe id="signoffPreview" title="所選會勘紀錄表預覽"></iframe>`, () => URL.revokeObjectURL(url));
       $('#signoffPreview').src = url;
       $('#printBulkSignoffs').onclick = () => $('#signoffPreview').contentWindow.print();
-      $('#downloadBulkSignoffs').onclick = () => download(new Blob([html], { type: 'text/html;charset=utf-8' }), `${p.code}-所選${selected.length}戶-會勘簽認.html`);
+      $('#downloadBulkSignoffs').onclick = () => download(new Blob([html], { type: 'text/html;charset=utf-8' }), `${p.code}-所選${selected.length}戶-會勘紀錄表.html`);
       $('#downloadBulkPng').onclick = () => action(async () => {
         for (const x of selected) {
           const name = p.units.find(u => u.id === x.unitId).code;
           const images = await signoffPNGs(p, x, getMedia, { changed: await signoffChanged(p, x) });
-          for (const [i, blob] of images.entries()) download(blob, `${p.code}-${name}-會勘簽認${images.length > 1 ? '-第' + (i + 1) + '頁' : ''}.png`);
+          for (const [i, blob] of images.entries()) download(blob, `${p.code}-${name}-會勘紀錄表${images.length > 1 ? '-第' + (i + 1) + '頁' : ''}.png`);
         }
-      }, '產生各戶簽認單 PNG');
-    }, '製作所選簽認單');
+      }, '產生各戶會勘紀錄表 PNG');
+    }, '製作所選會勘紀錄表');
   }
   function startHandoff(draft, signer, p, u, previewOpen = false) {
     clearHandoffURLs();
@@ -255,7 +270,7 @@ export function createSignoffController(api) {
     host.hidden = false; $('#app').inert = true;
     host.requestFullscreen?.().catch?.(() => {});
     const unitRecords = u ? p.records.filter(r => r.unitId === u.id && r.visitId === draft.visitId) : [];
-    host.innerHTML = `<div class="signoff-handoff-body"><h1>${esc(p.code)} · ${esc(u?.code || '批次簽到')}</h1><p>${esc(draft.date)} · ${esc(draft.scope || '本次會勘範圍如紀錄所示')}</p>${handoffPreviewHTML(p, u, draft.visitId)}<p>${esc(draft.statement.text)}</p><p class="micro handoff-safeguard">【聲明】${esc(RESIDENT_COPY_NOTICE)}。觸控簽名非數位簽章。</p><h2>${esc([signer.name, SIGNER_ROLES[signer.role]].filter(Boolean).join(' · '))}</h2><p id="signoffTurnHint" class="micro">請在下方簽名；橫放手機較方便，直放仍可簽。</p><canvas id="signoffCanvas" aria-label="手寫簽名區"></canvas><p id="signoffDrawError" role="alert"></p><div class="choice-chips"><button id="signoffClear" class="secondary">清除重簽</button><button id="signoffSave" class="primary">確認簽名</button></div></div>`;
+    host.innerHTML = handoffScreenHTML(p, u, draft, signer);
     let previewLoaded = false;
     const loadPreviewImages = async () => {
       if (previewLoaded || !u) return;

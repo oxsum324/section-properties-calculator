@@ -35,6 +35,7 @@ export async function verifyV031(browser, base, out) {
     });
     assert.deepEqual(boundary, { refused: true, signerRefused: true, unchanged: true });
     await clickSurvey(page, '#unitSignoff');
+    await page.evaluate(() => { const d = document.querySelector('#signoffAdvancedDetails'); if (d) d.open = true; });
     await page.locator('#signoffForm [name=scope]').fill('兩層公設重新確認');
     await page.locator('#signoffForm [name=signerStatus]').selectOption('paper');
     await page.locator('#signoffForm [name=name]').fill('新版簽署人');
@@ -47,6 +48,7 @@ export async function verifyV031(browser, base, out) {
       return { oldScope: old.scope, oldSigner: old.signers[0].name, newScope: next.scope, newSigners: next.signers.map(y => y.name), linked: next.revisionOf === old.id };
     });
     assert.deepEqual(revision, { oldScope: '原會勘範圍', oldSigner: '原簽署人', newScope: '兩層公設重新確認', newSigners: ['新版簽署人'], linked: true });
+    await page.evaluate(() => { const d = document.querySelector('#signoffAdvancedDetails'); if (d) d.open = true; });
     await page.locator('#signoffForm [name=signerStatus]').selectOption('refused');
     await page.locator('#signoffForm [name=name]').fill('拒簽住戶');
     await page.locator('#signoffForm [name=signerReason]').fill('本次拒簽');
