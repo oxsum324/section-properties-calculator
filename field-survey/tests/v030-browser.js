@@ -129,6 +129,93 @@ export async function verifyV030(browser, base, out) {
     });
     assert.deepEqual(batch, { profile: true, visit: true });
     await clickSurvey(page, '#closeModal');
+
+    // Verify simplified quick sign, unit-isolated preview before signing, and resident reference copy export
+    await page.evaluate(async () => {
+      const m = await import('./model.js'), s = await import('./store.js');
+      const p = (await s.allProjects())[0], u1 = p.units[0], u2 = m.newUnit('B202', '他戶地址');
+      p.units.push(u2);
+      const canvas = document.createElement('canvas'); canvas.width = 120; canvas.height = 90;
+      const ctx = canvas.getContext('2d'); ctx.fillStyle = '#2d5a52'; ctx.fillRect(0, 0, 120, 90);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png')), mid = m.id();
+      p.media.push({ id: mid, kind: 'image', name: 'room.png', type: 'image/png', size: blob.size, sha256: await m.sha256(blob), importedAt: m.now() });
+      const r1 = m.newRecord(u1.id, '1F', '客廳'); r1.visitId = p.visits[0].id; r1.observedOn = p.date; r1.location = '北側牆面'; r1.notes = '本戶客廳牆面現況紀錄';
+      r1.photos.push({ mediaId: mid, role: 'overview', caption: '北側牆面全景', marks: [], excluded: false, excludedReason: '' });
+      const r2 = m.newRecord(u2.id, '2F', '主臥'); r2.visitId = p.visits[0].id; r2.observedOn = p.date; r2.notes = '他戶機密紀錄不可外洩';
+      p.records.push(r1, r2); m.syncRooms(p);
+      await s.saveProject(p, p.revision, [{ id: mid, blob }]);
+    });
+    await page.reload(); await page.locator('#contextStrip').waitFor();
+    await clickSurvey(page, '#bottomNav [data-view="work"]');
+    await clickSurvey(page, '#unitSignoff');
+    await page.locator('#quickPreviewSign').waitFor();
+    await clickSurvey(page, '#quickPreviewSign');
+    await page.locator('#handoffUnitPreview').waitFor();
+    const handoffIsolation = await page.evaluate(() => {
+      const el = document.querySelector('#signoffHandoff');
+      return {
+        previewOpen: document.querySelector('#handoffUnitPreview')?.open === true,
+        hasOwnRecord: el.textContent.includes('本戶客廳牆面現況紀錄'),
+        noOtherUnitLeak: !el.textContent.includes('他戶機密紀錄不可外洩') && !el.textContent.includes('B202'),
+        hasSafeguard: el.textContent.includes('僅確認現場會勘現況紀錄，非最終鑑定結論')
+      };
+    });
+    assert.deepEqual(handoffIsolation, { previewOpen: true, hasOwnRecord: true, noOtherUnitLeak: true, hasSafeguard: true });
+    await page.waitForFunction(() => document.querySelector('.handoff-photo-btn img')?.src?.startsWith('blob:'));
+    await clickSurvey(page, '.handoff-photo-btn');
+    assert.equal(await page.locator('#handoffLightbox').isVisible(), true);
+    await clickSurvey(page, '#closeHandoffLightbox');
+    assert.equal(await page.locator('#handoffLightbox').isVisible(), false);
+    await clickSurvey(page, '#handoffGotoSign');
+    await signAndReturn(page);
+    await page.locator('#quickResidentSign').waitFor();
+    await clickSurvey(page, '#quickResidentSign');
+    await signAndReturn(page);
+    await page.locator('#exportResidentCopy').waitFor();
+    await clickSurvey(page, '#exportResidentCopy');
+    await page.locator('#residentCopyPreview').waitFor();
+    await page.waitForFunction(() => document.querySelector('#residentCopyPreview')?.contentDocument?.querySelector('.sheet'));
+    const residentCopyCheck = await page.evaluate(async () => {
+      const s = await import('./store.js'), sign = await import('./signoff.js'), p = (await s.allProjects())[0], u1 = p.units[0];
+      const html = document.querySelector('#residentCopyPreview').contentDocument.documentElement.outerHTML;
+      const x = await sign.exportSignoff(p, u1.id), signPages = await sign.signoffPNGs(p, x, s.getMedia), pngs = await sign.residentCopyPNGs(p, x, s.getMedia);
+      return {
+        hasBanner: html.includes('住戶會勘留存參考本') && html.includes('僅確認現場會勘現況紀錄，非最終鑑定結論'),
+        hasWatermark: html.includes('住戶留存參考・非鑑定結論'),
+        hasShortCode: html.includes(x.snapshotHash.slice(0, 8)),
+        hasOwnRecord: html.includes('本戶客廳牆面現況紀錄'),
+        noOtherUnit: !html.includes('他戶機密紀錄不可外洩') && !html.includes('B202'),
+        noInternalArchive: !html.includes('class="archive"'),
+        expectedPngPages: signPages.length + 1,
+        pngPages: pngs.length,
+        pngValid: pngs.every(b => b.type === 'image/png' && b.size > 0)
+      };
+    });
+    assert.equal(residentCopyCheck.pngPages, residentCopyCheck.expectedPngPages);
+    for (const key of ['hasBanner', 'hasWatermark', 'hasShortCode', 'hasOwnRecord', 'noOtherUnit', 'noInternalArchive', 'pngValid']) {
+      assert.equal(residentCopyCheck[key], true, `residentCopyCheck.${key}`);
+    }
+    await clickSurvey(page, '#closeModal');
+
+    // Legacy case without p.visits ("尚未指定批次") must auto-initialize first visit and sign cleanly
+    await page.evaluate(async () => {
+      const m = await import('./model.js'), s = await import('./store.js');
+      const legacy = m.newProject('115-222', 'try', '2026-12-15');
+      delete legacy.visits;
+      const u = m.newUnit('001', '舊案測試地址'); legacy.units.push(u);
+      const r = m.newRecord(u.id, '1F', '客廳'); r.visitId = ''; r.observedOn = '2026-12-15'; r.notes = '舊案無批次紀錄';
+      legacy.records.push(r); m.syncRooms(legacy);
+      await s.saveProject(legacy, 0);
+    });
+    await page.reload(); await page.locator('#contextStrip').waitFor();
+    await clickSurvey(page, '#bottomNav [data-view="case"]');
+    await clickSurvey(page, '#caseSignoff');
+    await page.locator('#quickResidentSign').waitFor();
+    assert.match(await page.locator('#modalBody').textContent(), /1 處紀錄/);
+    await clickSurvey(page, '#quickResidentSign');
+    await signAndReturn(page);
+    await clickSurvey(page, '#closeModal');
+
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);

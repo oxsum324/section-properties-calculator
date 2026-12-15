@@ -31,10 +31,12 @@ export function parseRoster(input, project) {
 
 export function createOrganisationController(api) {
   const { $, getProject, action, commit, openModal, closeModal, render, requireNoRecording, esc: e } = api;
-  let currentProject = '', visitId = '';
+  let currentProject = '', visitId = '', hadVisits = false;
   function renderVisits() {
     const p = getProject(); if (!p) return;
-    if (p.id !== currentProject) { currentProject = p.id; visitId = p.visits?.at(-1)?.id || ''; }
+    const hasVisits = !!p.visits?.length;
+    if (p.id !== currentProject || (!hadVisits && hasVisits && !visitId)) { currentProject = p.id; visitId = p.visits?.at(-1)?.id || ''; }
+    hadVisits = hasVisits;
     if (visitId && !p.visits?.some(v => v.id === visitId)) visitId = '';
     $('#visitSelect').innerHTML = '<option value="">尚未指定批次</option>' + (p.visits || []).map(v => `<option value="${e(v.id)}">${e(v.name)} · ${e(v.start)}${v.end !== v.start ? '～' + e(v.end) : ''}</option>`).join('');
     $('#visitSelect').value = visitId;
@@ -56,7 +58,7 @@ export function createOrganisationController(api) {
       $('#applyRoster').onclick = () => action(async () => { const checked = parseRoster(source, getProject()); assert(!checked.errors.length, '名冊已變更或戶號重複，請重新檢查'); await commit(p => p.units.push(...checked.entries)); closeModal(true); await render(); });
     });
   }
-  $('#visitSelect').onchange = () => action(async () => { visitId = $('#visitSelect').value; });
+  $('#visitSelect').onchange = () => { visitId = $('#visitSelect').value; };
   $('#manageVisits').onclick = () => action(() => dialog(visitId));
   $('#importRoster').onclick = () => action(rosterDialog);
   return { render: renderVisits, get visitId() { return visitId; }, get visit() { return getProject()?.visits?.find(v => v.id === visitId); } };

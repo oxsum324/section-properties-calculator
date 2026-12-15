@@ -82,7 +82,7 @@ export function latestSignoffVisit(p, unitId) {
   for (const h of p.units.find(u => u.id === unitId)?.visitHistory || []) add(h.visitId, h.date);
   for (const r of p.records.filter(r => r.unitId === unitId)) add(r.visitId, r.observedOn);
   for (const x of p.signoffs || []) if (x.level === 'unit' && x.unitId === unitId) add(x.visitId, x.date);
-  return [...involved.keys()].sort((a, b) => involved.get(b).localeCompare(involved.get(a)) || p.visits.findIndex(v => v.id === b) - p.visits.findIndex(v => v.id === a))[0] || p.visits?.at(-1)?.id;
+  return [...involved.keys()].sort((a, b) => involved.get(b).localeCompare(involved.get(a)) || (p.visits || []).findIndex(v => v.id === b) - (p.visits || []).findIndex(v => v.id === a))[0] || p.visits?.at(-1)?.id;
 }
 export const latestUnitSignoff = (p, unitId) => (p.signoffs || []).findLast(x => x.level === 'unit' && x.unitId === unitId && x.visitId === latestSignoffVisit(p, unitId));
 export function assertSignoffHistory(previous, next) {

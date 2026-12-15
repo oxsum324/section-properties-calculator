@@ -1,18 +1,24 @@
-import { clone, id, now, sha256, SIGNER_GROUPS, SIGNER_ROLES, SIGNER_STATUSES, UNIT_STATES, assert } from './model.js';
-import { proposedSignoff, revisedSignoff, exportSignoff, sealSignoff, signoffChanged, signoffHTML, signoffPNGs } from './signoff.js';
+import { clone, id, now, sha256, latestSignoffVisit, photoStampText, SIGNER_ROLES, assert } from './model.js';
+import { RESIDENT_COPY_NOTICE, signoffModalHTML, residentCopyModalHTML, createSignatureDrawing, handoffPreviewHTML, decorateResidentCopyHTML, proposedSignoff, revisedSignoff, exportSignoff, sealSignoff, signoffChanged, signoffHTML, signoffPNGs, residentCopyPNGs } from './signoff.js';
 import { getProfileSignature, saveProfileSignature } from './store.js';
+import { markedImage } from './annotation.js';
+import { renderAttachment } from './report.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || `UTC${-new Date().getTimezoneOffset() / 60}`;
 const roleGroup = role => ['resident', 'proxy', 'management'].includes(role) ? 'resident' : role === 'surveyor' ? 'surveyor' : 'attendee';
-const blobFromCanvas = canvas => new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
 
 export function createSignoffController(api) {
   const { $, action, commit, getProject, getMedia, openModal, closeModal, download, render } = api;
-  let context = null, overlay = null, drawing = null, held = null;
+  let context = null, overlay = null, drawing = null, held = null, handoffURLs = [];
+  const clearHandoffURLs = () => { for (const u of handoffURLs) URL.revokeObjectURL(u); handoffURLs = []; };
   const selected = () => {
     const p = getProject(); return (p.signoffs || []).findLast(x => x.level === context.level && x.unitId === context.unitId && x.visitId === context.visitId && (context.level === 'unit' || !context.date || x.date === context.date));
   };
+  async function photoBlob(p, photo, full = false) {
+    const asset = await getMedia(photo.mediaId); assert(asset?.blob, '找不到照片原檔');
+    return photo.marks?.length ? markedImage(asset.blob, photo.marks, { stamp: photoStampText(p, photo) }) : (full ? asset.blob : (asset.thumb || asset.blob));
+  }
   async function persist(x, asset) {
     const p = clone(getProject());
     if (asset) p.media.push(asset.meta);
@@ -32,18 +38,17 @@ export function createSignoffController(api) {
     return { meta: { id: id(), kind, name, type: blob.type, size: blob.size, sha256: await sha256(blob), importedAt: now() }, blob };
   }
   function snapshotForm(x) {
-    const form = $('#signoffForm'), data = new FormData(form);
-    x.date = String(data.get('date')); x.weather = String(data.get('weather')).trim(); x.status = String(data.get('status'));
-    x.reason = String(data.get('reason')).trim(); x.scope = String(data.get('scope')).trim();
+    const data = new FormData($('#signoffForm'));
+    x.date = String(data.get('date')); x.weather = String(data.get('weather') ?? '').trim(); x.status = String(data.get('status'));
+    x.reason = String(data.get('reason') ?? '').trim(); x.scope = String(data.get('scope') ?? '').trim();
     assert(!['partial', 'inaccessible'].includes(x.status) || x.reason, '請填未完成／無法入內原因');
     assert(x.date, '請確認會勘日期');
     const role = String(data.get('role')), status = String(data.get('signerStatus'));
-    const signer = { id: id(), role, group: roleGroup(role), name: String(data.get('name')).trim(), org: String(data.get('org')).trim(), title: String(data.get('title')).trim(), relation: String(data.get('relation')).trim(),
-      status, reason: String(data.get('signerReason')).trim(), signedAt: now(), timeZone: zone(), source: 'live' };
+    const signer = { id: id(), role, group: roleGroup(role), name: String(data.get('name') ?? '').trim(), org: String(data.get('org') ?? '').trim(), title: String(data.get('title') ?? '').trim(), relation: String(data.get('relation') ?? '').trim(),
+      status, reason: String(data.get('signerReason') ?? '').trim(), signedAt: now(), timeZone: zone(), source: 'live' };
     assert(status === 'signed' || signer.name, '拒簽、不在場或紙本紀錄請填姓名');
     assert(role !== 'proxy' || signer.relation, '代理人須填與住戶關係');
     if (status === 'refused') assert(signer.reason, '拒簽須填原因');
-
     return signer;
   }
   function openVoidForm(button, save) {
@@ -65,7 +70,17 @@ export function createSignoffController(api) {
     field.focus(); form.scrollIntoView({ block: 'nearest' });
   }
   async function open(unitId, visitId, date = '') {
-    const p = getProject(); assert(p && p.visits.some(v => v.id === visitId), '請先選擇會勘批次');
+    let p = getProject(); assert(p, '請先選擇案件');
+    if (!p.visits?.length) {
+      const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const dates = [p.date, today, ...p.records.map(r => r.observedOn)].filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v)).sort();
+      const first = { id: id(), name: '第 1 次會勘', start: dates[0] || today, end: dates.at(-1) || today };
+      await commit(next => { next.visits = [first]; for (const r of next.records) if (!r.visitId) r.visitId = first.id; });
+      visitId = first.id; await render(); p = getProject();
+    } else if (!p.visits.some(v => v.id === visitId)) {
+      visitId = (unitId && latestSignoffVisit(p, unitId)) || p.visits.at(-1).id;
+    }
+    if ($('#visitSelect') && $('#visitSelect').value !== visitId) { $('#visitSelect').value = visitId; $('#visitSelect').dispatchEvent(new Event('change')); }
     context = { level: unitId ? 'unit' : 'visit', unitId, visitId, date };
     const x = selected() || (unitId ? proposedSignoff(p, unitId, visitId) : {
       id: id(), level: 'visit', visitId, date: date || new Date().toISOString().slice(0, 10), weather: '', status: 'complete', reason: '', scope: '',
@@ -77,43 +92,53 @@ export function createSignoffController(api) {
     const profile = p.signingSettings?.allowProfileSignature ? await getProfileSignature() : null;
     const active = x.signers.filter(y => !y.voided);
     const defaultRole = unitId ? u?.kind === 'public' ? 'management' : 'resident' : 'contractor';
-    openModal(unitId ? `${u.code} · 會勘簽認` : '本批次會同人員簽到', `<p>案號：${esc(p.code)}　${unitId ? `戶別：${esc(u.code)} · ${esc(u.address)}` : `批次：${esc(p.visits.find(v => v.id === visitId).name)}`}</p>
-      <p class="modal-note">確認下方資料後，向下滑按「交付手機開始觸控簽名」。觸控簽名不必輸入姓名。</p>
-      ${changed ? '<p class="modal-note danger-text">內容已變更；本次將另建修訂並重新簽認，原簽認保留。</p>' : ''}
-      <p class="micro">簽署時摘要：${x.summary.records} 處紀錄、${x.summary.photos} 張採用照片、${x.summary.spaces.map(esc).join('、') || '尚無空間'}；待補 ${x.summary.pending} 項。</p>
-      <div class="signoff-existing">${active.map(y => `<div class="panel">${esc(y.name || '姓名未另填')} · ${esc(SIGNER_ROLES[y.role])} · ${esc(SIGNER_STATUSES[y.status])}　<small>${esc(y.signedAt)}</small><button type="button" data-void-signer="${esc(y.id)}" class="quiet">作廢</button></div>`).join('') || '<p>尚未簽認。</p>'}</div>
-      <form id="signoffForm"><div class="two-col"><label>本戶會勘日期<input type="date" name="date" value="${esc(x.date)}" required></label><label>天氣<select name="weather"><option value="">未記錄</option>${['晴', '陰', '雨', '其他'].map(v => `<option value="${v}" ${x.weather === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
-      <label>本次狀態<select name="status">${Object.entries(UNIT_STATES).map(([v, t]) => `<option value="${v}" ${x.status === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>未完成／無法入內原因<textarea name="reason" rows="2">${esc(x.reason)}</textarea></label><label>本次會勘範圍<textarea name="scope" rows="2">${esc(x.scope)}</textarea></label>
-      <div class="statement-preview"><strong>簽署前聲明</strong><p>${esc(x.statement.text)}</p></div><p class="micro">建議完成紀錄後再簽。若先簽，表單會列出簽署時待補項目。</p>
-      <label>簽署人角色<select name="role">${Object.entries(SIGNER_ROLES).filter(([key]) => unitId || !['resident', 'proxy', 'management'].includes(key)).map(([v, t]) => `<option value="${v}" ${v === defaultRole ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label><span id="signoffNameLabel">姓名（觸控簽名選填，可直接簽）</span><input name="name" maxlength="200" autocomplete="off"></label><div class="two-col"><label>單位<input name="org" maxlength="200"></label><label>職稱<input name="title" maxlength="200"></label></div><label>與住戶關係（代理人必填）<input name="relation" maxlength="200"></label>
-      <label>簽認方式<select name="signerStatus">${Object.entries(SIGNER_STATUSES).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>${profile ? '<label class="check-label"><input name="useProfile" type="checkbox">鑑定人員使用裝置預存簽名（只適用鑑定人員，表上會註明）</label>' : ''}<label>拒簽／不在場原因<input name="signerReason" maxlength="500"></label><label>紙本簽章照片<input name="paper" type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif" capture="environment"></label><p class="micro">拒簽、不在場須先由鑑定人員在本表簽名見證。紙本簽章照片只存於本機案件與匯出的案件檔。</p><button type="submit" class="primary full">交付手機開始觸控簽名</button></form>
-      <div class="choice-chips"><button type="button" id="blankSignoff">空白簽認單</button>${x.signers.length ? '<button type="button" id="exportSignoff">預覽／匯出簽認單</button>' : ''}</div>`);
+    openModal(unitId ? `${u.code} · 會勘簽認` : '本批次會同人員簽到', signoffModalHTML({ p, u, x, unitId, visitId, changed, profile, active, defaultRole }));
+    const form = $('#signoffForm');
     const updateSignerMode = () => {
-      const signed = $('#signoffForm [name=signerStatus]').value === 'signed';
-      $('#signoffForm [name=name]').required = !signed;
+      const signerStatus = form.elements.signerStatus.value, signed = signerStatus === 'signed';
+      form.elements.name.required = !signed;
       $('#signoffNameLabel').textContent = signed ? '姓名（選填，可直接觸控簽名）' : '姓名（此紀錄必填）';
-      $('#signoffForm button[type=submit]').textContent = signed ? '交付手機開始觸控簽名' : '保存簽認紀錄';
+      form.querySelector('[data-signoff-unit-reason]').hidden = !['partial', 'inaccessible'].includes(form.elements.status.value);
+      form.querySelector('[data-signoff-relation]').hidden = form.elements.role.value !== 'proxy';
+      form.querySelector('[data-signoff-reason]').hidden = !['refused', 'absent'].includes(signerStatus);
+      form.querySelector('[data-signoff-paper]').hidden = signerStatus !== 'paper';
+      form.querySelector('button[type=submit]').textContent = signed ? '交付手機開始觸控簽名' : '保存簽認紀錄';
     };
-    $('#signoffForm [name=signerStatus]').onchange = updateSignerMode;
+    for (const name of ['signerStatus', 'status', 'role']) form.elements[name].onchange = updateSignerMode;
     updateSignerMode();
-    $('#signoffForm').onsubmit = async event => {
+    const quickStart = async previewOpen => {
+      $('#modalError').hidden = true;
+      form.elements.signerStatus.value = 'signed';
+      if (!['resident', 'proxy', 'management'].includes(form.elements.role.value)) form.elements.role.value = defaultRole;
+      updateSignerMode();
+      let draft = clone(x);
+      try {
+        const signer = snapshotForm(draft);
+        draft = await revisedSignoff(getProject(), draft);
+        closeModal(true); startHandoff(draft, signer, p, u, previewOpen);
+      } catch (error) { $('#modalError').textContent = error.message; $('#modalError').hidden = false; }
+    };
+    if ($('#quickResidentSign')) $('#quickResidentSign').onclick = () => quickStart(false);
+    if ($('#quickPreviewSign')) $('#quickPreviewSign').onclick = () => quickStart(true);
+    if ($('#openResidentCopyTop')) $('#openResidentCopyTop').onclick = () => action(() => outputResidentCopy(unitId), '製作住戶留存檔');
+    form.onsubmit = async event => {
       event.preventDefault();
       let draft = clone(x);
       try {
-        const signer = snapshotForm(draft), file = $('#signoffForm [name=paper]').files[0];
+        const signer = snapshotForm(draft), file = form.elements.paper.files[0];
         draft = await revisedSignoff(getProject(), draft);
         if (['refused', 'absent'].includes(signer.status)) {
           const witness = draft.signers.find(y => y.group === 'surveyor' && y.status === 'signed' && !y.voided);
           assert(witness, '請先由鑑定人員在本版簽名，才能記錄拒簽或不在場'); signer.attestedBy = witness.id;
           if (signer.status === 'absent') assert(signer.reason, '請填不在場原因');
         }
-        if (signer.status === 'signed' && $('#signoffForm [name=useProfile]')?.checked) action(async () => {
+        if (signer.status === 'signed' && form.elements.useProfile?.checked) action(async () => {
           assert(signer.group === 'surveyor' && p.signingSettings?.allowProfileSignature && profile, '預存簽名只供已啟用的鑑定人員使用');
           const asset = await assetFromBlob(profile.blob, `${signer.name || SIGNER_ROLES[signer.role]}-預存簽名.png`, 'signature');
           signer.mediaId = asset.meta.id; signer.strokes = clone(profile.strokes); signer.source = 'profile'; draft.signers.push(signer);
           await persist(draft, asset); closeModal(true); await render(); await open(unitId, visitId, date);
         });
-        else if (signer.status === 'signed') { closeModal(true); startHandoff(draft, signer, p, u); }
+        else if (signer.status === 'signed') { closeModal(true); startHandoff(draft, signer, p, u, false); }
         else action(async () => {
           let asset;
           if (signer.status === 'paper') { assert(file, '請拍攝或選取紙本簽章照片'); asset = await assetFromBlob(file, file.name, 'image'); signer.mediaId = asset.meta.id; }
@@ -126,6 +151,7 @@ export function createSignoffController(api) {
       if (voidButton) openVoidForm(voidButton, reason => action(async () => { const draft = clone(x); draft.signers.find(y => y.id === voidButton.dataset.voidSigner).voided = { at: now(), reason }; await persist(draft); closeModal(true); await render(); await open(unitId, visitId, date); }, '作廢簽認紀錄'));
       if (event.target.closest('#blankSignoff')) action(async () => output(x, true));
       if (event.target.closest('#exportSignoff')) action(async () => output(x, false));
+      if (event.target.closest('#exportResidentCopy')) action(() => outputResidentCopy(unitId), '製作住戶留存檔');
     };
   }
   async function output(x, blank) {
@@ -142,6 +168,38 @@ export function createSignoffController(api) {
       const images = await signoffPNGs(p, x, getMedia, { blank, changed });
       for (const [i, blob] of images.entries()) download(blob, `${p.code}-${x.unitId ? p.units.find(u => u.id === x.unitId).code : '批次簽到'}-會勘簽認${blank ? '-空白' : ''}${images.length > 1 ? '-第' + (i + 1) + '頁' : ''}.png`);
     }, '產生簽認單 PNG');
+  }
+  async function outputResidentCopy(targetUnitId) {
+    const p = getProject(), u = p.units.find(item => item.id === targetUnitId); assert(u, '請先選擇戶別');
+    const x = await exportSignoff(p, targetUnitId), changed = await signoffChanged(p, x), shortCode = x.snapshotHash.slice(0, 8);
+    const attachment = await renderAttachment(p, async mid => (await getMedia(mid)).blob, { unitId: u.id, format: 'standard', includeEmpty: true, includeSignoffs: true, toc: false, pageStart: 1, pagePrefix: '' });
+    const html = decorateResidentCopyHTML(attachment.html, p, u, x);
+    const htmlBlob = new Blob([html], { type: 'text/html;charset=utf-8' }), baseName = `${p.code}-${u.code}-住戶會勘留存參考`;
+    const htmlFile = new File([htmlBlob], `${baseName}.html`, { type: 'text/html' });
+    let canSharePng = false, canShareHtml = false;
+    try {
+      canSharePng = !!navigator.share && !!navigator.canShare?.({ files: [new File([new Uint8Array([137, 80, 78, 71])], 'p.png', { type: 'image/png' })] });
+      canShareHtml = !!navigator.share && !!navigator.canShare?.({ files: [htmlFile] });
+    } catch {}
+    const url = URL.createObjectURL(htmlBlob);
+    openModal(`${u.code} · 住戶會勘留存檔`, residentCopyModalHTML(shortCode, canSharePng, canShareHtml), () => URL.revokeObjectURL(url));
+    $('#residentCopyPreview').src = url;
+    $('#printResidentCopy').onclick = () => $('#residentCopyPreview').contentWindow.print();
+    $('#downloadResidentHtml').onclick = () => { download(htmlBlob, `${baseName}.html`); $('#residentCopyStatus').textContent = '已下載住戶留存 HTML。'; };
+    const makePngs = () => residentCopyPNGs(p, x, getMedia, { changed, renderPhoto: photo => photoBlob(p, photo, true) });
+    $('#downloadResidentPng').onclick = () => action(async () => {
+      const images = await makePngs();
+      for (const [i, blob] of images.entries()) download(blob, `${baseName}${images.length > 1 ? '-第' + (i + 1) + '頁' : ''}.png`);
+      $('#residentCopyStatus').textContent = `已下載 ${images.length} 張留存 PNG。`;
+    }, '產生住戶留存 PNG');
+    if (canSharePng) $('#shareResidentPng').onclick = () => action(async () => {
+      const images = await makePngs();
+      const files = images.map((blob, i) => new File([blob], `${baseName}${images.length > 1 ? '-第' + (i + 1) + '頁' : ''}.png`, { type: 'image/png' }));
+      try { await navigator.share({ files, title: `${p.code} ${u.code} 會勘留存參考` }); $('#residentCopyStatus').textContent = '已交給系統分享。'; } catch (e) { if (e?.name !== 'AbortError') throw e; }
+    }, '準備分享圖檔');
+    if (canShareHtml) $('#shareResidentHtml').onclick = () => action(async () => {
+      try { await navigator.share({ files: [htmlFile], title: `${p.code} ${u.code} 會勘留存參考` }); $('#residentCopyStatus').textContent = '已交給系統分享。'; } catch (e) { if (e?.name !== 'AbortError') throw e; }
+    }, '準備分享 HTML');
   }
   async function settings() {
     const p = getProject(), s = p.signingSettings || { statement: { resident: '', attendee: '' }, attendeePolicy: 'visit-sheet', allowProfileSignature: false };
@@ -191,12 +249,52 @@ export function createSignoffController(api) {
       }, '產生各戶簽認單 PNG');
     }, '製作所選簽認單');
   }
-  function startHandoff(draft, signer, p, u) {
+  function startHandoff(draft, signer, p, u, previewOpen = false) {
+    clearHandoffURLs();
     const host = $('#signoffHandoff'); overlay = host;
     host.hidden = false; $('#app').inert = true;
     host.requestFullscreen?.().catch?.(() => {});
-    host.innerHTML = `<div class="signoff-handoff-body"><h1>${esc(p.code)} · ${esc(u?.code || '批次簽到')}</h1><p>${esc(draft.date)} · ${esc(draft.scope || '本次會勘範圍如前頁')}</p><p>${esc(draft.statement.text)}</p><p class="micro">本次簽名資料僅用於本案現況鑑定紀錄，保存在本裝置，不會上傳。觸控簽名不是數位簽章。</p><h2>${esc([signer.name, SIGNER_ROLES[signer.role]].filter(Boolean).join(' · '))}</h2><p id="signoffTurnHint" class="micro">請在下方簽名；橫放手機較方便，直放仍可簽。</p><canvas id="signoffCanvas" aria-label="手寫簽名區"></canvas><p id="signoffDrawError" role="alert"></p><div class="choice-chips"><button id="signoffClear" class="secondary">清除重簽</button><button id="signoffSave" class="primary">確認簽名</button></div></div>`;
-    drawing = createDrawing($('#signoffCanvas'));
+    const unitRecords = u ? p.records.filter(r => r.unitId === u.id && r.visitId === draft.visitId) : [];
+    host.innerHTML = `<div class="signoff-handoff-body"><h1>${esc(p.code)} · ${esc(u?.code || '批次簽到')}</h1><p>${esc(draft.date)} · ${esc(draft.scope || '本次會勘範圍如紀錄所示')}</p>${handoffPreviewHTML(p, u, draft.visitId)}<p>${esc(draft.statement.text)}</p><p class="micro handoff-safeguard">【聲明】${esc(RESIDENT_COPY_NOTICE)}。觸控簽名非數位簽章。</p><h2>${esc([signer.name, SIGNER_ROLES[signer.role]].filter(Boolean).join(' · '))}</h2><p id="signoffTurnHint" class="micro">請在下方簽名；橫放手機較方便，直放仍可簽。</p><canvas id="signoffCanvas" aria-label="手寫簽名區"></canvas><p id="signoffDrawError" role="alert"></p><div class="choice-chips"><button id="signoffClear" class="secondary">清除重簽</button><button id="signoffSave" class="primary">確認簽名</button></div></div>`;
+    let previewLoaded = false;
+    const loadPreviewImages = async () => {
+      if (previewLoaded || !u) return;
+      previewLoaded = true;
+      for (const btn of host.querySelectorAll('.handoff-photo-btn')) {
+        if (overlay !== host) return;
+        const ph = unitRecords.find(r => r.id === btn.dataset.handoffRecord)?.photos.find(item => item.mediaId === btn.dataset.handoffMedia);
+        if (!ph) continue;
+        try {
+          const blob = await photoBlob(p, ph, false);
+          if (overlay !== host) return;
+          const url = URL.createObjectURL(blob); handoffURLs.push(url); btn.querySelector('img').src = url;
+        } catch {}
+      }
+    };
+    const previewEl = $('#handoffUnitPreview');
+    if (previewEl) {
+      if (previewOpen) previewEl.open = true;
+      previewEl.addEventListener('toggle', () => { if (previewEl.open) loadPreviewImages(); });
+      if (previewEl.open) loadPreviewImages();
+      $('#handoffGotoSign').onclick = () => $('#signoffCanvas')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      previewEl.onclick = async event => {
+        const btn = event.target.closest('.handoff-photo-btn');
+        const ph = btn && unitRecords.find(r => r.id === btn.dataset.handoffRecord)?.photos.find(item => item.mediaId === btn.dataset.handoffMedia);
+        if (!ph) return;
+        const thumbSrc = btn.querySelector('img')?.src || '';
+        if (thumbSrc) $('#handoffLightboxImg').src = thumbSrc;
+        $('#handoffLightboxCaption').textContent = btn.dataset.handoffCaption;
+        $('#handoffLightbox').hidden = false;
+        try {
+          const blob = await photoBlob(p, ph, true);
+          if (overlay !== host || $('#handoffLightbox').hidden) return;
+          const url = URL.createObjectURL(blob); handoffURLs.push(url);
+          $('#handoffLightboxImg').src = url;
+        } catch {}
+      };
+      $('#closeHandoffLightbox').onclick = () => { $('#handoffLightbox').hidden = true; };
+    }
+    drawing = createSignatureDrawing($('#signoffCanvas'));
     $('#signoffClear').onclick = () => drawing.clear();
     $('#signoffSave').onclick = async () => {
       if (!drawing.valid()) { $('#signoffDrawError').textContent = '筆跡過短，請重新簽名。'; return; }
@@ -204,8 +302,8 @@ export function createSignoffController(api) {
       try {
         const blob = await drawing.png(), asset = await assetFromBlob(blob, `${signer.name || SIGNER_ROLES[signer.role]}-簽名.png`, 'signature');
         signer.mediaId = asset.meta.id; signer.strokes = drawing.data(); draft.signers.push(signer);
-        await persist(draft, asset);
-        host.innerHTML = '<div class="signoff-handoff-body signoff-saved"><h1>簽名已保存</h1><p>請將手機交還鑑定人員。</p><button id="signoffReturn" class="primary">長按 1.5 秒：交還確認</button></div>';
+        await persist(draft, asset); clearHandoffURLs();
+        host.innerHTML = '<div class="signoff-handoff-body signoff-saved"><h1>簽名已保存</h1><p>請將手機交還鑑定人員（交還後可匯出住戶留存檔）。</p><button id="signoffReturn" class="primary">長按 1.5 秒：交還確認</button></div>';
         const button = $('#signoffReturn');
         const cancel = () => { clearTimeout(held); held = null; button.classList.remove('holding'); };
         button.onpointerdown = event => { event.preventDefault(); cancel(); button.setPointerCapture(event.pointerId); button.classList.add('holding'); held = setTimeout(async () => { cancel(); endHandoff(); await render(); await open(context.unitId, context.visitId, context.date); }, 1500); };
@@ -222,50 +320,10 @@ export function createSignoffController(api) {
   function warnHandoff(event) { if (overlay) { event.preventDefault(); event.returnValue = ''; } }
   function endHandoff() {
     if (!overlay) return;
+    clearHandoffURLs();
     drawing?.dispose(); drawing = null; overlay._wakeLock?.release?.(); overlay.hidden = true; overlay.innerHTML = ''; overlay = null; $('#app').inert = false;
     if (document.fullscreenElement) document.exitFullscreen?.().catch?.(() => {});
     window.removeEventListener('popstate', keepHandoff); window.removeEventListener('beforeunload', warnHandoff);
   }
-  return { open, output, settings, selectMany };
-}
-
-function createDrawing(canvas) {
-  let strokes = [], active = null, pointer = null, width = 1, height = 1;
-  const ctx = canvas.getContext('2d');
-  function resize() {
-    const box = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 3);
-    width = Math.max(1, box.width); height = Math.max(1, box.height);
-    canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); redraw();
-  }
-  function redraw() {
-    ctx.clearRect(0, 0, width, height); ctx.strokeStyle = '#111'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const stroke of strokes) {
-      if (!stroke.length) continue;
-      ctx.beginPath(); ctx.moveTo(stroke[0].x * width, stroke[0].y * height);
-      for (let i = 1; i < stroke.length; i++) {
-        const a = stroke[i - 1], b = stroke[i]; ctx.quadraticCurveTo(a.x * width, a.y * height, (a.x + b.x) * width / 2, (a.y + b.y) * height / 2);
-      }
-      const last = stroke.at(-1); ctx.lineTo(last.x * width, last.y * height); ctx.stroke();
-    }
-  }
-  const point = event => { const box = canvas.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)), y: Math.min(1, Math.max(0, (event.clientY - box.top) / box.height)), t: Math.max(0, Math.round(performance.now() - canvas._started)), p: event.pressure || .5 }; };
-  canvas.onpointerdown = event => { if (pointer !== null) return; pointer = event.pointerId; canvas.setPointerCapture(pointer); canvas._started = performance.now(); active = [point(event)]; strokes.push(active); redraw(); };
-  canvas.onpointermove = event => { if (event.pointerId !== pointer || !active) return; active.push(point(event)); redraw(); };
-  canvas.onpointerup = canvas.onpointercancel = event => { if (event.pointerId !== pointer) return; if (event.type === 'pointerup' && active) active.push(point(event)); else strokes.pop(); pointer = null; active = null; redraw(); };
-  const observer = new ResizeObserver(resize); observer.observe(canvas); resize();
-  return {
-    clear() { strokes = []; active = null; pointer = null; redraw(); },
-    valid() { const points = strokes.flat(); let distance = 0; for (const stroke of strokes) for (let i = 1; i < stroke.length; i++) distance += Math.hypot((stroke[i].x - stroke[i - 1].x) * width, (stroke[i].y - stroke[i - 1].y) * height); return points.length >= 10 && distance >= width * .08; },
-    data() { return { aspect: width / height, strokes: clone(strokes) }; },
-    async png() {
-      const points = strokes.flat(), xs = points.map(p => p.x), ys = points.map(p => p.y);
-      const pad = .04, left = Math.max(0, Math.min(...xs) - pad), right = Math.min(1, Math.max(...xs) + pad), top = Math.max(0, Math.min(...ys) - pad), bottom = Math.min(1, Math.max(...ys) + pad);
-      const crop = document.createElement('canvas'), scale = Math.min(1, 1200 / Math.max(1, (right - left) * canvas.width));
-      crop.width = Math.max(1, Math.ceil((right - left) * canvas.width * scale)); crop.height = Math.max(1, Math.ceil((bottom - top) * canvas.height * scale));
-      crop.getContext('2d').drawImage(canvas, left * canvas.width, top * canvas.height, (right - left) * canvas.width, (bottom - top) * canvas.height, 0, 0, crop.width, crop.height);
-      return blobFromCanvas(crop);
-    },
-    dispose() { observer.disconnect(); canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null; }
-  };
+  return { open, output, outputResidentCopy, settings, selectMany };
 }
