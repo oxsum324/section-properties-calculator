@@ -244,3 +244,20 @@ test('Annex 3 keeps each signature with its unit and excludes changed or superse
   assert.doesNotMatch(await signoffRosterHTML(p, [u.id], none), /<img|115\/10\/25/);
   assert.equal(x.signers.length, 1);
 });
+
+test('resident defaults upgrade only for fresh consent, with exceptions and custom text preserved', async () => {
+  const { p, u, x } = await revisionFixture();
+  const original = clone(x);
+  p.signingSettings.statement.resident = '本人已於上列日期會同鑑定人員進行本建築物（單元）現況會勘，並知悉本次紀錄範圍如上。本簽名僅確認會同會勘之事實與紀錄範圍，不代表同意、承認或放棄任何有關損害原因、責任歸屬或鑑定結論之主張。';
+  const draft = proposedSignoff(p, u.id, x.visitId);
+  assert.match(draft.statement.text, /本簽名僅供本次會勘紀錄使用。/);
+  draft.status = 'inaccessible';
+  assert.match((await revisedSignoff(p, draft)).statement.text, /未能入內會勘/);
+  draft.status = 'partial';
+  assert.match((await revisedSignoff(p, draft)).statement.text, /僅完成部分房屋現況會勘/);
+  p.signingSettings.statement.resident = '本案自訂聲明';
+  assert.equal(proposedSignoff(p, u.id, x.visitId).statement.text, '本案自訂聲明');
+  assert.deepEqual(await revisedSignoff(p, clone(x)), original);
+  assert.equal((await revisedSignoff(p, { ...clone(x), scope: '二樓' })).statement.text, '本案自訂聲明');
+  assert.deepEqual(x, original);
+});

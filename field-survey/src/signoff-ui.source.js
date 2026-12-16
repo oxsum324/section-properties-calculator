@@ -1,5 +1,5 @@
 import { defaultSigningSettings, clone, id, now, sha256, latestSignoffVisit, photoStampText, sortedUnits, SIGNER_ROLES, assert } from './model.js';
-import { residentSigners, signoffModalHTML, residentCopyModalHTML, bulkSignoffPickerHTML, handoffScreenHTML, createSignatureDrawing, decorateResidentCopyHTML, proposedSignoff, revisedSignoff, exportSignoff, sealSignoff, signoffChanged, signoffHTML, signoffPNGs, signoffRosterHTML, signoffRosterPNGs, residentCopyPNGs } from './signoff.js';
+import { residentText, residentSigners, signoffModalHTML, residentCopyModalHTML, bulkSignoffPickerHTML, handoffScreenHTML, createSignatureDrawing, decorateResidentCopyHTML, proposedSignoff, revisedSignoff, exportSignoff, sealSignoff, signoffChanged, signoffHTML, signoffPNGs, signoffRosterHTML, signoffRosterPNGs, residentCopyPNGs } from './signoff.js';
 import { getProfileSignature, saveProfileSignature } from './store.js';
 import { markedImage } from './annotation.js';
 import { renderAttachment } from './report.js';
@@ -234,7 +234,7 @@ export function createSignoffController(api) {
     const p = getProject(), s = p.signingSettings || { statement: { resident: '', attendee: '' }, attendeePolicy: 'visit-sheet', allowProfileSignature: false };
     const existing = (p.signoffs || []).flatMap(x => x.signers.filter(y => y.group === 'surveyor' && y.status === 'signed' && y.source === 'live' && !y.voided).map(y => ({ y, x })));
     const profile = await getProfileSignature();
-    openModal('會勘簽認設定', `<form id="signoffSettings"><label>住戶側聲明<textarea name="resident" rows="5" required>${esc(s.statement.resident)}</textarea></label><label>會同人員聲明<textarea name="attendee" rows="4" required>${esc(s.statement.attendee)}</textarea></label><label>會同人員簽認方式<select name="attendeePolicy"><option value="visit-sheet" ${s.attendeePolicy === 'visit-sheet' ? 'selected' : ''}>每批次每日簽到一次</option><option value="per-unit" ${s.attendeePolicy === 'per-unit' ? 'selected' : ''}>每戶重簽</option></select></label><label class="check-label"><input name="allowProfileSignature" type="checkbox" ${s.allowProfileSignature ? 'checked' : ''}>允許鑑定人員使用本裝置預存簽名</label><button class="primary" type="submit">保存簽認設定</button></form><hr><p>本裝置預存簽名：${profile ? esc(profile.updatedAt) : '尚無'}。先在本案親簽一次，再選擇下方簽名存到本裝置；其他案件可使用，但不會隨程式發布。</p>${existing.length ? `<label>選擇已親簽的鑑定人員<select id="profileSource">${existing.map(({ y }) => `<option value="${esc(y.id)}">${esc(y.name || '姓名未另填')} · ${esc(y.signedAt)}</option>`).join('')}</select></label><button id="saveSignatureProfile" class="secondary">存為本裝置預存簽名</button>` : '<p class="micro">本案尚無鑑定人員親簽。</p>'}`);
+    openModal('會勘簽認設定', `<form id="signoffSettings"><label>住戶側聲明<textarea name="resident" rows="5" required>${esc(residentText(p))}</textarea></label><label>會同人員聲明<textarea name="attendee" rows="4" required>${esc(s.statement.attendee)}</textarea></label><label>會同人員簽認方式<select name="attendeePolicy"><option value="visit-sheet" ${s.attendeePolicy === 'visit-sheet' ? 'selected' : ''}>每批次每日簽到一次</option><option value="per-unit" ${s.attendeePolicy === 'per-unit' ? 'selected' : ''}>每戶重簽</option></select></label><label class="check-label"><input name="allowProfileSignature" type="checkbox" ${s.allowProfileSignature ? 'checked' : ''}>允許鑑定人員使用本裝置預存簽名</label><button class="primary" type="submit">保存簽認設定</button></form><hr><p>本裝置預存簽名：${profile ? esc(profile.updatedAt) : '尚無'}。先在本案親簽一次，再選擇下方簽名存到本裝置；其他案件可使用，但不會隨程式發布。</p>${existing.length ? `<label>選擇已親簽的鑑定人員<select id="profileSource">${existing.map(({ y }) => `<option value="${esc(y.id)}">${esc(y.name || '姓名未另填')} · ${esc(y.signedAt)}</option>`).join('')}</select></label><button id="saveSignatureProfile" class="secondary">存為本裝置預存簽名</button>` : '<p class="micro">本案尚無鑑定人員親簽。</p>'}`);
     $('#signoffSettings').onsubmit = event => { event.preventDefault(); action(async () => {
       const form = new FormData($('#signoffSettings'));
       await commit(next => { next.signingSettings = { ...next.signingSettings, statement: { resident: String(form.get('resident')).trim(), attendee: String(form.get('attendee')).trim() }, attendeePolicy: String(form.get('attendeePolicy')), allowProfileSignature: form.has('allowProfileSignature'), surveyors: next.signingSettings?.surveyors || [] }; });
@@ -385,7 +385,7 @@ export function createSignoffController(api) {
       if (previewOpen) previewEl.open = true;
       previewEl.addEventListener('toggle', () => { if (previewEl.open) loadPreviewImages(); });
       if (previewEl.open) loadPreviewImages();
-      $('#handoffGotoSign').onclick = () => $('#signoffCanvas')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('#handoffGotoSign').onclick = () => { previewEl.open = false; host.scrollTop = 0; };
       previewEl.onclick = async event => {
         const btn = event.target.closest('.handoff-photo-btn');
         const ph = btn && unitRecords.find(r => r.id === btn.dataset.handoffRecord)?.photos.find(item => item.mediaId === btn.dataset.handoffMedia);
@@ -413,7 +413,7 @@ export function createSignoffController(api) {
         signer.mediaId = asset.meta.id; signer.strokes = drawing.data();
         await persist({ ...draft, signers: [...draft.signers, signer] }, asset); clearHandoffURLs();
         drawing.dispose(); drawing = null;
-        host.innerHTML = `<div class="signoff-handoff-body signoff-saved"><h1>${signer.group === 'resident' ? '住戶簽名已保存' : '簽名已保存'}</h1><p>${u ? esc(u.code) + ' · ' : ''}請將手機交還鑑定人員。</p><button id="signoffReturn" class="primary">長按 1.5 秒：交還確認</button></div>`;
+        host.innerHTML = `<div class="signoff-handoff-body signoff-saved"><h1>${signer.group === 'resident' ? '住戶簽名已保存' : '簽名已保存'}</h1><p>請將手機交還鑑定人員。</p><button id="signoffReturn" class="primary">長按 1.5 秒：交還確認</button></div>`;
         host.scrollTop = 0;
         const button = $('#signoffReturn');
         const cancel = () => { clearTimeout(held); held = null; button.classList.remove('holding'); };
@@ -424,7 +424,7 @@ export function createSignoffController(api) {
     history.pushState({ surveySignoff: true }, '');
     window.addEventListener('popstate', keepHandoff);
     window.addEventListener('beforeunload', warnHandoff);
-    screen.orientation?.lock?.('landscape')?.catch?.(() => {});
+    if (signer.group !== 'resident') screen.orientation?.lock?.('landscape')?.catch?.(() => {});
     navigator.wakeLock?.request?.('screen').then(lock => { if (overlay === host) host._wakeLock = lock; else lock.release(); }).catch(() => {});
   }
   function keepHandoff() { if (overlay) history.pushState({ surveySignoff: true }, ''); }

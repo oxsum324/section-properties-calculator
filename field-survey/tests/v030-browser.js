@@ -40,7 +40,23 @@ export async function verifyV030(browser, base, out) {
     await clickSurvey(page, '#signoffForm button[type=submit]');
     await page.locator('#signoffCanvas').waitFor();
     assert.equal(await page.locator('#signoffHandoff h1').textContent(), '住戶簽名');
-    assert.match(await page.locator('#signoffTurnHint').textContent(), /A101.*所有權人或代表人/);
+    assert.equal(await page.locator('#signoffTurnHint').textContent(), '請在下方簽名');
+    const statement = '本人確認本日已進行房屋現況會勘。\n本簽名僅供本次會勘紀錄使用。';
+    assert.equal(await page.locator('#signoffHandoff .handoff-statement').textContent(), statement);
+    assert.match(await page.locator('#signoffHandoff').innerText(), /測試地址/);
+    assert.match(await page.locator('#signoffHandoff').innerText(), /民國\d+年\d+月\d+日/);
+    assert.doesNotMatch(await page.locator('#signoffHandoff').innerText(), /A101|案號|附件三|所有權人|張照片|非數位簽章/);
+    await clickSurvey(page, '#handoffUnitPreview summary');
+    assert.match(await page.locator('#handoffUnitPreview').innerText(), /SIGNOFF-TEST.*A101/);
+    await clickSurvey(page, '#handoffGotoSign');
+    assert.equal(await page.locator('#handoffUnitPreview').evaluate(el => el.open), false);
+    for (const [width, height] of [[320,568], [844,390], [390,844]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => {
+        const host = document.querySelector('#signoffHandoff'), button = document.querySelector('#signoffSave');
+        return host.scrollWidth <= host.clientWidth + 1 && button.getBoundingClientRect().bottom <= host.clientHeight;
+      });
+    }
     assert.doesNotMatch(await page.locator('#signoffHandoff').innerText(), /申請單位|陪同人員|施工廠商|鑑定人員簽名/);
     await page.screenshot({ path: path.join(out, 'resident-handoff.png') });
     assert.equal(await page.locator('#app').evaluate(el => el.inert), true, 'handoff locks the main interface');
@@ -49,6 +65,7 @@ export async function verifyV030(browser, base, out) {
     await page.evaluate(() => history.back()); await page.waitForTimeout(150);
     assert.equal(await page.locator('#signoffHandoff').isVisible(), true, 'browser back remains on the handoff screen');
     await signAndReturn(page);
+    assert.equal(await page.evaluate(async () => (await (await import('./store.js')).allProjects())[0].signoffs[0].signedContent.consent.statement.text), statement);
     await clickSurvey(page, '#residentSignatureFiles summary');
     const downloadEvent = page.waitForEvent('download');
     await clickSurvey(page, '[data-resident-png]');

@@ -26,7 +26,7 @@ export const SIGNER_GROUPS = { resident: '住戶側', attendee: '會同人員', 
 export const SIGNER_ROLES = { resident: '住戶本人', proxy: '家屬／代理人', management: '管委會／管理員', contractor: '施工廠商', supervisor: '監造單位', owner: '起造人代表', other: '其他', surveyor: '鑑定人員' };
 export const SIGNER_STATUSES = { signed: '已簽名', refused: '拒簽', absent: '不在場', paper: '紙本簽章' };
 export const DEFAULT_SIGNING_STATEMENTS = Object.freeze({
-  resident: '本人已於上列日期會同鑑定人員進行本建築物（單元）現況會勘，並知悉本次紀錄範圍如上。本簽名僅確認會同會勘之事實與紀錄範圍，不代表同意、承認或放棄任何有關損害原因、責任歸屬或鑑定結論之主張。',
+  resident: '本人確認本日已進行房屋現況會勘。\n本簽名僅供本次會勘紀錄使用。',
   attendee: '本人已於上列日期到場會同進行現況會勘。本簽名僅確認到場會同之事實，不代表同意或承認任何鑑定結論。'
 });
 export const DETAIL_PRESETS = { beam: '梁底仰視', frame: '梁柱交接', wall: '純牆面', window: '有窗牆面', door: '有門牆面', corner: '轉角牆面', flatBeam: '展開：梁底仰視', flatFrame: '展開：梁柱交接', flatWall: '展開：純牆面', flatWindow: '展開：有窗牆面', flatDoor: '展開：有門牆面', flatCorner: '展開：轉角兩面', flatFloor: '地板（俯視）', flatCeiling: '平頂（仰視）' };

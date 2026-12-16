@@ -650,6 +650,30 @@ body.keyboard-open .report-bottom-pager{position:static}
 .workspace-mode-bar{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:10px;background:#e6ede8;border:1px solid #cad7ce}
 .workspace-mode-bar button{min-height:36px;padding:4px 10px;font-size:13px;border-radius:8px;color:var(--green)}
 .workspace-mode-bar button[aria-pressed="true"]{background:var(--green);color:#fff}
+.resident-handoff{max-width:680px;padding:clamp(12px,3svh,28px) 2px 16px}
+.resident-info h1{font-size:26px;line-height:1.35;color:var(--green)}
+.resident-info dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:15px 0 10px;line-height:1.5}
+.resident-info dt{color:var(--muted);font-size:15px;align-self:start;padding-top:2px}
+.resident-info dd{margin:0;font-size:17px;font-weight:600}
+.resident-info .handoff-preview{margin:6px 0 12px;border:0;border-block:1px solid var(--line);border-radius:0;background:white;padding:0}
+.resident-info summary{color:var(--accent);font-size:16px;min-height:46px}
+.resident-info .handoff-statement{font-size:17px;line-height:1.65;margin:12px 0 18px}
+.resident-exception{font-weight:600;color:#923e14}
+.resident-handoff #signoffTurnHint{font-size:15px;color:var(--muted)}
+.resident-handoff #signoffDrawError:empty{display:none}
+.resident-handoff #signoffCanvas{height:clamp(175px,32svh,335px);border-color:#77968e}
+.resident-handoff .choice-chips{display:grid;grid-template-columns:1fr 1.35fr;margin:14px 0 0;gap:10px}
+.resident-handoff .choice-chips button{min-height:50px;font-size:17px;padding:8px 4px}
+@media(max-height:650px){
+  .resident-handoff{padding-block:8px}
+  .resident-info dl,.resident-info .handoff-statement{margin:8px 0}
+  .resident-info .handoff-statement{font-size:16px}
+  .resident-handoff .choice-chips{margin-top:8px}
+}
+@media(orientation:landscape) and (min-width:540px){
+  .resident-handoff{display:grid;grid-template-columns:40% 1fr;gap:18px;max-width:1080px}
+  .resident-handoff #signoffCanvas{height:clamp(170px,calc(100svh - 138px),420px)}
+}
 .handoff-extra-actions{margin-top:10px}
 .review-handoff-card{margin-bottom:18px;background:#f2f6f2;border-color:#c6d5cb}
 .review-handoff-card .section-heading{margin-bottom:0;flex-wrap:wrap}

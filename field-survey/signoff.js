@@ -38,16 +38,26 @@ export function handoffScreenHTML(p, u, draft, signer) {
   const statusText = UNIT_STATES[draft.status] || '';
   const unitLine = u ? `${u.code}${u.address ? ' · ' + u.address : ''}` : '本批次會同人員簽到';
   const summaryLine = [rocDateShort(draft.date), u && statusText, u && `${draft.summary.records} 處紀錄、${draft.summary.photos} 張照片`].filter(Boolean).join(' · ');
-  const destination = isResident && u ? `確認後，簽名會填入 ${u.code} 的「所有權人或代表人」欄及附件三同戶簽名欄。` : '確認後，簽名會存入本次會勘紀錄。';
-  return `<div class="signoff-handoff-body">
-    <div class="handoff-head"><h1>${esc(title)}</h1><p class="handoff-unit-info"><strong>案號 ${esc(p.code)}</strong>　${esc(unitLine)}</p>
+  const resident = isResident && u;
+  const address = u && [u.address, u.building, u.floor].filter((part, i, parts) =>
+    part && !parts.slice(0, i).some(s => s?.includes(part))).join(' ');
+  const heading = resident ? `<div class="resident-info">
+    <h1>${esc(title)}</h1>
+    <dl><dt>${address ? '會勘地址' : '會勘戶別'}</dt><dd>${esc(address || u.code)}</dd>
+    <dt>會勘日期</dt><dd>民國${esc(rocDate(draft.date).replaceAll(' ', ''))}</dd></dl>
+    ${['partial', 'inaccessible'].includes(draft.status) ? `<p class="resident-exception">${esc(statusText)}${draft.reason ? ' · ' + esc(draft.reason) : ''}</p>` : ''}
+    ${handoffPreviewHTML(p, u, draft.visitId, draft)}
+    <p class="handoff-statement">${esc(draft.statement.text)}</p></div>` :
+    `<div class="handoff-head"><h1>${esc(title)}</h1><p class="handoff-unit-info"><strong>案號 ${esc(p.code)}</strong>　${esc(unitLine)}</p>
     <p class="handoff-status-pill">${esc(summaryLine)}</p>${draft.scope ? `<p class="micro">會勘範圍：${esc(draft.scope)}</p>` : ''}${draft.reason ? `<p class="micro">原因：${esc(draft.reason)}</p>` : ''}</div>
     ${handoffPreviewHTML(p, u, draft.visitId)}<p class="handoff-statement">${esc(draft.statement.text)}</p>
     <p class="micro handoff-safeguard">${esc(RESIDENT_COPY_NOTICE)}。觸控簽名非數位簽章。</p>
-    <h2 class="handoff-sign-label">${esc(title)}${signer.name ? ' · ' + esc(signer.name) : ''}</h2>
-    <p id="signoffTurnHint" class="micro">${esc(destination)}</p>
+    <h2 class="handoff-sign-label">${esc(title)}${signer.name ? ' · ' + esc(signer.name) : ''}</h2>`;
+  return `<div class="signoff-handoff-body${resident ? ' resident-handoff' : ''}">${heading}
+    <div class="handoff-pad">
+    <p id="signoffTurnHint" class="micro">${resident ? (signer.name ? esc(signer.name) + '，' : '') + '請在下方簽名' : '確認後，簽名會存入本次會勘紀錄。'}</p>
     <canvas id="signoffCanvas" aria-label="${esc(title)}手寫區" aria-describedby="signoffTurnHint"></canvas><p id="signoffDrawError" role="alert"></p>
-    <div class="choice-chips"><button id="signoffClear" class="secondary">清除重簽</button><button id="signoffSave" class="primary">確認簽名</button></div></div>`;
+    <div class="choice-chips"><button id="signoffClear" class="secondary">清除重簽</button><button id="signoffSave" class="primary">確認簽名</button></div></div></div>`;
 }
 
 export function signoffModalHTML({ p, u, x, unitId, visitId, changed, profile, active, defaultRole }) {
@@ -126,7 +136,7 @@ export function createSignatureDrawing(canvas) {
   };
 }
 
-export function handoffPreviewHTML(p, u, visitId) {
+export function handoffPreviewHTML(p, u, visitId, draft) {
   if (!u) return '';
   const unitRecords = p.records.filter(r => r.unitId === u.id && r.visitId === visitId);
   const photoTotal = unitRecords.reduce((n, r) => n + r.photos.filter(photoIncluded).length, 0);
@@ -137,7 +147,12 @@ export function handoffPreviewHTML(p, u, visitId) {
     const photos = r.photos.filter(photoIncluded);
     return `<article class="handoff-record-card"><strong>${esc(code)} · ${esc(loc)}</strong>${r.observedOn ? ` <span class="micro">（${esc(r.observedOn)}）</span>` : ''}<p>${esc(desc)}</p>${photos.length ? `<div class="handoff-photo-grid">${photos.map((ph, pi) => `<button type="button" class="handoff-photo-btn" data-handoff-record="${esc(r.id)}" data-handoff-media="${esc(ph.mediaId)}" data-handoff-caption="${esc(photoContent(r, ph).caption || `${code} · 照片 ${pi + 1}`)}"><img alt="${esc(code)} 照片 ${pi + 1}"><span>照片 ${pi + 1}</span></button>`).join('')}</div>` : ''}</article>`;
   }).join('') : '<p class="micro">本戶本次尚無位置紀錄。</p>';
-  return `<details id="handoffUnitPreview" class="handoff-preview"><summary>查看本戶本次會勘紀錄（${unitRecords.length} 處位置 · ${photoTotal} 張照片）</summary><div class="handoff-preview-body"><p class="micro handoff-safeguard">【本戶唯讀預覽】${esc(RESIDENT_COPY_NOTICE)}。畫面已鎖定本戶（${esc(u.code)}），不顯示他戶資料。</p>${cards}<button type="button" id="handoffGotoSign" class="secondary full">已閱畢本戶紀錄，前往下方簽名 ↓</button></div></details><div id="handoffLightbox" class="handoff-lightbox" hidden><div class="handoff-lightbox-card"><img id="handoffLightboxImg" alt="本戶照片放大檢視"><p id="handoffLightboxCaption"></p><button type="button" id="closeHandoffLightbox" class="primary full">關閉放大檢視，返回簽名</button></div></div>`;
+  return `<details id="handoffUnitPreview" class="handoff-preview"><summary>查看會勘紀錄</summary>
+    <div class="handoff-preview-body"><p>案號 ${esc(p.code)} · 戶別 ${esc(u.code)}</p>
+    <p>${draft ? esc(UNIT_STATES[draft.status]) + ' · ' : ''}${unitRecords.length} 處位置 · ${photoTotal} 張照片</p>
+    ${draft?.scope ? `<p>會勘範圍：${esc(draft.scope)}</p>` : ''}
+    <p class="micro handoff-safeguard">${esc(RESIDENT_COPY_NOTICE)}。觸控簽名非數位簽章。</p>${cards}
+    <button type="button" id="handoffGotoSign" class="secondary full">返回簽名</button></div></details><div id="handoffLightbox" class="handoff-lightbox" hidden><div class="handoff-lightbox-card"><img id="handoffLightboxImg" alt="本戶照片放大檢視"><p id="handoffLightboxCaption"></p><button type="button" id="closeHandoffLightbox" class="primary full">關閉放大檢視，返回簽名</button></div></div>`;
 }
 
 export function decorateResidentCopyHTML(attachmentHtml, p, u, x) {
@@ -166,6 +181,20 @@ export function decorateResidentCopyHTML(attachmentHtml, p, u, x) {
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const legacyResidentText = '本人已於上列日期會同鑑定人員進行本建築物（單元）現況會勘，並知悉本次紀錄範圍如上。本簽名僅確認會同會勘之事實與紀錄範圍，不代表同意、承認或放棄任何有關損害原因、責任歸屬或鑑定結論之主張。';
+export function residentText(p) {
+  const text = p.signingSettings?.statement?.resident;
+  return !text || text === legacyResidentText ? DEFAULT_SIGNING_STATEMENTS.resident : text;
+}
+
+function residentStatement(p, date, status) {
+  const text = residentText(p);
+  if (text !== DEFAULT_SIGNING_STATEMENTS.resident) return { text, revision: '1' };
+  const day = date === localDate() ? '本日' : '當日';
+  const fact = status === 'inaccessible' ? '未能入內會勘' : status === 'partial' ? '僅完成部分房屋現況會勘' : '已進行房屋現況會勘';
+  return { text: text.replace('本日已進行房屋現況會勘', day + fact), revision: '2' };
+}
+
 export function proposedSignoff(p, unitId, visitId) {
   const unit = p.units.find(u => u.id === unitId), visit = (p.visits || []).find(v => v.id === visitId);
   assert(unit && visit, '請先選擇戶別與會勘批次');
@@ -178,7 +207,7 @@ export function proposedSignoff(p, unitId, visitId) {
   return {
     id: id(), level: 'unit', unitId, visitId, date, weather: (p.signoffs || []).findLast(x => x.date === date && x.weather)?.weather || '', status: history?.status || unit.status,
     reason: history?.reason || unit.reason || '', scope: history?.scope || '',
-    statement: { text: p.signingSettings?.statement?.resident || DEFAULT_SIGNING_STATEMENTS.resident, revision: '1' },
+    statement: residentStatement(p, date, history?.status || unit.status),
     summary: {
       records: records.length, photos: records.flatMap(r => r.photos.filter(photoIncluded)).length,
       spaces: [...new Set(records.map(r => r.space.trim()).filter(Boolean))],
@@ -192,6 +221,7 @@ export function proposedSignoff(p, unitId, visitId) {
 export async function revisedSignoff(p, draft) {
   const previous = (p.signoffs || []).find(x => x.id === draft.id);
   if (!previous?.signers.length) {
+    if (draft.level === 'unit') draft.statement = residentStatement(p, draft.date, draft.status);
     if (draft.signedContent && await signoffContentChanged(p, draft)) { for (const key of ['signedContent', 'contentDigest', 'comparisonIdentity']) delete draft[key]; draft.recordsDigest = draft.snapshotHash = '0'.repeat(64); }
     return draft;
   }
@@ -201,7 +231,10 @@ export async function revisedSignoff(p, draft) {
   next.createdAt = next.updatedAt = now();
   for (const key of ['signedContent', 'contentDigest', 'comparisonIdentity', 'legacyTracking', 'sourceChanged', 'sourceSnapshotHash', 'sourceRecordsDigest']) delete next[key];
   next.recordsDigest = next.snapshotHash = '0'.repeat(64);
-  if (next.level === 'unit') next.summary = proposedSignoff(p, next.unitId, next.visitId).summary;
+  if (next.level === 'unit') {
+    next.summary = proposedSignoff(p, next.unitId, next.visitId).summary;
+    next.statement = residentStatement(p, next.date, next.status);
+  }
   return next;
 }
 export async function exportSignoff(p, unitId) {
