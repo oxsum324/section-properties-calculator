@@ -31,7 +31,11 @@ async function picture(blob) {
 async function unitEntry(p, uid, getMedia) {
   const u = p.units.find(item => item.id === uid);
   assert(u, '選取的戶別已不存在，請重新選取');
-  const x = latestUnitSignoff(p, uid), changed = x && await signoffChanged(p, x);
+  const x = latestUnitSignoff(p, uid), identity = x?.signedContent?.identity;
+  // Imported signoffs can be rebased onto a copy. Never transfer ink across addresses.
+  const moved = identity && (identity.code !== p.code || identity.unitCode !== u.code ||
+    ['address', 'building', 'floor'].some(key => identity[key] !== (u[key] || '')));
+  const changed = x && (moved || await signoffChanged(p, x));
   const active = x && !changed ? residentSigners(x) : [];
   const inks = [];
   for (const y of active) {
@@ -42,8 +46,9 @@ async function unitEntry(p, uid, getMedia) {
       `${u.code} 的簽名影像遺失或核對不符，請檢查備份`);
     inks.push(await picture(asset.blob));
   }
-  const address = u.address || [u.building, u.floor].filter(Boolean).join(' ');
-  return { code: u.code, address, inks, date: inks.length ? x.date : '', scope: inks.length ? x.scope : '',
+  const address = [u.address, u.building, u.floor].filter((v, i, parts) =>
+    v && !parts.slice(0, i).some(part => part?.includes(v))).join(' ');
+  return { code: u.code, address, inks, signedName: inks.length ? identity?.name : '', date: inks.length ? x.date : '', scope: inks.length ? x.scope : '',
     paper: active.some(y => y.status === 'paper'), changed: !!changed };
 }
 
@@ -54,7 +59,10 @@ export async function guildData(p, ids, getMedia) {
   const response = await fetch(new URL('./guild-logo.png', import.meta.url));
   assert(response.ok, '無法讀取公會表頭，請重新連線更新離線資源');
   const logo = await picture(await response.blob());
-  return { code: p.caseNumber || p.code, name: p.name, units, logo };
+  // Use the original project title when the only addition is the app's copy suffix.
+  const name = units.map(u => u.signedName).filter(n => n && p.name.startsWith(n) &&
+    /^(?:（還原副本）)+$/.test(p.name.slice(n.length))).sort((a, b) => a.length - b.length)[0] || p.name;
+  return { code: p.caseNumber || p.code, name, units, logo };
 }
 
 function front(data, fields, unit, annex) {

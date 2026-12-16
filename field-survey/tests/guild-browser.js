@@ -99,6 +99,19 @@ export async function verifyGuild(browser, base, out, { offline = true } = {}) {
     assert.equal(await frame.locator('.front').count(), 4);
     assert.equal(await frame.locator('.owner img').count(), 5);
     await save('guild-selected');
+    const restored = await page.evaluate(async () => {
+      const m = await import('./model.js'), s = await import('./store.js'), g = await import('./guild-form.js');
+      const p = (await s.allProjects())[0], { project, remap } = m.restoredCopy(p);
+      const media = new Map([...remap].map(([old, copy]) => [copy, old]));
+      const unit = project.units[0], load = () => g.guildData(project, [unit.id], id => s.getMedia(media.get(id)));
+      await m.rebaseSignoffs(project, p);
+      const same = await load();
+      unit.address = '另一戶的門牌';
+      await m.rebaseSignoffs(project, p);
+      const moved = await load();
+      return [same.name === p.name, same.units[0].inks.length, moved.units[0].inks.length];
+    });
+    assert.deepEqual(restored, [true, 1, 0]);
     const extra = await page.evaluate(async () => {
       const s = await import('./store.js'), g = await import('./guild-form.js'), w = await import('./guild-word.js');
       const p = (await s.allProjects())[0], u = p.units[0], data = await g.guildData(p, [u.id], s.getMedia);
