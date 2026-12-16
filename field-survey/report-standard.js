@@ -1,5 +1,5 @@
-import { exportSignoff, signoffChanged, signoffFields } from './signoff.js';
-import { clone, DETAIL_TEXTS, UNIT_STATES, assert, attachmentDescription } from './model.js';
+import { exportSignoff, signoffChanged, signoffFields, residentSigners, signingTime } from './signoff.js';
+import { clone, DETAIL_TEXTS, UNIT_STATES, SIGNER_ROLES, assert, attachmentDescription } from './model.js';
 
 export function attachmentHeaderHtml(index, escape) {
   const values = [index.caseNumber && '附件案號：'+index.caseNumber, index.orgName && '鑑定單位／委託人：'+index.orgName].filter(Boolean);
@@ -81,17 +81,15 @@ export async function standardPages({ index, project, encodeImage, encodeDetail,
           const changed = await signoffChanged(project, x), fields = signoffFields(project, x);
           const signedUnit = { ...unit, unit: fields['unit.code'], address: fields['unit.address'], segmentFloor: '', signedIdentity: x.signedContent?.identity };
           const floors = [...new Set((x.signedContent?.observations.records || project.records.filter(r => r.unitId === x.unitId && r.visitId === x.visitId)).map(r => r.floor).filter(Boolean))].join('、');
-          const visitAttendees = (project.signoffs || []).filter(v => v.level === 'visit' && v.visitId === x.visitId && v.date === x.date)
-            .flatMap(v => v.signers.filter(y => y.group === 'attendee' && y.status === 'signed' && !y.voided).map(y => y.name || '會同人員（姓名未另填）'));
-          const participants = x.signers.filter(y => !y.voided);
+          const participants = residentSigners(x);
           const chunks = participants.length ? Array.from({ length: Math.ceil(participants.length / 4) }, (_, i) => participants.slice(i * 4, i * 4 + 4)) : [[]];
           for (const [i, batch] of chunks.entries()) {
             const cards = [];
             for (const y of batch) {
               const src = y.status === 'signed' ? await encodeSignature(y.mediaId) : y.status === 'paper' ? await encodeSignature(y.mediaId, 'image') : '';
-              cards.push(`<div class="signoff-card"><div class="signoff-ink">${src ? `<img src="${src}" alt="${e(y.name || '姓名未另填')}${y.status === 'paper' ? '紙本簽章照片' : '簽名'}">` : ''}</div><div>姓名：${e(y.name || '未另填')}　${e(y.role)}　${e(y.relation || '')}</div><small>${e(y.signedAt || '')}　${y.status === 'refused' ? '拒簽：' + e(y.reason) : y.status === 'absent' ? '不在場：' + e(y.reason) : y.status === 'paper' ? '紙本簽章照片' : ''}</small></div>`);
+              cards.push(`<div class="signoff-card"><div class="signoff-ink">${src ? `<img src="${src}" alt="${e(y.name || '姓名未另填')}${y.status === 'paper' ? '紙本簽章照片' : '簽名'}">` : ''}</div><div>姓名：${e(y.name || '未另填')}　${e(SIGNER_ROLES[y.role])}　${e(y.relation || '')}</div><small>${e(signingTime(y))}　${y.status === 'refused' ? '拒簽：' + e(y.reason) : y.status === 'absent' ? '不在場：' + e(y.reason) : y.status === 'paper' ? '紙本簽章照片' : ''}</small></div>`);
             }
-            add(signedUnit, `<h2>建築物現況會勘簽認單${i ? '（續）' : ''}</h2><p>會勘日期：${e(x.date)}　天氣：${e(x.weather)}　狀態：${e(UNIT_STATES[x.status] || '')}</p><p>涵蓋樓層：${e(floors)}　會勘範圍：${e(x.scope)}　原因：${e(x.reason)}</p><p>簽署時：${x.summary.records} 處紀錄、${x.summary.photos} 張採用照片、${x.summary.pending} 項待補。</p>${changed ? '<p class="signoff-changed">簽署後紀錄有更動，請核對案件紀錄。</p>' : ''}${i ? '' : `<p class="signoff-statement">${e(x.statement.text)}</p>${visitAttendees.length ? `<p>當日會同人員：${e(visitAttendees.join('、'))}；詳 ${e(x.date)} 簽到表。</p>` : ''}`}<div class="signoff-grid">${cards.join('') || '<p>本次尚未簽認</p>'}</div><p>簽認識別短碼：${e(x.snapshotHash.slice(0, 8))}　｜　觸控簽名，非數位簽章</p>`, 'signoff-sheet', { signoffId: x.id });
+            add(signedUnit, `<h2>建築物現況會勘簽認單${i ? '（續）' : ''}</h2><p>會勘日期：${e(x.date)}　天氣：${e(x.weather)}　狀態：${e(UNIT_STATES[x.status] || '')}</p><p>涵蓋樓層：${e(floors)}　會勘範圍：${e(x.scope)}　原因：${e(x.reason)}</p><p>簽署時：${x.summary.records} 處紀錄、${x.summary.photos} 張採用照片、${x.summary.pending} 項待補。</p>${changed ? '<p class="signoff-changed">簽署後紀錄有更動，請核對案件紀錄。</p>' : ''}${i ? '' : `<p class="signoff-statement">${e(x.statement.text)}</p>`}<h3>住戶簽名（所有權人或代表人）</h3><div class="signoff-grid">${cards.join('') || '<p>本次尚未簽認</p>'}</div><p>簽認識別短碼：${e(x.snapshotHash.slice(0, 8))}　｜　觸控簽名，非數位簽章</p>`, 'signoff-sheet', { signoffId: x.id });
           }
         }
       }

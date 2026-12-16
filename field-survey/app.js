@@ -712,7 +712,7 @@ function renderReview() {
 async function renderBackup() {
   $('#signoffExportUnit').innerHTML = project.units.map(u => `<option value="${esc(u.id)}">${esc(u.code)} · ${esc(signoffStatus(project, u.id, $('#visitSelect').value))}</option>`).join('');
   $('#caseSignoff').disabled = !project.units.length;
-  $('#bulkSignoffs').disabled = !(project.signoffs || []).some(x => x.level === 'unit' && x.signers.some(y => !y.voided));
+  $('#bulkSignoffs').disabled = !project.units.length;
   $('#visitSignoff').disabled = project.signingSettings?.attendeePolicy === 'per-unit';
   const oldScope = $('#exportScope').value;
   $('#exportScope').innerHTML = '<option value="">全案</option>' + project.units.map(u => `<option value="${esc(u.id)}">單戶：${esc(u.code)}</option>`).join('');

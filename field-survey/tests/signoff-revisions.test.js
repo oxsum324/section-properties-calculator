@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newProject, newUnit, newRecord, id, now, sha256, clone, canonicalJSON, signoffHash, validateProject, restoredCopy, rebaseSignoffs, removeRecordPhotos, assertSignoffHistory, latestSignoffVisit } from '../model.js';
-import { proposedSignoff, revisedSignoff, exportSignoff, sealSignoff, signoffChanged, signoffFields, signoffHTML } from '../signoff.js';
+import { proposedSignoff, revisedSignoff, exportSignoff, sealSignoff, signoffChanged, signoffFields, signoffHTML, signoffStatus, signoffRosterHTML, bulkSignoffPickerHTML } from '../signoff.js';
 import { makeBundle, readBundle, consolidateBundles } from '../bundle.js';
 import { attachmentIndex } from '../report.js';
 
@@ -196,4 +196,51 @@ test('single-unit backups keep only that units numbering comparison history', as
   report.rememberAttachmentNumbering(p, attachmentIndex(p), '0'.repeat(64));
   const scoped = await readBundle((await makeBundle(p, async () => blob, u.id)).blob);
   assert(scoped.project.attachmentNumberingHistory.every(h => h.units.every(uid => uid === u.id) && h.numbers.every(n => n.unitId === u.id)));
+});
+
+test('resident forms and Annex 3 ignore staff, voided and missing signatures, including blank reprints', async () => {
+  const { p, u, x, blob } = await revisionFixture();
+  const resident = x.signers[0], staff = { ...resident, id: id(), group: 'surveyor', role: 'surveyor', name: '鑑定見證人', mediaId: id() };
+  const other = { ...staff, id: id(), group: 'attendee', role: 'owner', name: '起造代表' };
+  x.signers.push(staff, other);
+  const get = async mid => { assert.equal(mid, resident.mediaId); return { blob }; };
+  const none = async () => assert.fail('unexpected signature image access');
+  assert.equal(signoffStatus(p, u.id), '已簽 1 位');
+  const page = await signoffHTML(p, x, get);
+  assert.match(page, /合成住戶/);
+  assert.doesNotMatch(page, /鑑定見證人|起造代表|會同人員/);
+  assert.doesNotMatch(await signoffHTML(p, x, none, { blank: true }), /合成住戶|鑑定見證人|起造代表|<img/);
+  assert.match(await signoffRosterHTML(p, [u.id], get), /<img class="roster-sig"/);
+  await assert.rejects(signoffRosterHTML(p, [u.id], async () => null), /A101.*遺失/);
+  resident.voided = { at: now(), reason: '誤簽' };
+  assert.equal(signoffStatus(p, u.id), '未簽');
+  assert.match(await bulkSignoffPickerHTML(p, [u]), /data-signed="0"/);
+  assert.doesNotMatch(await signoffRosterHTML(p, [u.id], none), /<img|115\/10\/25/);
+  assert.match(await signoffHTML(p, x, none), /本次尚未簽認/);
+  assert.match(await signoffHTML(p, { ...x, level: 'visit', signers: [other] }, async () => ({ blob })), /起造代表/);
+});
+
+test('Annex 3 keeps each signature with its unit and excludes changed or superseded content', async () => {
+  const { p, u, x, blob, r } = await revisionFixture(), second = newUnit('B202', '第二戶');
+  p.units.push(second);
+  const get = async () => ({ blob });
+  const html = await signoffRosterHTML(p, [second.id, u.id], get);
+  const rows = html.split('<tbody>')[1].split('</tbody>')[0].split('</tr>');
+  assert.match(rows[0], /B202/); assert.doesNotMatch(rows[0], /<img|115\/10\/25/);
+  assert.match(rows[1], /A101[\s\S]*<img[\s\S]*115\/10\/25/);
+  const none = async () => assert.fail('old signature read');
+  for (const status of ['refused', 'absent']) {
+    const copy = clone(p);
+    Object.assign(copy.signoffs[0].signers[0], { status, reason: '僅供內部核對' });
+    assert.doesNotMatch(await signoffRosterHTML(copy, [u.id], none), /<img|115\/10\/25|僅供內部核對/);
+    assert.match(await bulkSignoffPickerHTML(copy, [u]), /data-signed="0"/);
+  }
+  u.address = '新門牌';
+  assert.match(await bulkSignoffPickerHTML(p, [u]), /data-signed="0".*待重簽/);
+  assert.doesNotMatch(await signoffRosterHTML(p, [u.id], none), /<img|115\/10\/25/);
+  u.address = '原門牌';
+  const visit = { id: id(), name: '補勘', start: '2026-11-01', end: '2026-11-01' };
+  p.visits.push(visit); p.records.push({ ...r, id: id(), visitId: visit.id, observedOn: visit.start });
+  assert.doesNotMatch(await signoffRosterHTML(p, [u.id], none), /<img|115\/10\/25/);
+  assert.equal(x.signers.length, 1);
 });

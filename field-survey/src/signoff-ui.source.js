@@ -1,5 +1,5 @@
 import { clone, id, now, sha256, latestSignoffVisit, photoStampText, sortedUnits, SIGNER_ROLES, assert } from './model.js';
-import { signoffModalHTML, residentCopyModalHTML, bulkSignoffPickerHTML, handoffScreenHTML, createSignatureDrawing, decorateResidentCopyHTML, proposedSignoff, revisedSignoff, exportSignoff, sealSignoff, signoffChanged, signoffHTML, signoffPNGs, signoffRosterHTML, signoffRosterPNGs, residentCopyPNGs } from './signoff.js';
+import { residentSigners, signoffModalHTML, residentCopyModalHTML, bulkSignoffPickerHTML, handoffScreenHTML, createSignatureDrawing, decorateResidentCopyHTML, proposedSignoff, revisedSignoff, exportSignoff, sealSignoff, signoffChanged, signoffHTML, signoffPNGs, signoffRosterHTML, signoffRosterPNGs, residentCopyPNGs } from './signoff.js';
 import { getProfileSignature, saveProfileSignature } from './store.js';
 import { markedImage } from './annotation.js';
 import { renderAttachment } from './report.js';
@@ -44,8 +44,8 @@ export function createSignoffController(api) {
     assert(!['partial', 'inaccessible'].includes(x.status) || x.reason, '請填未完成／無法入內原因');
     assert(x.date, '請確認會勘日期');
     const role = String(data.get('role')), status = String(data.get('signerStatus'));
-    const signer = { id: id(), role, group: roleGroup(role), name: String(data.get('name') ?? '').trim(), org: String(data.get('org') ?? '').trim(), title: String(data.get('title') ?? '').trim(), relation: String(data.get('relation') ?? '').trim(),
-      status, reason: String(data.get('signerReason') ?? '').trim(), signedAt: now(), timeZone: zone(), source: 'live' };
+    const signer = { id: id(), role, group: roleGroup(role), name: String(data.get('name') ?? '').trim(), org: String(data.get('org') ?? '').trim(), title: String(data.get('title') ?? '').trim(), relation: role === 'proxy' ? String(data.get('relation') ?? '').trim() : '',
+      status, reason: ['absent', 'refused'].includes(status) ? String(data.get('signerReason') ?? '').trim() : '', signedAt: now(), timeZone: zone(), source: 'live' };
     assert(status === 'signed' || signer.name, '拒簽、不在場或紙本紀錄請填姓名');
     assert(role !== 'proxy' || signer.relation, '代理人須填與住戶關係');
     if (status === 'refused') assert(signer.reason, '拒簽須填原因');
@@ -104,12 +104,27 @@ export function createSignoffController(api) {
       form.querySelector('[data-signoff-paper]').hidden = signerStatus !== 'paper';
       form.querySelector('button[type=submit]').textContent = signed ? '交付手機開始觸控簽名' : '保存簽認紀錄';
     };
-    for (const name of ['signerStatus', 'status', 'role']) form.elements[name].onchange = updateSignerMode;
+    for (const name of ['signerStatus', 'status']) form.elements[name].onchange = updateSignerMode;
+    let previousGroup = roleGroup(defaultRole);
+    form.elements.role.onchange = () => {
+      const group = roleGroup(form.elements.role.value);
+      if (previousGroup !== group) for (const key of ['name', 'org', 'title', 'relation']) form.elements[key].value = '';
+      previousGroup = group;
+      if (unitId) {
+        const role = group === 'resident' ? form.elements.role.value : defaultRole;
+        $('#quickResidentSign').textContent = role === 'resident' ? '住戶簽名（一鍵直簽）' : `住戶簽名（${SIGNER_ROLES[role]}）`;
+      }
+      if (form.elements.useProfile) form.elements.useProfile.checked = false;
+      updateSignerMode();
+    };
     updateSignerMode();
     const quickStart = async previewOpen => {
       $('#modalError').hidden = true;
       form.elements.signerStatus.value = 'signed';
-      if (!['resident', 'proxy', 'management'].includes(form.elements.role.value)) form.elements.role.value = defaultRole;
+      if (roleGroup(form.elements.role.value) !== 'resident') {
+        form.elements.role.value = defaultRole;
+        form.elements.role.onchange();
+      }
       updateSignerMode();
       let draft = clone(x);
       try {
@@ -147,6 +162,17 @@ export function createSignoffController(api) {
       } catch (error) { $('#modalError').textContent = error.message; $('#modalError').hidden = false; }
     };
     $('#modalBody').onclick = event => {
+      const fileButton = event.target.closest('[data-resident-png]');
+      if (fileButton) return action(async () => {
+        const project = getProject(), current = await exportSignoff(project, unitId);
+        assert(current.id === x.id, '簽認內容已變更，請重新核對本戶簽認');
+        const files = residentSigners(current).filter(y => y.source === 'live' && y.status === 'signed');
+        const index = files.findIndex(y => y.id === fileButton.dataset.residentPng);
+        assert(index >= 0, '找不到本戶有效簽名');
+        const asset = await getMedia(files[index].mediaId);
+        assert(asset?.blob?.type === 'image/png' && asset.blob.size, '住戶簽名影像遺失或格式錯誤');
+        download(asset.blob, `${project.code}-${u.code}-${current.date}-住戶簽名-${index + 1}-${current.snapshotHash.slice(0, 8)}.png`);
+      }, '下載本戶住戶簽名');
       const voidButton = event.target.closest('[data-void-signer]');
       if (voidButton) openVoidForm(voidButton, reason => action(async () => { const draft = clone(x); draft.signers.find(y => y.id === voidButton.dataset.voidSigner).voided = { at: now(), reason }; await persist(draft); closeModal(true); await render(); await open(unitId, visitId, date); }, '作廢簽認紀錄'));
       if (event.target.closest('#blankSignoff')) action(async () => output(x, true));
@@ -217,10 +243,10 @@ export function createSignoffController(api) {
       await saveProfileSignature(asset.blob, y.strokes); closeModal(true); await settings();
     });
   }
-  function selectMany() {
+  async function selectMany() {
     const p = getProject(), units = sortedUnits(p);
     assert(units.length, '尚無戶別可匯出');
-    openModal('匯出會勘紀錄表／附件三名冊', bulkSignoffPickerHTML(p, units));
+    openModal('匯出會勘紀錄表／附件三名冊', await bulkSignoffPickerHTML(p, units));
     $('#selectAllSignoffs').onclick = () => $('#bulkSignoffUnits').querySelectorAll('input').forEach(i => { i.checked = true; });
     $('#selectSignedOnly').onclick = () => $('#bulkSignoffUnits').querySelectorAll('input').forEach(i => { i.checked = i.dataset.signed === '1'; });
     $('#clearAllSignoffs').onclick = () => $('#bulkSignoffUnits').querySelectorAll('input').forEach(i => { i.checked = false; });
@@ -251,7 +277,7 @@ export function createSignoffController(api) {
       }
       const html = '<!doctype html>' + doc.documentElement.outerHTML;
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-      openModal(`${selected.length} 戶會勘紀錄表`, `<p>每戶一頁。請核對各戶日期、簽名與簽後更動提示。</p><div class="choice-chips"><button id="printBulkSignoffs" class="secondary">列印／另存 PDF</button><button id="downloadBulkSignoffs" class="primary">下載 HTML</button><button id="downloadBulkPng" class="secondary">下載各戶 PNG</button></div><iframe id="signoffPreview" title="所選會勘紀錄表預覽"></iframe>`, () => URL.revokeObjectURL(url));
+      openModal(`${selected.length} 戶會勘紀錄表`, `<p>依戶別分頁。請核對各戶日期、簽名與簽後更動提示。</p><div class="choice-chips"><button id="printBulkSignoffs" class="secondary">列印／另存 PDF</button><button id="downloadBulkSignoffs" class="primary">下載 HTML</button><button id="downloadBulkPng" class="secondary">下載各戶 PNG</button></div><iframe id="signoffPreview" title="所選會勘紀錄表預覽"></iframe>`, () => URL.revokeObjectURL(url));
       $('#signoffPreview').src = url;
       $('#printBulkSignoffs').onclick = () => $('#signoffPreview').contentWindow.print();
       $('#downloadBulkSignoffs').onclick = () => download(new Blob([html], { type: 'text/html;charset=utf-8' }), `${p.code}-所選${selected.length}戶-會勘紀錄表.html`);
@@ -271,6 +297,7 @@ export function createSignoffController(api) {
     host.requestFullscreen?.().catch?.(() => {});
     const unitRecords = u ? p.records.filter(r => r.unitId === u.id && r.visitId === draft.visitId) : [];
     host.innerHTML = handoffScreenHTML(p, u, draft, signer);
+    host.scrollTop = 0;
     let previewLoaded = false;
     const loadPreviewImages = async () => {
       if (previewLoaded || !u) return;
@@ -316,9 +343,11 @@ export function createSignoffController(api) {
       $('#signoffSave').disabled = true;
       try {
         const blob = await drawing.png(), asset = await assetFromBlob(blob, `${signer.name || SIGNER_ROLES[signer.role]}-簽名.png`, 'signature');
-        signer.mediaId = asset.meta.id; signer.strokes = drawing.data(); draft.signers.push(signer);
-        await persist(draft, asset); clearHandoffURLs();
-        host.innerHTML = '<div class="signoff-handoff-body signoff-saved"><h1>簽名已保存</h1><p>請將手機交還鑑定人員（交還後可匯出住戶留存檔）。</p><button id="signoffReturn" class="primary">長按 1.5 秒：交還確認</button></div>';
+        signer.mediaId = asset.meta.id; signer.strokes = drawing.data();
+        await persist({ ...draft, signers: [...draft.signers, signer] }, asset); clearHandoffURLs();
+        drawing.dispose(); drawing = null;
+        host.innerHTML = `<div class="signoff-handoff-body signoff-saved"><h1>${signer.group === 'resident' ? '住戶簽名已保存' : '簽名已保存'}</h1><p>${u ? esc(u.code) + ' · ' : ''}請將手機交還鑑定人員。</p><button id="signoffReturn" class="primary">長按 1.5 秒：交還確認</button></div>`;
+        host.scrollTop = 0;
         const button = $('#signoffReturn');
         const cancel = () => { clearTimeout(held); held = null; button.classList.remove('holding'); };
         button.onpointerdown = event => { event.preventDefault(); cancel(); button.setPointerCapture(event.pointerId); button.classList.add('holding'); held = setTimeout(async () => { cancel(); endHandoff(); await render(); await open(context.unitId, context.visitId, context.date); }, 1500); };

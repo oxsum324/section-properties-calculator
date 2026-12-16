@@ -9,6 +9,7 @@ async function openAdvancedSignoff(page) {
 
 async function signAndReturn(page) {
   await page.locator('#signoffCanvas').waitFor();
+  await page.locator('#signoffCanvas').scrollIntoViewIfNeeded();
   const box = await page.locator('#signoffCanvas').boundingBox();
   await page.mouse.move(box.x + box.width * .1, box.y + box.height * .35); await page.mouse.down();
   for (let i = 0; i < 18; i++) await page.mouse.move(box.x + box.width * (.1 + i * .037), box.y + box.height * (.35 + .2 * Math.sin(i / 2)));
@@ -38,13 +39,27 @@ export async function verifyV030(browser, base, out) {
     await page.screenshot({ path: path.join(out, 'v0.30-signoff-start-mobile.png') });
     await clickSurvey(page, '#signoffForm button[type=submit]');
     await page.locator('#signoffCanvas').waitFor();
-    assert.match(await page.locator('#signoffHandoff h1').textContent(), /住戶簽名/);
+    assert.equal(await page.locator('#signoffHandoff h1').textContent(), '住戶簽名');
+    assert.match(await page.locator('#signoffTurnHint').textContent(), /A101.*所有權人或代表人/);
+    assert.doesNotMatch(await page.locator('#signoffHandoff').innerText(), /申請單位|陪同人員|施工廠商|鑑定人員簽名/);
+    await page.screenshot({ path: path.join(out, 'resident-handoff.png') });
     assert.equal(await page.locator('#app').evaluate(el => el.inert), true, 'handoff locks the main interface');
     await clickSurvey(page, '#signoffSave');
     assert.match(await page.locator('#signoffDrawError').textContent(), /筆跡過短/);
     await page.evaluate(() => history.back()); await page.waitForTimeout(150);
     assert.equal(await page.locator('#signoffHandoff').isVisible(), true, 'browser back remains on the handoff screen');
     await signAndReturn(page);
+    await clickSurvey(page, '#residentSignatureFiles summary');
+    const downloadEvent = page.waitForEvent('download');
+    await clickSurvey(page, '[data-resident-png]');
+    const signature = await downloadEvent;
+    assert.match(signature.suggestedFilename(), /^SIGNOFF-TEST-A101-.*住戶簽名-1-.*\.png$/);
+    const file = await fs.readFile(await signature.path());
+    const stored = await page.evaluate(async () => {
+      const s = await import('./store.js'), p = (await s.allProjects())[0];
+      return [...new Uint8Array(await (await s.getMedia(p.signoffs[0].signers[0].mediaId)).blob.arrayBuffer())];
+    });
+    assert.deepEqual(file, Buffer.from(stored));
     const result = await page.evaluate(async () => {
       const m = await import('./model.js'), s = await import('./store.js'), b = await import('./bundle.js'), r = await import('./report.js'), signoff = await import('./signoff.js');
       const p = (await s.allProjects())[0], x = p.signoffs[0]; m.validateProject(p);
@@ -106,6 +121,7 @@ export async function verifyV030(browser, base, out) {
     const voided = await page.evaluate(async id => { const s = await import('./store.js'); return (await s.allProjects())[0].signoffs[0].signers.find(y => y.id === id).voided; }, voidTarget);
     assert.deepEqual(Object.keys(voided).sort(), ['at', 'reason']); assert.equal(voided.reason, '資料誤植'); assert(Number.isFinite(Date.parse(voided.at)));
     assert.deepEqual(nativeDialogs, []);
+    assert.equal(await page.locator('[data-resident-png],#exportResidentCopy').count(), 0);
     const variants = await page.evaluate(async () => {
       const s = await import('./store.js'), p = (await s.allProjects())[0], x = p.signoffs[0];
       return { total: x.signers.length, voided: x.signers.filter(y => y.voided).length, refused: x.signers.find(y => y.status === 'refused')?.attestedBy === x.signers.find(y => y.role === 'surveyor')?.id, paper: p.media.find(m => m.id === x.signers.find(y => y.status === 'paper')?.mediaId)?.kind };
@@ -139,6 +155,17 @@ export async function verifyV030(browser, base, out) {
       return { profile: unit.signers.some(y => y.source === 'profile' && y.role === 'surveyor'), visit: visit.signers.some(y => y.role === 'supervisor' && y.status === 'signed') };
     });
     assert.deepEqual(batch, { profile: true, visit: true });
+    const mixed = await page.evaluate(async () => {
+      const s = await import('./store.js'), sign = await import('./signoff.js'), p = (await s.allProjects())[0];
+      const uid = p.units[0].id, x = await sign.exportSignoff(p, uid);
+      const blocked = async () => { throw Error('不應讀取見證、會同或已作廢的簽名'); };
+      const html = await sign.signoffHTML(p, x, blocked), pngs = await sign.signoffPNGs(p, x, blocked);
+      const roster = await sign.signoffRosterHTML(p, [uid], blocked), images = await sign.signoffRosterPNGs(p, [uid], blocked);
+      const row = new DOMParser().parseFromString(roster, 'text/html').querySelector('tbody tr');
+      return [html.includes('當場表示不簽') && !html.includes('甲技師') && !html.includes('施工代表'),
+        pngs.length, images.length, row.querySelectorAll('img').length, row.cells[2].textContent, row.cells[3].textContent];
+    });
+    assert.deepEqual(mixed, [true, 1, 1, 0, '', '']);
     await clickSurvey(page, '#closeModal');
 
     // Verify simplified quick sign, unit-isolated preview before signing, and resident reference copy export
@@ -180,7 +207,11 @@ export async function verifyV030(browser, base, out) {
     await clickSurvey(page, '#handoffGotoSign');
     await signAndReturn(page);
     await page.locator('#quickResidentSign').waitFor();
+    await openAdvancedSignoff(page);
+    await page.locator('#signoffForm [name=role]').selectOption('contractor');
+    await page.locator('#signoffForm [name=name]').fill('不應沿用的廠商姓名');
     await clickSurvey(page, '#quickResidentSign');
+    assert.doesNotMatch(await page.locator('#signoffHandoff').innerText(), /廠商姓名/);
     await signAndReturn(page);
     await page.locator('#exportResidentCopy').waitFor();
     await clickSurvey(page, '#exportResidentCopy');
@@ -196,6 +227,7 @@ export async function verifyV030(browser, base, out) {
         hasShortCode: html.includes(x.snapshotHash.slice(0, 8)),
         hasOwnRecord: html.includes('本戶客廳牆面現況紀錄'),
         noOtherUnit: !html.includes('他戶機密紀錄不可外洩') && !html.includes('B202'),
+        residentsOnly: html.includes('住戶簽名') && !/監造代表|甲技師|施工代表|當日會同人員|不應沿用/.test(html),
         noInternalArchive: !html.includes('class="archive"'),
         expectedPngPages: signPages.length + 1,
         pngPages: pngs.length,
@@ -203,7 +235,7 @@ export async function verifyV030(browser, base, out) {
       };
     });
     assert.equal(residentCopyCheck.pngPages, residentCopyCheck.expectedPngPages);
-    for (const key of ['hasBanner', 'hasWatermark', 'hasShortCode', 'hasOwnRecord', 'noOtherUnit', 'noInternalArchive', 'pngValid']) {
+    for (const key of ['hasBanner', 'hasWatermark', 'hasShortCode', 'hasOwnRecord', 'noOtherUnit', 'residentsOnly', 'noInternalArchive', 'pngValid']) {
       assert.equal(residentCopyCheck[key], true, `residentCopyCheck.${key}`);
     }
     await clickSurvey(page, '#closeModal');
@@ -212,17 +244,21 @@ export async function verifyV030(browser, base, out) {
     await clickSurvey(page, '#bottomNav [data-view="case"]');
     await clickSurvey(page, '#bulkSignoffs');
     await page.locator('#makeBulkRoster').waitFor();
+    await clickSurvey(page, '#selectSignedOnly');
+    assert.equal(await page.locator('#bulkSignoffUnits input:checked').count(), 1);
+    await clickSurvey(page, '#selectAllSignoffs');
     await clickSurvey(page, '#makeBulkRoster');
     await page.locator('#signoffPreview').waitFor();
     await page.waitForFunction(() => document.querySelector('#signoffPreview')?.contentDocument?.querySelector('.roster-table'));
     const rosterCheck = await page.evaluate(async () => {
       const s = await import('./store.js'), sign = await import('./signoff.js'), p = (await s.allProjects())[0];
       const html = document.querySelector('#signoffPreview').contentDocument.documentElement.outerHTML;
+      const rows = document.querySelector('#signoffPreview').contentDocument.querySelectorAll('tbody tr');
       const pngs = await sign.signoffRosterPNGs(p, p.units.map(u => u.id), s.getMedia);
       return {
         hasColumns: html.includes('鑑定戶編號') && html.includes('鑑定標的物地址') && html.includes('簽名') && html.includes('日期'),
-        hasUnit1Sig: html.includes('class="roster-sig"') && html.includes('A101'),
-        hasUnit2Row: html.includes('B202'),
+        hasUnit1Sig: rows[0].cells[0].textContent === 'A101' && rows[0].querySelectorAll('.roster-sig').length === 2 && !!rows[0].cells[3].textContent,
+        hasUnit2Row: rows[1].cells[0].textContent === 'B202' && !rows[1].querySelector('img') && !rows[1].cells[3].textContent,
         hasRocDate: /\b\d{3}\/\d{1,2}\/\d{1,2}\b/.test(html),
         pngCount: pngs.length,
         pngValid: pngs.every(b => b.type === 'image/png' && b.size > 0)
