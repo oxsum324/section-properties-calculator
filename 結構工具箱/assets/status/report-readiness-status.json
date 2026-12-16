@@ -2,8 +2,8 @@
   "publicEvidenceSchemaVersion": 3,
   "snapshotVersion": 1,
   "kind": "report-readiness-status",
-  "generatedAt": "2026-12-15T15:09:44.747Z",
-  "runId": "20261215-222732",
+  "generatedAt": "2026-12-16T04:36:24.001Z",
+  "runId": "20261216-115510",
   "pass": true,
   "failureCount": 0,
   "badge": "頁面專用",
@@ -13,7 +13,7 @@
   "details": [
     "目前覆蓋 過渡工具 / 輔助查詢 入口：鋼梁舊案延續頁、鋼柱舊案延續頁、Kzt 地形係數、特殊修正 / 折減。",
     "正式計算書可讀文字抽檢：22 / 22 個有報告模式的工具已完成；最新完整交付前檢查的瀏覽器 smoke 證據為 3 / 3。本項確認輸出可讀文字、頁面診斷明細排除，以及內部審閱／正式附件核可狀態。",
-    "正式放行實際交付物渲染佐證：40 / 40 個首頁正式工具已完成，涵蓋 11 個工具家族；另有 2 / 2 個矩陣外報告 / 服務成品，涵蓋 2 個補充家族；證據來自 release 20261215-222732。本項只顯示於頁面狀態，不會寫入計算書、列印或 PDF。",
+    "正式放行實際交付物渲染佐證：40 / 40 個首頁正式工具已完成，涵蓋 11 個工具家族；另有 2 / 2 個矩陣外報告 / 服務成品，涵蓋 2 個補充家族；證據來自 release 20261216-115510。本項只顯示於頁面狀態，不會寫入計算書、列印或 PDF。",
     "正式交付檔案完整性：正式 PDF 與渲染證據 96 / 96、RC PDF / PNG 成品 70 / 70、混合格式附件 17 / 17；合計 183 / 183。公開狀態只提供類別、數量與通過狀態，不公開檔名、逐檔雜湊或完整性集合。",
     "正式 Word 附件乾淨封裝：石材、錨栓、覆工板與開挖擋土支撐共 5 / 5 份 DOCX 已確認沒有未引用媒體或頁首頁尾、實際批註、未接受修訂、外掛範本、外部圖片、嵌入物件、巨集或非預期 custom XML。公開狀態只顯示完成數，不公開檔名、封裝清冊或逐檔細節。",
     "正式 Excel 附件乾淨封裝：錨栓檢討 1 / 1 份 XLSX 已確認工作表全數可見、公式具快取結果，且沒有外部關聯／公式／連線、公式錯誤、隱藏資料、批註、嵌入物件、巨集、孤兒媒體或非預期 custom XML。公開狀態只顯示完成數，不公開檔名、工作表清冊、公式或逐檔細節。",
@@ -62,7 +62,7 @@
   "reportTextSmokeEvidenceRequired": 3,
   "reportTextSmokeEvidenceComplete": 3,
   "reportTextSmokeEvidenceIssueCount": 0,
-  "reportTextSmokeEvidenceRunId": "20261215-222732",
+  "reportTextSmokeEvidenceRunId": "20261216-115510",
   "reportTextSmokeEvidenceGates": [
     {
       "key": "formal-browser-smoke",
@@ -74,7 +74,7 @@
       "complete": 14,
       "pass": true,
       "reused": false,
-      "seconds": 62.2
+      "seconds": 63.8
     },
     {
       "key": "local-quick-tools-runner",
@@ -86,7 +86,7 @@
       "complete": 7,
       "pass": true,
       "reused": false,
-      "seconds": 100.8
+      "seconds": 100.7
     },
     {
       "key": "frame-analysis-browser-smoke",
@@ -98,7 +98,7 @@
       "complete": 1,
       "pass": true,
       "reused": false,
-      "seconds": 4.5
+      "seconds": 4.2
     }
   ],
   "reportTextSmokeEvidenceUnmappedFamilies": [],
@@ -106,7 +106,7 @@
   "renderedDeliveryEvidenceRequired": 40,
   "renderedDeliveryEvidenceComplete": 40,
   "renderedDeliveryEvidenceIssueCount": 0,
-  "renderedDeliveryEvidenceRunId": "20261215-222732",
+  "renderedDeliveryEvidenceRunId": "20261216-115510",
   "renderedDeliveryEvidenceFamilies": [
     {
       "family": "anchor-formal",
@@ -154,8 +154,8 @@
     }
   ],
   "renderedDeliveryEvidenceSummary": "最新正式放行實際交付物渲染：首頁正式工具 40 / 40；補充報告 / 服務成品 2 / 2；RC STM 正式入口附件 3 / 3；RSC v4／RSB v1 正式附件 1 / 1、成品 6 / 6。",
-  "renderedDeliveryEvidenceSourcePath": "output/preflight/history/20261215-222732/rendered-delivery-evidence/rendered-delivery-evidence-summary.json",
-  "renderedDeliveryEvidenceSourceHash": "d1fc917f672d0e36525a5a3bc7d53e05f8d09d02f9c1064f5e0a5eecfe873ccf",
+  "renderedDeliveryEvidenceSourcePath": "output/preflight/history/20261216-115510/rendered-delivery-evidence/rendered-delivery-evidence-summary.json",
+  "renderedDeliveryEvidenceSourceHash": "1effd8a25c924c8d4bf39f8d0afd4a8b122f4f8d13de84ef131f1cef31e95358",
   "deliveryFileIntegrityRequired": 183,
   "deliveryFileIntegrityVerified": 183,
   "deliveryFileIntegrityIssueCount": 0,
@@ -428,6 +428,6 @@
     }
   ],
   "sourcePath": "output/audit/tool-maturity-matrix.json",
-  "preflightStatusSourcePath": "output/preflight/history/20261215-222732/preflight-summary.json",
-  "sourceHash": "7967d54a82b29ccfb9bc91b705a0b6fcc780f4fffdb55faadfe92dac56337acd"
+  "preflightStatusSourcePath": "output/preflight/history/20261216-115510/preflight-summary.json",
+  "sourceHash": "cf37340782e9906d09c838558e34c1ca1edec38176db4a2dafab305484c7b20d"
 }
