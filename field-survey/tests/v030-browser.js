@@ -214,6 +214,13 @@ export async function verifyV030(browser, base, out) {
     assert.doesNotMatch(await page.locator('#signoffHandoff').innerText(), /廠商姓名/);
     await signAndReturn(page);
     await page.locator('#exportResidentCopy').waitFor();
+    await clickSurvey(page, '#guildUnit');
+    await page.waitForFunction(() => document.querySelector('#guildDocx')?.disabled === false);
+    const guild = page.frameLocator('#guildPreview');
+    assert.equal(await guild.locator('.owner img').count(), 2);
+    assert.doesNotMatch(await guild.locator('body').innerText(), /他戶機密紀錄不可外洩|B202|不應沿用的廠商姓名/);
+    await clickSurvey(page, '#closeModal');
+    await clickSurvey(page, '#unitSignoff');
     await clickSurvey(page, '#exportResidentCopy');
     await page.locator('#residentCopyPreview').waitFor();
     await page.waitForFunction(() => document.querySelector('#residentCopyPreview')?.contentDocument?.querySelector('.sheet'));
@@ -243,7 +250,7 @@ export async function verifyV030(browser, base, out) {
     // Verify Annex 3 multi-unit tabular signature roster (auto-pasting resident signature + ROC date into matching unit rows)
     await clickSurvey(page, '#bottomNav [data-view="case"]');
     await clickSurvey(page, '#bulkSignoffs');
-    await page.locator('#makeBulkRoster').waitFor();
+    await page.locator('#guildAnnex').waitFor();
     await clickSurvey(page, '#selectSignedOnly');
     assert.equal(await page.locator('#bulkSignoffUnits input:checked').count(), 1);
     await clickSurvey(page, '#selectAllSignoffs');

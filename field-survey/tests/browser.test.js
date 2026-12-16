@@ -15,6 +15,7 @@ import { verifyBlockedUpgrade } from './v0211-browser.js';
 import { verifyV021 } from './v021-browser.js';
 import { verifyV0292 } from './v0292-browser.js';
 import { verifyV030 } from './v030-browser.js';
+import { verifyGuild } from './guild-browser.js';
 import { verifyV031 } from './v031-browser.js';
 import { verifyV032 } from './v032-browser.js';
 import { verifyWorkspace } from './workspace-browser.js';
@@ -409,6 +410,7 @@ try {
   await verifyV021(browser, base, out);
   await verifyV0292(browser, base, out);
   await verifyV030(browser, base, out);
+  await verifyGuild(browser, base, out);
   await verifyV0303(browser, base, out);
   await verifyV031(browser, base, out);
   await verifyV032(browser, base);

@@ -1,8 +1,10 @@
-import { clone, id, now, sha256, latestSignoffVisit, photoStampText, sortedUnits, SIGNER_ROLES, assert } from './model.js';
+import { defaultSigningSettings, clone, id, now, sha256, latestSignoffVisit, photoStampText, sortedUnits, SIGNER_ROLES, assert } from './model.js';
 import { residentSigners, signoffModalHTML, residentCopyModalHTML, bulkSignoffPickerHTML, handoffScreenHTML, createSignatureDrawing, decorateResidentCopyHTML, proposedSignoff, revisedSignoff, exportSignoff, sealSignoff, signoffChanged, signoffHTML, signoffPNGs, signoffRosterHTML, signoffRosterPNGs, residentCopyPNGs } from './signoff.js';
 import { getProfileSignature, saveProfileSignature } from './store.js';
 import { markedImage } from './annotation.js';
 import { renderAttachment } from './report.js';
+import { guildData, guildSheets, guildHTML, guildOptionsHTML } from './guild-form.js';
+import { guildWord } from './guild-word.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || `UTC${-new Date().getTimezoneOffset() / 60}`;
@@ -175,6 +177,7 @@ export function createSignoffController(api) {
       }, '下載本戶住戶簽名');
       const voidButton = event.target.closest('[data-void-signer]');
       if (voidButton) openVoidForm(voidButton, reason => action(async () => { const draft = clone(x); draft.signers.find(y => y.id === voidButton.dataset.voidSigner).voided = { at: now(), reason }; await persist(draft); closeModal(true); await render(); await open(unitId, visitId, date); }, '作廢簽認紀錄'));
+      if (event.target.closest('#guildUnit')) return action(() => openGuild([unitId], 'unit'), '套用公會會勘紀錄表');
       if (event.target.closest('#blankSignoff')) action(async () => output(x, true));
       if (event.target.closest('#exportSignoff')) action(async () => output(x, false));
       if (event.target.closest('#exportResidentCopy')) action(() => outputResidentCopy(unitId), '製作住戶留存檔');
@@ -243,6 +246,67 @@ export function createSignoffController(api) {
       await saveProfileSignature(asset.blob, y.strokes); closeModal(true); await settings();
     });
   }
+  async function openGuild(ids, mode) {
+    assert(ids.length, '請至少勾選一戶');
+    const p = getProject(), data = await guildData(p, ids, getMedia);
+    const annex = mode === 'annex', heading = annex ? '公會附件三' : '公會會勘紀錄表';
+    const name = [p.code, ids.length === 1 ? data.units[0].code : `${ids.length}戶`, heading].join('-');
+    const signed = data.units.filter(u => u.inks.length).length;
+    const paper = data.units.filter(u => u.paper).map(u => u.code);
+    const changed = data.units.filter(u => u.changed).map(u => u.code);
+    const notice = [paper.length && `紙本照片需另行核對，未自動貼入：${paper.join('、')}`, changed.length && `會勘內容有變，未沿用舊簽名：${changed.join('、')}`].filter(Boolean).join('。');
+    let url = '', html, sheets, resize;
+    openModal(heading, `<p>${data.units.length} 戶中，${signed} 戶已套入觸控簽名。${annex ? '首頁簽章格留白，名冊依鑑定戶編號排列。' : '簽名列在「所有權人或代表人」欄。'}</p>
+      ${notice ? `<p class="modal-note danger-text">${esc(notice)}</p>` : ''}
+      <form id="guildForm">${guildOptionsHTML(p.signingSettings?.guild || {})}</form>
+      <div class="choice-chips"><button type="button" id="guildDocx" class="primary">下載 Word</button>
+      <button type="button" id="guildPrint" class="secondary">列印／另存 PDF</button><button type="button" id="guildSave" class="secondary">下載 HTML</button></div>
+      <p id="guildStatus" class="micro" role="status"></p>
+      <iframe id="guildPreview" title="公會表格列印預覽"></iframe>`, () => { resize?.disconnect(); if (url) URL.revokeObjectURL(url); });
+    const frame = $('#guildPreview'), form = $('#guildForm'), status = $('#guildStatus');
+    const controls = ['#guildDocx', '#guildPrint', '#guildSave'].map(s => $(s));
+    const lock = value => controls.forEach(el => { el.disabled = value; });
+    let edited = false;
+    function preview(pages) {
+      lock(true);
+      $('#modal').scrollTop = 0;
+      $('#modalBody').scrollTop = 0;
+      // Some mobile WebKit views offset fixed dialogs when the case list is scrolled.
+      if ($('#modal').getBoundingClientRect().top < 0) window.scrollTo(0, 0);
+      if (url) URL.revokeObjectURL(url);
+      sheets = pages;
+      html = guildHTML(sheets);
+      url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      status.textContent = '正在載入預覽…';
+      frame.onload = () => {
+        if (!frame.isConnected || frame.contentDocument?.URL !== url) return;
+        const style = frame.contentDocument.createElement('style');
+        frame.contentDocument.head.append(style);
+        const scale = () => { style.textContent = `@media screen{body{zoom:${Math.min(1, Math.max(.1, (frame.clientWidth - 16) / 794))}}}`; };
+        resize?.disconnect(); resize = new ResizeObserver(scale); resize.observe(frame); scale();
+        if (!edited) {
+          lock(false);
+          status.textContent = `共 ${sheets.length} 頁。列印請選 A4、實際大小、關閉頁首頁尾。`;
+        }
+      };
+      frame.src = url;
+    }
+    const options = () => Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, v.trim()]));
+    form.oninput = () => { edited = true; lock(true); status.textContent = '表頭有變更，請先儲存並更新預覽。'; };
+    form.onsubmit = event => {
+      event.preventDefault();
+      action(async () => {
+        const fields = options(), pages = guildSheets(data, fields, mode);
+        await commit(next => { next.signingSettings = { ...(next.signingSettings || defaultSigningSettings()), guild: fields }; });
+        edited = false; form.querySelector('details').open = false; preview(pages);
+      }, '儲存公會表頭');
+    };
+    $('#guildDocx').onclick = () => { try { download(guildWord(sheets), name + '.docx'); } catch (e) { status.textContent = e.message; } };
+    $('#guildPrint').onclick = () => frame.contentWindow.print();
+    $('#guildSave').onclick = () => download(new Blob([html], { type: 'text/html;charset=utf-8' }), name + '.html');
+    lock(true);
+    preview(guildSheets(data, options(), mode));
+  }
   async function selectMany() {
     const p = getProject(), units = sortedUnits(p);
     assert(units.length, '尚無戶別可匯出');
@@ -250,6 +314,9 @@ export function createSignoffController(api) {
     $('#selectAllSignoffs').onclick = () => $('#bulkSignoffUnits').querySelectorAll('input').forEach(i => { i.checked = true; });
     $('#selectSignedOnly').onclick = () => $('#bulkSignoffUnits').querySelectorAll('input').forEach(i => { i.checked = i.dataset.signed === '1'; });
     $('#clearAllSignoffs').onclick = () => $('#bulkSignoffUnits').querySelectorAll('input').forEach(i => { i.checked = false; });
+    for (const [selector, mode] of [['#guildAnnex', 'annex'], ['#guildUnits', 'unit']]) {
+      $(selector).onclick = () => action(() => openGuild([...$('#bulkSignoffUnits').querySelectorAll('input:checked')].map(i => i.value), mode), '套用公會表格');
+    }
     $('#makeBulkRoster').onclick = () => action(async () => {
       const ids = [...$('#bulkSignoffUnits').querySelectorAll('input:checked')].map(i => i.value);
       assert(ids.length, '請至少勾選一戶');

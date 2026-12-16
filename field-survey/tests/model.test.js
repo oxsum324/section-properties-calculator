@@ -1082,3 +1082,16 @@ test('V0.32 case seed round-trip and fieldHandoff/editLog validation stay backwa
   M32.validateProject(p);
   assert.throws(() => M32.validateProject({ ...p, records: [{ ...r, editLog: [{ at: 'bad', editor: '', reason: 'ok', before: '', after: '' }] }] }), /更正時間/);
 });
+
+test('guild header persists in a format 19 backup and rejects invalid dates or oversized fields', async () => {
+  const p = newProject('TEST', '公會表格測試', '2026-12-16');
+  p.units.push(newUnit('A1', '示範路'));
+  const g = p.signingSettings.guild = { applicant: '示範公司', applied: '2026-12-10', kind: 'civil', site: '示範路', summary: '示範概述', note: '' };
+  const backup = await readBundle((await makeBundle(p, async () => null)).blob);
+  assert.equal(backup.manifest.version, 19);
+  assert.deepEqual(backup.project.signingSettings.guild, g);
+  g.applied = '2026-02-30';
+  assert.throws(() => validateProject(p), /申請日期/);
+  g.applied = ''; g.summary = '字'.repeat(501);
+  assert.throws(() => validateProject(p), /會勘概述/);
+});

@@ -429,6 +429,12 @@ function validateSignoffs(p, units, visits, meta) {
   if (p.signingSettings !== undefined) {
     const s = p.signingSettings;
     assert(s && typeof s === 'object' && s.statement && typeof s.statement === 'object', '簽認設定不正確');
+    if (s.guild !== undefined) {
+      const g = s.guild;
+      assert(g && ['building', 'civil'].includes(g.kind) && (g.applied === '' || validDate(g.applied)), '公會表格工程類別或申請日期不正確');
+      text(g.applicant, '申請單位', 90); text(g.site, '共同座落', 120);
+      text(g.summary, '會勘概述', 500); text(g.note, '公會表格備註', 90);
+    }
     text(s.statement.resident, '住戶聲明'); text(s.statement.attendee, '會同人員聲明');
     list(s.surveyors, '鑑定人員', 100); unique(s.surveyors);
     for (const x of s.surveyors) { text(x.name, '鑑定人員姓名', 200); text(x.org, '鑑定單位', 200); }

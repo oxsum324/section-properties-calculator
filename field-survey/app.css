@@ -600,7 +600,7 @@ body.keyboard-open .report-bottom-pager{position:static}
 .signoff-existing:has(.signoff-void){max-height:none}
 .signoff-void-actions{display:flex;flex-wrap:wrap;justify-content:end;gap:8px}
 .signoff-void-actions button{flex:1 1 120px}
-#signoffPreview,#residentCopyPreview{width:100%;height:60vh;border:1px solid #bdcbc5;background:#fff}
+#guildPreview,#signoffPreview,#residentCopyPreview{width:100%;height:60vh;border:1px solid #bdcbc5;background:#fff}
 .signoff-quick-actions{display:grid;gap:8px;margin:10px 0 14px;padding:12px;border:1px solid #b8ccc4;border-radius:10px;background:#f3f8f5}
 #signoffOptionalFields,#signoffAdvancedDetails{margin:10px 0 14px;border:1px solid var(--line);border-radius:8px;padding:0 10px}
 #signoffOptionalFields>summary,#signoffAdvancedDetails>summary{min-height:44px;padding:10px 0;line-height:1.5;cursor:pointer;font-weight:600}
@@ -972,3 +972,11 @@ body[data-workspace-mode=field].large-type #commonConditions{grid-template-colum
   .place-choices{gap:4px}
 }
 @media(max-width:400px){.large-type .place-choices{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Leave room to scroll the last signing actions above mobile WebKit's floating navigation. */
+@media (max-width:600px){#caseView{padding-bottom:max(0px,calc(25dvh - var(--survey-nav-height,82px)))}}
+#guildForm details{border:1px solid var(--line);border-radius:10px;padding:0 12px;margin:10px 0}
+#guildForm summary,.signoff-quick-actions summary{min-height:44px;padding:11px 0;font-weight:600;cursor:pointer}
+#guildForm details[open]{padding-bottom:12px}
+#guildForm label{margin:6px 0}
+#guildPreview{background:#e4e6e5;display:block;min-height:360px}

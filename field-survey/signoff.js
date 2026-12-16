@@ -58,7 +58,8 @@ export function signoffModalHTML({ p, u, x, unitId, visitId, changed, profile, a
   const downloads = signatureFiles.length ? `<details id="residentSignatureFiles"><summary>貼到原表格用的住戶簽名圖</summary>
     <p class="micro">僅供本戶本次會勘使用。下載透明 PNG 後，請核對案號及戶別，再貼到「所有權人或代表人」欄。檔案含個人簽名，請妥善保管。</p>
     ${signatureFiles.map((y, i) => `<button type="button" class="secondary full" data-resident-png="${esc(y.id)}">下載 ${esc(u.code)} 住戶簽名 ${i + 1}${y.name ? ' · ' + esc(y.name) : ''}（透明 PNG）</button>`).join('')}</details>` : '';
-  const quickBar = unitId ? `<div class="signoff-quick-actions"><button type="button" id="quickResidentSign" class="primary full">${defaultRole === 'management' ? '住戶簽名（管理代表一鍵直簽）' : '住戶簽名（一鍵直簽）'}</button><button type="button" id="quickPreviewSign" class="secondary full">預覽本戶紀錄後，住戶簽名</button>${canShare ? '<button type="button" id="openResidentCopyTop" class="secondary full">匯出／分享住戶留存檔（簽認＋紀錄）</button>' : ''}</div>` : '';
+  const guildButton = unitId && (latest || !x.signers.length && !latestUnitSignoff(p, unitId)) ? `<button type="button" id="guildUnit" class="${signatureFiles.length ? 'primary' : 'secondary'} full">公會會勘紀錄表（${signatureFiles.length ? '已套入住戶簽名' : '預覽表格'}）</button>` : '';
+  const quickBar = unitId ? `<div class="signoff-quick-actions">${signatureFiles.length ? guildButton : ''}<button type="button" id="quickResidentSign" class="primary full">${defaultRole === 'management' ? '住戶簽名（管理代表一鍵直簽）' : '住戶簽名（一鍵直簽）'}</button><button type="button" id="quickPreviewSign" class="secondary full">預覽本戶紀錄後，住戶簽名</button>${signatureFiles.length ? '' : guildButton}${canShare ? '<button type="button" id="openResidentCopyTop" class="secondary full">匯出／分享住戶留存檔（簽認＋紀錄）</button>' : ''}</div>` : '';
   const formHtml = `<form id="signoffForm"><div class="two-col"><label>${unitId ? '本戶' : '批次'}會勘日期<input type="date" name="date" value="${esc(x.date)}" required></label><label>本次狀態<select name="status">${Object.entries(UNIT_STATES).map(([v, t]) => `<option value="${v}" ${x.status === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
     <label data-signoff-unit-reason ${['partial', 'inaccessible'].includes(x.status) ? '' : 'hidden'}>未完成／無法入內原因<textarea name="reason" rows="2">${esc(x.reason)}</textarea></label>
     <label>本次會勘範圍<textarea name="scope" rows="2">${esc(x.scope)}</textarea></label>
@@ -77,7 +78,7 @@ export function signoffModalHTML({ p, u, x, unitId, visitId, changed, profile, a
     ${unitId ? `<details id="signoffAdvancedDetails"><summary>進階設定（日期、狀態、代理人、紙本與見證）</summary>${formHtml}</details>` : formHtml}
     ${downloads}
     ${!latest && x.signers.length ? '<p class="micro">目前查看的是歷次簽認。請切換到本戶最後一次會勘，再匯出簽名。</p>' : ''}
-    <div class="choice-chips"><button type="button" id="blankSignoff">空白會勘紀錄表</button>${latest && x.signers.length ? '<button type="button" id="exportSignoff">預覽／匯出會勘紀錄表</button>' : ''}${unitId && canShare ? '<button type="button" id="exportResidentCopy" class="primary">住戶留存檔（簽認＋紀錄）</button>' : ''}</div>`;
+    <div class="choice-chips"><button type="button" id="blankSignoff">空白會勘紀錄表</button>${latest && x.signers.length ? `<button type="button" id="exportSignoff">${unitId ? '原簡式簽認單' : '預覽／匯出簽到表'}</button>` : ''}${unitId && canShare ? '<button type="button" id="exportResidentCopy" class="primary">住戶留存檔（簽認＋紀錄）</button>' : ''}</div>`;
 }
 
 export function residentCopyModalHTML(shortCode, canSharePng, canShareHtml) {
@@ -468,10 +469,14 @@ async function rosterSigners(p, uid) {
 export async function bulkSignoffPickerHTML(p, units) {
   const entries = await Promise.all(units.map(u => rosterSigners(p, u.id)));
   const signedCount = entries.filter(entry => entry.signers.length).length;
-  return `<p>附件三採用各戶最後一次會勘的住戶簽名與會勘日期。未簽、拒簽、不在場、已作廢或內容變更的戶別，簽名與日期留空。</p>
+  return `<p>公會附件三採用各戶最後一次會勘的住戶觸控簽名與會勘日期。紙本照片不會自動貼入。未簽、拒簽、不在場、已作廢或內容變更的戶別，簽名與日期留空。</p>
     <div class="choice-chips"><button type="button" id="selectAllSignoffs">全選（含未簽）</button><button type="button" id="selectSignedOnly">僅選已簽戶（${signedCount}）</button><button type="button" id="clearAllSignoffs">清除</button></div>
-    <div id="bulkSignoffUnits">${units.map((u, i) => `<label class="check-label"><input type="checkbox" value="${esc(u.id)}" data-signed="${entries[i].signers.length ? '1' : '0'}" checked>${esc(u.code)} · ${esc(u.address || '未填地址')}（${esc(entries[i].label)}）</label>`).join('')}</div>
-    <div class="signoff-quick-actions"><button type="button" id="makeBulkRoster" class="primary full">匯出附件三：多戶簽名名冊表（自動貼入簽名）</button><button type="button" id="makeBulkSignoffs" class="secondary full">匯出逐戶會勘紀錄表（依戶別分頁）</button></div>`;
+    <div class="signoff-quick-actions">
+      <button type="button" id="guildAnnex" class="primary full">公會附件三（首頁＋每頁 25 戶名冊）</button>
+      <button type="button" id="guildUnits" class="secondary full">公會會勘紀錄表（逐戶分頁）</button>
+      <details><summary>原簡式表格與 PNG</summary>
+      <button type="button" id="makeBulkRoster" class="secondary full">簡式多戶簽名名冊</button><button type="button" id="makeBulkSignoffs" class="secondary full">簡式逐戶簽認單</button></details></div>
+    <div id="bulkSignoffUnits">${units.map((u, i) => `<label class="check-label"><input type="checkbox" value="${esc(u.id)}" data-signed="${entries[i].signers.length ? '1' : '0'}" checked>${esc(u.code)} · ${esc(u.address || '未填地址')}（${esc(entries[i].label)}）</label>`).join('')}</div>`;
 }
 
 async function rosterEntries(p, unitIds, getMedia) {
