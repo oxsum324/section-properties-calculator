@@ -16,7 +16,7 @@ const envCheckSource = fs.readFileSync(path.join(repoRoot, '石材固定', 'env_
 const stoneContractSource = fs.readFileSync(path.join(repoRoot, '石材固定', 'stone-report.contract.test.js'), 'utf8');
 const autoWordArtifactSource = fs.readFileSync(path.join(repoRoot, '石材固定', 'auto_word_artifact_test.py'), 'utf8');
 const clearFunctionBaselineSha256 = 'e4a9241cfd973ac55b1a6379a6e707e5012b83c0f49d9ec4967730a8086cdb83';
-const checksDeclarationBaselineSha256 = 'b598858d2342b88de7d58d0cc7b211c552c7fd13ce0b785c920ae28735423aef';
+const ownership = require('./preflight-process-ownership.contract.test.js');
 
 function assertIncludes(source, needle, message) {
   assert.ok(source.includes(needle), `${message}: missing ${JSON.stringify(needle)}`);
@@ -448,11 +448,11 @@ function testStaticContract() {
   assert.ok(!/Get-Process|Stop-Process|\$Since|AddHours/.test(clearFunction), 'cleanup wrapper never selects peers by name or age');
   // Static and negative ownership assertions run here without launching the real-process fixture.
   // The standalone ownership contract separately verifies Node/Edge survival and cleanup.
-  require('./preflight-process-ownership.contract.test.js').staticContract();
+  ownership.staticContract();
   const checksDeclaration = preflightSource.match(/^\$checks = @\(\r?\n  \[pscustomobject\]@\{[\s\S]*?^\)/m);
   assert.ok(checksDeclaration, 'locate the formal 71-check declaration');
-  assert.equal(require('node:crypto').createHash('sha256').update(checksDeclaration[0].replace(/\r\n/g, '\n')).digest('hex'), checksDeclarationBaselineSha256,
-    'the 71-check key/order/command declaration (70 original plus V19 condition-survey-upgrade) remains byte-for-byte equal to its protected execution-before node');
+  assert.equal(require('node:crypto').createHash('sha256').update(checksDeclaration[0].replace(/\r\n/g, '\n')).digest('hex'), ownership.checksDeclarationSha256,
+    'the complete 71-check declaration matches the protected source after CRLF normalization');
 }
 
 function runFormalPreflight(fixture, env, timeout = 300000, scenarioName = '') {
@@ -714,6 +714,9 @@ async function main() {
     const dispatched = readJsonLines(formalFixture.dispatchPath);
     assert.equal(expectedChecks.length, 71, 'formal check declaration contains 71 entries');
     assert.equal(dispatched.length, 74, 'successful full release loop dispatches 71 formal checks and exactly three post-checks');
+    assert.deepEqual(dispatched.filter(row => row.key === 'excavation-backend-quick').map(row => row.command), [
+      'python -m unittest backend.tests.test_parsers backend.tests.test_import_flow backend.tests.test_project_store backend.tests.test_staged_wall backend.tests.test_receiver_capacity backend.tests.test_removal_transfer_handoff backend.tests.test_receiver_capacity_attachment',
+    ], 'Full local preflight dispatches all seven excavation modules once using the original inputs');
     assert.deepEqual(dispatched.slice(0, 71).map(({ key, command }) => ({ key, command })), expectedChecks,
       'each original key and command is dispatched once, in the original order and byte-for-byte command text');
     assert.deepEqual(dispatched.slice(71).map(({ key, command }) => ({ key, command })), expectedPostChecks,

@@ -10,6 +10,7 @@ $edge=@((Join-Path ${env:ProgramFiles(x86)} 'Microsoft/Edge/Application/msedge.e
 if(-not$edge) { throw 'Installed Microsoft Edge is required for the ownership fixture.' }
 [void][IO.Directory]::CreateDirectory($FixtureRoot)
 $script:observed=[Collections.Generic.List[object]]::new()
+$script:observedProcesses=@{}
 $script:scenarios=[Collections.Generic.List[object]]::new()
 $script:contexts=[Collections.Generic.List[object]]::new()
 $script:roots=[Collections.Generic.List[Diagnostics.Process]]::new()
@@ -29,10 +30,28 @@ else setInterval(()=>{},1000);
 function Assert-Fixture([bool]$Condition,[string]$Message) { if(-not$Condition) { throw $Message } }
 function Read-Identity([int]$ProcessId) {
   $process=Get-Process -Id $ProcessId -ErrorAction Stop
-  try { return [pscustomobject]@{Id=$process.Id;Name=$process.ProcessName;StartTimeUtc=$process.StartTime.ToUniversalTime().ToString('o')} }
-  finally { $process.Dispose() }
+  try {
+    # Keep the original handle through the final check. A PID can be reused
+    # by an unrelated, inaccessible process after a successful exit.
+    [void]$process.Handle
+    $identity=[pscustomobject]@{Id=$process.Id;Name=$process.ProcessName;StartTimeUtc=$process.StartTime.ToUniversalTime().ToString('o')}
+    if($process.HasExited) { throw 'Fixture process exited before observation.' }
+    $key="$($identity.Id)/$($identity.StartTimeUtc)"
+    if(-not $script:observedProcesses.ContainsKey($key)) {
+      $script:observedProcesses[$key]=$process
+      $process=$null
+    }
+    return $identity
+  } finally { if($null -ne $process) { $process.Dispose() } }
 }
 function Test-IdentityAlive($Identity) {
+  $tracked=$script:observedProcesses["$($Identity.Id)/$($Identity.StartTimeUtc)"]
+  if($null -ne $tracked) {
+    $exited=$tracked.HasExited
+    if($null -eq $exited) { throw 'Cannot verify observed fixture process exit.' }
+    return -not $exited
+  }
+  # Job snapshots can include additional descendants without a retained handle.
   $process=Get-Process -Id $Identity.Id -ErrorAction SilentlyContinue
   if(-not$process) { return $false }
   try {
@@ -115,6 +134,13 @@ $failure=$null
 try {
   [void](Start-FixtureTree $decoyContext 'unrelated-decoy')
   $decoys=@(Wait-FixtureTree 'unrelated-decoy')
+  # A later lookup of this PID could see another process. The live and exited
+  # probes must both use the handle captured when the fixture child was alive.
+  function Assert-TrackedState($Identity,[bool]$ExpectedAlive) {
+    function Get-Process { throw 'Observed identity must not be reopened by PID.' }
+    Assert-Fixture ((Test-IdentityAlive $Identity) -eq $ExpectedAlive) 'Unexpected retained handle state.'
+  }
+  foreach($decoy in $decoys) { Assert-TrackedState $decoy $true }
   Assert-Fixture (@($decoys|Where-Object{$_.Name -eq 'node'}).Count -eq 1) 'Real unrelated Node decoy required.'
   Assert-Fixture (@($decoys|Where-Object{$_.Name -eq 'msedge'}).Count -eq 1) 'Real unrelated headless Edge decoy required.'
   foreach($kind in @('preflight','audit')) {
@@ -127,6 +153,7 @@ try {
     Assert-Fixture (@($owned|Where-Object{$before.Id -notcontains $_.Id}).Count -eq 0) 'Node and Edge must both belong to the job before cleanup.'
     if($kind -eq 'preflight'){Clear-PreflightRuntimeProcesses -CheckKey 'fixture-failed' -Reason 'fixture retry'}else{Clear-AuditRuntimeProcesses -CheckKey 'fixture-failed' -Reason 'fixture retry'}
     Assert-Exited $owned
+    foreach($identity in $owned) { Assert-TrackedState $identity $false }
     Assert-Fixture (@($decoys|Where-Object{-not(Test-IdentityAlive $_)}).Count -eq 0) 'Retry killed an unrelated decoy.'
     $script:scenarios.Add([pscustomobject]@{name=($kind+'-startup-and-retry');pass=$true;unrelatedBefore=$decoys;unrelatedAfter=@($decoys|ForEach-Object{[pscustomobject]@{pid=$_.Id;alive=(Test-IdentityAlive $_)}});ownedBefore=$before;ownedAfter=@($owned|ForEach-Object{[pscustomobject]@{pid=$_.Id;alive=(Test-IdentityAlive $_)}})})
   }
@@ -213,7 +240,7 @@ return $process
   Assert-Fixture ($script:gateHeld -and (Test-Path -LiteralPath $gateMarker)) 'Child executed before job assignment or failed to execute after release.'
   Clear-OwnedProcessJobs $gateContext
   Remove-Item -LiteralPath $gateMarker
-  $denied=$originalStart.Replace('$job.Assign($process)','$script:deniedIdentity=[pscustomobject]@{Id=$process.Id;Name=$process.ProcessName;StartTimeUtc=$process.StartTime.ToUniversalTime().ToString("o")}; throw "fixture assignment denied"')
+  $denied=$originalStart.Replace('$job.Assign($process)','$script:deniedIdentity=Read-Identity $process.Id; throw "fixture assignment denied"')
   Set-Item -Path function:Start-OwnedProcess -Value ([scriptblock]::Create($denied))
   $rejected=$false
   try{[void](Start-OwnedProcess -Context $gateContext -CheckKey 'assign-denied' -StartInfo(New-FixtureStartInfo $gateScript))}catch{$rejected=$_.Exception.Message -match 'fixture assignment denied'}
@@ -252,7 +279,16 @@ finally {
   foreach($context in $script:contexts.ToArray()){foreach($entry in $context.Jobs.ToArray()){foreach($identity in $entry.Job.Snapshot()){$script:observed.Add($identity)}}}
   foreach($context in $script:contexts.ToArray()){try{Clear-OwnedProcessJobs $context}catch{if(-not$failure){$failure='Fixture cleanup failed.'}}}
   foreach($process in $script:roots.ToArray()){try{[void]$process.WaitForExit(5000)}finally{$process.Dispose()}}
-  $remaining=@($script:observed|Where-Object{Test-IdentityAlive $_})
+  $remaining=@()
+  try {
+    foreach($identity in $script:observed) {
+      try { if(Test-IdentityAlive $identity) { $remaining+=$identity } }
+      catch {
+        $remaining+=$identity
+        if(-not $failure) { $failure='Cannot verify final fixture identity: '+$_.Exception.Message }
+      }
+    }
+  } finally { foreach($tracked in $script:observedProcesses.Values) { $tracked.Dispose() } }
   if($remaining.Count -and -not$failure){$failure='Fixture left a known owned process alive.'}
   $receipt=[ordered]@{powerShellVersion=$PSVersionTable.PSVersion.ToString();strategy='A-windows-job-object';pass=($null -eq $failure);failure=$failure;scenarios=@($script:scenarios.ToArray());observed=@($script:observed.ToArray());remaining=@($remaining);pidReuseTest='not-applicable-job-handle-ownership';fullFormalPreflightRun=$false}
   [IO.File]::WriteAllText((Join-Path $FixtureRoot 'summary.json'),($receipt|ConvertTo-Json -Depth 9),[Text.UTF8Encoding]::new($false))

@@ -44,7 +44,9 @@ foreach ($inputFile in $inputs) {
     if ($argument -is [Management.Automation.Language.StringConstantExpressionAst]) { $encoding = $argument.Value }
    }
   }
-  $rows += [pscustomobject]@{ file=$inputFile.path; line=$command.Extent.StartLineNumber; command=$name; encoding=$encoding; encodingCount=$encodingCount; text=$command.Extent.Text }
+  $owner = $command.Parent
+  while ($null -ne $owner -and $owner -isnot [Management.Automation.Language.FunctionDefinitionAst]) { $owner = $owner.Parent }
+  $rows += [pscustomobject]@{ file=$inputFile.path; line=$command.Extent.StartLineNumber; functionName=$owner.Name; command=$name; encoding=$encoding; encodingCount=$encodingCount; text=$command.Extent.Text }
  }
  $methods = $ast.FindAll({ param($node) $node -is [Management.Automation.Language.InvokeMemberExpressionAst] -and $node.Member.Value -eq 'ReadAllText' }, $true)
  foreach ($method in $methods) {
@@ -63,12 +65,15 @@ const result = JSON.parse(parsed.stdout.replace(/^\uFEFF/, '').trim());
 assert.match(result.shellVersion, /^5\.1\./);
 assert.deepEqual(result.parseErrors, [], 'all scripts and fixtures must parse');
 const whitelist = [{
-  file: 'preflight-tools.ps1', line: 287, command: 'Set-Content', encoding: 'Unicode',
-  reason: 'Existing UTF-16 temporary child script preserves its output format; T53 only moves this exact exception after adding the ownership gate; the existing UTF-16 output format stays unchanged.',
+  file: 'preflight-tools.ps1', functionName: 'Invoke-PreflightCheck', command: 'Set-Content', encoding: 'Unicode',
+  text: 'Set-Content -Path $scriptPath -Value ($scriptEncodingBootstrap + [Environment]::NewLine + $Command + [Environment]::NewLine + $checkExitFooter) -Encoding Unicode',
+  reason: 'Windows PowerShell 5.1 writes the temporary child script with its bootstrap, command and native exit footer in UTF-16.',
 }];
 assert.ok(whitelist.every(entry => entry.reason.trim().length > 0), 'each encoding exception needs a reason');
-const accepted = row => row.encodingCount === 1 && (/^utf8(?:bom)?$/i.test(row.encoding || '') || whitelist.some(entry =>
-  row.file === entry.file && row.line === entry.line && row.command === entry.command && row.encoding === entry.encoding));
+const matchesException = (row, entry) => row.file === entry.file && row.functionName === entry.functionName &&
+  row.command === entry.command && row.encoding === entry.encoding && row.text === entry.text;
+const accepted = row => row.encodingCount === 1 && (/^utf8(?:bom)?$/i.test(row.encoding || '') ||
+  whitelist.some(entry => matchesException(row, entry)));
 assert.deepEqual(result.rows.filter(row => row.file === 'fixture/valid.ps1').filter(row => !accepted(row)), []);
 assert.deepEqual(result.rows.filter(row => row.file === 'fixture/missing.ps1').filter(row => !accepted(row)).map(row => row.command),
   ['Get-Content', 'Set-Content', 'Out-File', 'ReadAllText']);
@@ -76,6 +81,12 @@ assert.equal(result.rows.filter(row => row.file === 'fixture/wrong.ps1').filter(
 const actual = result.rows.filter(row => !row.file.startsWith('fixture/'));
 const failures = actual.filter(row => !accepted(row));
 assert.deepEqual(failures.map(row => `${row.file}:${row.line} ${row.command} requires explicit UTF-8`), [], 'PowerShell text I/O encoding contract');
-assert.equal(actual.filter(row => whitelist.some(entry => row.file === entry.file && row.line === entry.line && row.command === entry.command)).length,
-  whitelist.length, 'documented exceptions must remain exact and used');
+for (const entry of whitelist) {
+  const exceptions = actual.filter(row => matchesException(row, entry));
+  assert.equal(exceptions.length, 1, 'each exact exception must appear once in its owning function');
+  const [row] = exceptions;
+  assert.ok(!accepted({ ...row, functionName: 'Other' }));
+  assert.ok(!accepted({ ...row, text: row.text.replace('$scriptPath', '$otherPath') }));
+  assert.ok(!accepted({ ...row, text: row.text.replace(' + $checkExitFooter', '') }));
+}
 console.log(`PowerShell encoding contract OK (${files.length} tracked scripts, ${actual.length} text I/O commands, PS ${result.shellVersion}, ${whitelist.length} justified write-format exception)`);

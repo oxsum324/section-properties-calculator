@@ -7,6 +7,58 @@ const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const helperPath='結構工具箱/tools/preflight-process-ownership.ps1';
 const fixturePath='結構工具箱/tools/preflight-process-ownership.fixture.ps1';
 const preflight=read('preflight-tools.ps1'),audit=read('audit-all.ps1'),helper=read(helperPath);
+// Pin the complete declarations at de0b092c. Only the checkout's CRLF/LF
+// representation may vary. Commands, indentation and trailing spaces matter.
+const checksDeclarationSha256 = '533bd95c2bc5cd14235699ff770ef63b532492e7cdb7c7438dcfa3f4f798e9e6';
+const auditJobsSha256 = '395755c34f3cce3d10eca34a8a5e695f02cdf79ac6cfd372d17230b909feb303';
+const runnerSelector = "$excavationBackendQuickRunner = if ($CI) { 'backend.tests.ci_reference_inputs' } else { 'unittest' }";
+
+function assertDeclarations(preflightText, auditText) {
+  const source = preflightText.replace(/\r\n/g, '\n');
+  const checks = source.match(/^\$checks = @\(\n  \[pscustomobject\]@\{[\s\S]*?^\)$/gm);
+  assert.equal(checks?.length, 1, 'Exactly one formal check declaration');
+  assert.equal(hash(checks[0]), checksDeclarationSha256, 'Formal check keys, order, commands and budgets');
+  assert.equal([...checks[0].matchAll(/key = "[^"]+"/g)].length, 71);
+
+  // The selector is outside the hashed array. Guard both branches and its position.
+  const assignments = source.match(/^[ \t]*\$excavationBackendQuickRunner\s*=.*$/gim);
+  assert.deepEqual(assignments, [runnerSelector], 'CI uses synthetic inputs and local runs use unittest');
+  assert.ok(source.indexOf(runnerSelector) < source.indexOf(checks[0]), 'Select the runner before building the checks');
+
+  const jobs = auditText.replace(/\r\n/g, '\n').match(/^  \$jobs = @\([\s\S]*?^  \)$/gm);
+  assert.equal(jobs?.length, 1, 'Exactly one platform audit declaration');
+  assert.equal(hash(jobs[0]), auditJobsSha256, 'Platform audit items, order, commands and budgets');
+  assert.deepEqual([...jobs[0].matchAll(/timeoutSeconds = (\d+)/g)].map(m => Number(m[1])), [540, 1200, 240]);
+  const post = source.split('\n').filter(line => /Invoke-PreflightCheck -Key "audit-dashboard-(?:contract|browser-smoke|live-output-smoke)-final"/.test(line));
+  assert.equal(post.length, 3);
+  assert.equal(hash(post.join('\n')), 'd863670787a1f2c5913e75eef959c830ac3452f068f50205a77d2cb31053bcb8', 'All three original post-check invocation literals stay identical');
+}
+
+function testDeclarationGuards() {
+  const lf = preflight.replace(/\r\n/g, '\n');
+  const jobs = audit.replace(/\r\n/g, '\n');
+  assertDeclarations(lf, jobs);
+  assertDeclarations(lf.replace(/\n/g, '\r\n'), jobs.replace(/\n/g, '\r\n'));
+  assertDeclarations(lf, jobs.replace(/timeoutSeconds = 540\n/, 'timeoutSeconds = 540\r\n'));
+  for (const [needle, replacement] of [
+    [runnerSelector, runnerSelector.replace('$CI', '-not $CI')],
+    [runnerSelector, runnerSelector + "\n$excavationBackendQuickRunner = 'unittest'"],
+    [' backend.tests.test_staged_wall ', ' '],
+    ['key = "platform-audit"', 'key = "wind-report-paths"'],
+    ['timeoutSeconds = 2100', 'timeoutSeconds = 2101'],
+    ['Invoke-PreflightCheck -Key "audit-dashboard-contract-final"', 'Invoke-PreflightCheck -Key "skipped"'],
+  ]) {
+    assert.throws(() => assertDeclarations(lf.replace(needle, replacement), jobs), assert.AssertionError, needle);
+  }
+  for (const [needle, replacement] of [
+    ['timeoutSeconds = 540', 'timeoutSeconds = 541'],
+    ['key = "steel"', 'key = "rc"'],
+    ['label = "RC audit"', 'label = "RC audit" '],
+    ["'$coreAuditScript' -Quiet", "'$coreAuditScript' -Quick"],
+  ]) {
+    assert.throws(() => assertDeclarations(lf, jobs.replace(needle, replacement)), assert.AssertionError, needle);
+  }
+}
 function assertOwnershipMechanism(source){
   for(const token of ['JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE','limits.Basic.Flags = 0x00002000','AssignProcessToJobObject','IsProcessInJob','TerminateJobObject(handle,1)','SafeHandleZeroOrMinusOneIsInvalid','Get-OwnedProcessGateBootstrap','OpenExisting($ownershipGateName)','WaitOne(30000)','$job.Assign($process)','[void]$gate.Set()','not-in-owned-job'])assert.ok(source.includes(token),'Ownership mechanism missing: '+token);
   assert.ok(source.indexOf('$job.Assign($process)')<source.indexOf('[void]$gate.Set()'),'Assign must precede gate release');
@@ -28,14 +80,8 @@ function staticContract(){
     assert.ok(source.includes('taskkill.exe /PID $process.Id /T /F | Out-Null'),'Original PID-tree timeout command remains exact');
     assert.ok(!/Clear-(?:Preflight|Audit)RuntimeProcesses -Since/.test(source),'Old startup and retry selectors are removed');
   }
-  const checks=preflight.match(/^\$checks = @\(\r?\n  \[pscustomobject\]@\{[\s\S]*?^\)/m);
-  assert.ok(checks);assert.equal(hash(checks[0].replace(/\r\n/g,'\n')),'b598858d2342b88de7d58d0cc7b211c552c7fd13ce0b785c920ae28735423aef','Formal 71 check declarations (70 original plus V19 condition-survey-upgrade) stay byte-for-byte identical');
-  assert.equal([...checks[0].matchAll(/key = "[^"]+"/g)].length,71);
-  const jobs=audit.match(/^  \$jobs = @\([\s\S]*?^  \)/m);assert.ok(jobs);
-  assert.equal(hash(jobs[0]),'dbedb52726fff15cc9e3ed96eeb3a5014f68374fa97d7a9edb14f570b46267e6','Original platform item/order/budgets stay byte-for-byte identical');
-  assert.deepEqual([...jobs[0].matchAll(/timeoutSeconds = (\d+)/g)].map(m=>Number(m[1])),[540,1200,240]);
-  const post=preflight.split(/\r?\n/).filter(line=>/Invoke-PreflightCheck -Key "audit-dashboard-(?:contract|browser-smoke|live-output-smoke)-final"/.test(line));
-  assert.equal(post.length,3);assert.equal(hash(post.join('\n')),'d863670787a1f2c5913e75eef959c830ac3452f068f50205a77d2cb31053bcb8','All three original post-check invocation literals stay identical');
+  assertDeclarations(preflight, audit);
+  testDeclarationGuards();
   for(const bad of [helper.replace('limits.Basic.Flags = 0x00002000','limits.Basic.Flags = 0'),helper.replace('TerminateJobObject(handle,1)','CloseEverything()'),helper.replace('$job.Assign($process)','$job.AssignNothing()'),helper.replaceAll('IsProcessInJob','TrustPidOnly')])assert.throws(()=>assertOwnershipMechanism(bad),'A weakened mechanism must fail before real processes are created');
 }
 function verifyNativeExitCode(native, destination) {
@@ -78,4 +124,4 @@ function main(){
   console.log('Receipt: '+relative.replace(/\\/g,'/')+'/summary.json');
 }
 if(require.main===module){try{main();}catch(error){console.error(error.message);process.exitCode=1;}}
-module.exports={staticContract,assertOwnershipMechanism};
+module.exports={staticContract,assertOwnershipMechanism,checksDeclarationSha256};
