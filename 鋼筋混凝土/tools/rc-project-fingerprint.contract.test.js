@@ -252,7 +252,11 @@ const readPageSource = file => readRepoPageSource(`鋼筋混凝土/tools/${file}
 const legacyMigrationPages = new Set(['slab.html', 'wall.html', 'column.html', 'shear-wall.html']);
 for (const [file, collector, snapshotCall, sourceTool, sourceVersion] of pageContracts) {
   const html = readPageSource(file);
-  assert.ok(html.includes('shared/report.js?v=10'), `${file} should load the replay-verified shared report`);
+  // 梁頁另有快取版本。只接受實際載入的唯一腳本，不能由註解中的範例代替。
+  const reportVersion = file === 'beam.html' ? '20261230' : '10';
+  const tags = html.replace(/<!--[\s\S]*?-->/g, '').match(/<script\b[^>]*\bsrc\s*=\s*["'][^"']*\/shared\/report\.js(?:[?#][^"']*)?["'][^>]*>/gi) || [];
+  assert.deepStrictEqual(tags, ['<script src="../shared/report.js?v=' + reportVersion + '">'],
+    file + ' should load the replay-verified shared report exactly once');
   if (sharedProjectStoragePages.has(file)) {
     assert.ok(html.includes('shared/project-storage.js?v=1'), `${file} should load the shared project storage core`);
     assert.ok(html.includes('RCProjectStorage.createManager'), `${file} should create a shared project storage manager`);

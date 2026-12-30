@@ -408,6 +408,35 @@ assertIncludes(audit, 'recordCount = $auditRecords.Count', 'audit status records
 assertIncludes(audit, 'TimeoutSeconds = 120', 'audit gives the RC STM independent benchmark a bounded timeout');
 assert((audit.split('if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }').length - 1) >= 1, 'audit fails closed when the RC STM independent benchmark exits nonzero');
 assertIncludes(audit, "node '.\\audit-status.contract.test.js'; if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }", 'audit fails closed when the audit metadata contract exits nonzero');
+// 用真實的稽核器及隔離的測試檔驗證 -File 結束碼，避免較晚的成功蓋掉前面的失敗。
+if (process.platform === 'win32') {
+  const scratch = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rc-audit-exit-'));
+  const tools = path.join(scratch, 'tools');
+  const shared = path.join(scratch, 'shared');
+  const run = script => spawnSync('powershell.exe', [
+    '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script,
+  ], { cwd: scratch, encoding: 'utf8', timeout: 30000, windowsHide: true });
+  try {
+    fs.mkdirSync(tools);
+    fs.mkdirSync(shared);
+    fs.copyFileSync(auditPath, path.join(scratch, 'audit-tool.ps1'));
+    fs.writeFileSync(path.join(shared, 'common.test.js'), 'process.exit(37);\n');
+    const failure = run('audit-tool.ps1');
+    const readAudit = name => JSON.parse(fs.readFileSync(path.join(scratch, 'output', 'audit', name), 'utf8').replace(/^\uFEFF/, ''));
+    const summary = readAudit('audit-summary.json');
+    const status = readAudit('audit-status.json');
+    assert(!failure.error && failure.status !== 0 && summary.records.length === 1 &&
+      summary.records[0].exitCode === 37 && !status.pass && status.failureCount === 1,
+      'RC audit stops on a failed native test and records its exact exit code');
+    fs.copyFileSync(path.join(__dirname, 'test-shear-wall.ps1'), path.join(tools, 'test-shear-wall.ps1'));
+    fs.writeFileSync(path.join(shared, 'pmsection.test.js'), 'process.exit(38);\n');
+    const shear = run(path.join(tools, 'test-shear-wall.ps1'));
+    assert(!shear.error && shear.status === 38 && !shear.stdout.includes('Load case shared regression'),
+      'the first failed shear-wall subtest stops the suite immediately');
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
 const auditCommandLabels = [...audit.matchAll(/@\{\s*Label\s*=\s*"([^"]+)"/g)].map(match => match[1]);
 assert(auditCommandLabels.length === 25, 'audit retains exactly twenty-five governed commands', JSON.stringify(auditCommandLabels));
 assert(auditCommandLabels[6] === 'RC STM independent engineering benchmarks', 'STM independent benchmark gate runs after metadata contract and before browser suites', JSON.stringify(auditCommandLabels.slice(4, 9)));

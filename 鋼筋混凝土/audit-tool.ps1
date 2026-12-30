@@ -152,7 +152,10 @@ function Invoke-AuditCommand {
       '$env:FORCE_COLOR = "0"'
       '$env:CI = "1"'
       "Set-Location -LiteralPath '$escapedWorkdir'",
+      # Windows PowerShell 5.1 的 -File 不會自動傳回原生程式的非零結束碼。
+      '$global:LASTEXITCODE = 0'
       $Command
+      'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
     )
     [System.IO.File]::WriteAllText($scriptPath, ($scriptLines -join [Environment]::NewLine) + [Environment]::NewLine, [System.Text.Encoding]::Unicode)
 
@@ -292,6 +295,7 @@ function Run-AuditPass {
   $foundationTestPort = Get-AvailableTcpPort -ReservedPorts $reservedPorts
   $singlePileTestPort = Get-AvailableTcpPort -ReservedPorts $reservedPorts
 
+  # 每一項均在獨立子程序執行，RC_TEST_PORT 隨子程序結束，測試後不再執行清理命令。
   $commands = @(
     @{ Label = "Shared common helper unit tests"; Command = "Set-Location '$root'; node '.\shared\common.test.js'"; Workdir = $root },
     @{ Label = "Shared project storage unit tests"; Command = "Set-Location '$root'; node '.\shared\project-storage.test.js'"; Workdir = $root },
@@ -304,25 +308,31 @@ function Run-AuditPass {
     @{ Label = "Beam report visual smoke contract"; Command = "Set-Location '$toolsDir'; node '.\beam-report-visual.contract.test.js'"; Workdir = $toolsDir },
     @{ Label = "Beam regression and report visual smoke"; Command = "& '$toolsDir\test-beam.ps1'"; Workdir = $toolsDir },
     @{ Label = "Column report visual smoke contract"; Command = "Set-Location '$toolsDir'; node '.\column-report-visual.contract.test.js'"; Workdir = $toolsDir },
-    @{ Label = "Column regression and report visual smoke"; Command = "`$env:RC_TEST_PORT='$columnTestPort'; & '$toolsDir\test-column.ps1'; Remove-Item Env:RC_TEST_PORT -ErrorAction SilentlyContinue"; Workdir = $toolsDir; TimeoutSeconds = 600 },
+    @{ Label = "Column regression and report visual smoke"; Command = "`$env:RC_TEST_PORT='$columnTestPort'; & '$toolsDir\test-column.ps1'"; Workdir = $toolsDir; TimeoutSeconds = 600 },
     @{ Label = "Slab report visual smoke contract"; Command = "Set-Location '$toolsDir'; node '.\slab-report-visual.contract.test.js'"; Workdir = $toolsDir },
-    @{ Label = "Slab regression and report visual smoke"; Command = "`$env:RC_TEST_PORT='$slabTestPort'; & '$toolsDir\test-slab.ps1'; Remove-Item Env:RC_TEST_PORT -ErrorAction SilentlyContinue"; Workdir = $toolsDir },
+    @{ Label = "Slab regression and report visual smoke"; Command = "`$env:RC_TEST_PORT='$slabTestPort'; & '$toolsDir\test-slab.ps1'"; Workdir = $toolsDir },
     @{ Label = "Wall report visual smoke contract"; Command = "Set-Location '$toolsDir'; node '.\wall-report-visual.contract.test.js'"; Workdir = $toolsDir },
     @{ Label = "Wall regression and report visual smoke"; Command = "& '$toolsDir\test-wall.ps1'"; Workdir = $toolsDir },
     @{ Label = "Shear wall suite"; Command = "& '$toolsDir\test-shear-wall.ps1'"; Workdir = $toolsDir },
     @{ Label = "Shear wall report visual smoke contract"; Command = "Set-Location '$toolsDir'; node '.\shear-wall-report-visual.contract.test.js'"; Workdir = $toolsDir },
     @{ Label = "Shear wall report visual smoke"; Command = "& '$toolsDir\test-shear-wall-report.ps1'"; Workdir = $toolsDir },
     @{ Label = "Foundation report visual smoke contract"; Command = "Set-Location '$toolsDir'; node '.\foundation-report-visual.contract.test.js'"; Workdir = $toolsDir },
-    @{ Label = "Foundation regression and report visual smoke"; Command = "`$env:RC_TEST_PORT='$foundationTestPort'; & '$toolsDir\test-foundation.ps1'; Remove-Item Env:RC_TEST_PORT -ErrorAction SilentlyContinue"; Workdir = $toolsDir },
+    @{ Label = "Foundation regression and report visual smoke"; Command = "`$env:RC_TEST_PORT='$foundationTestPort'; & '$toolsDir\test-foundation.ps1'"; Workdir = $toolsDir },
     @{ Label = "Single pile report visual smoke contract"; Command = "Set-Location '$toolsDir'; node '.\single-pile-report-visual.contract.test.js'"; Workdir = $toolsDir },
-    @{ Label = "Single pile regression and report visual smoke"; Command = "`$env:RC_TEST_PORT='$singlePileTestPort'; & '$toolsDir\test-single-pile.ps1'; Remove-Item Env:RC_TEST_PORT -ErrorAction SilentlyContinue"; Workdir = $toolsDir }
+    @{ Label = "Single pile regression and report visual smoke"; Command = "`$env:RC_TEST_PORT='$singlePileTestPort'; & '$toolsDir\test-single-pile.ps1'"; Workdir = $toolsDir }
     @{ Label = "RC Retrofit report visual smoke contract"; Command = "Set-Location '$toolsDir'; node '.\retrofit-report-visual.contract.test.js'"; Workdir = $toolsDir },
     @{ Label = "RC Retrofit report visual smoke"; Command = "& '$toolsDir\test-retrofit-report.ps1'"; Workdir = $toolsDir }
   )
 
   foreach ($item in $commands) {
     $timeoutSeconds = if ($null -ne $item.TimeoutSeconds) { [int]$item.TimeoutSeconds } else { 300 }
-    Invoke-AuditCommand -Label $item.Label -Command $item.Command -Workdir $item.Workdir -RunDir $runDir -TimeoutSeconds $timeoutSeconds
+    try {
+      Invoke-AuditCommand -Label $item.Label -Command $item.Command -Workdir $item.Workdir -RunDir $runDir -TimeoutSeconds $timeoutSeconds
+    } catch {
+      if ($auditFailures.Count -eq 0) { $auditFailures.Add("$($item.Label): $($_.Exception.Message)") }
+      Save-AuditOutputs -RunDir $runDir -RunStamp $runStamp | Out-Null
+      throw
+    }
   }
 
   $paths = Save-AuditOutputs -RunDir $runDir -RunStamp $runStamp

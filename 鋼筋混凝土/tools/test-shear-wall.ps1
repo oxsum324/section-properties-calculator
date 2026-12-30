@@ -17,6 +17,7 @@ $tests = @(
 foreach ($test in $tests) {
   Write-Output "=== $($test.Label) ==="
   node $test.Path
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 Write-Output "Shear wall test suite completed cleanly."
