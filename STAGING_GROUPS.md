@@ -666,3 +666,11 @@ git add -- "結構工具箱/tools/tool-load-budget-baseline.json"
 V0.31.0 的 `field-survey/signoff-content.js` 為簽認快照、內容比對與歷史保留的公開執行模組，由 `model.js` 重新匯出既有介面；納入 Service Worker 及工具更新依賴。
 
 發布隔離目錄修正：`鋼構工具/sync-formal-core.ps1` 比較清單中的儲存庫相對位置並維持 SHA256 檢查；`.gitattributes` 固定八份正式核心檔為 LF，以便新 checkout 重現雜湊。`鋼構工具/core/formal-core-manifest.json` 由原同步腳本重新產生，沒有改動核心運算內容。私有測試 `結構工具箱/tools/formal-core-portability.test.js` 驗證搬移及六種竄改拒絕情境，納入候選發布 workflow。
+
+## R19-3 鋼構稽核與第 37 項開發門檻
+
+```powershell
+git add -- "鋼構工具/audit-tool.ps1" "鋼構工具/steel-audit-exit.contract.test.js" phase-gates.commands.json run-phase-gates.contract.test.js README.md TOOL_BOUNDARIES.md STAGING_GROUPS.md
+```
+
+保留前 36 項及順序。鋼構合成反例、實跑日誌與本機摘要不納入版控。

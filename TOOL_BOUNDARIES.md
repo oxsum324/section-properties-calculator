@@ -1,5 +1,11 @@
 # 工具交付邊界
 
+## 鋼構原生命令與驗收（R19-3）
+
+`鋼構工具/audit-tool.ps1` 在兩個語法檢查、快測、正式回歸及追溯契約各自返回時立即檢查退出碼。非零即停止，原碼、命令、標籤與日誌位置存入失敗紀錄。同步檢查、瀏覽器摘要及鎖定清理沿用原流程。
+
+`鋼構工具/steel-audit-exit.contract.test.js` 接在原 36 項開發門檻後。它在 `output/contract/steel-audit-exit/` 執行合成案例，僅用本機回送埠 8123，與真實鋼構稽核分開執行。合成紀錄不得供平台正式驗收或放行使用。
+
 ## 混凝土強度非破壞檢測推估（T44，2026-10-14）
 
 `結構工具箱/tools/concrete-ndt/` 依 `結構工具箱/tools/floor-slab/` 的 core／HTML／golden／test 四檔結構新增對應檔，另依派工新增 `concrete-strength-ndt-spec.js`。五檔為 `concrete-strength-ndt-core.js`、`concrete-strength-ndt-spec.js`、`concrete-strength-ndt.html`、`concrete-strength-ndt-golden-cases.js`、`concrete-strength-ndt-core.test.js`；core 無 DOM，所有工程公式、係數、單位與來源集中於 spec。預設值為假設，需技師確認；不提供未有儀器及現地校正依據的通用強度曲線或角度修正數值。規格確認資料只由使用者明確操作讀取同目錄固定 `concrete-strength-ndt-confirmed.json`，本階段不提供該檔；案例 JSON 不得提高規格確認狀態。

@@ -86,6 +86,38 @@ function Release-AuditLock {
   }
 }
 
+function Invoke-SteelNodeCheck {
+  param([string]$Label, [string[]]$NodeArguments, [string]$RunDir)
+
+  $command = 'node ' + (($NodeArguments | ForEach-Object { '"' + $_ + '"' }) -join ' ')
+  $log = Join-Path $RunDir "$Label.log"
+  $previousPreference = $ErrorActionPreference
+  try {
+    # Windows PowerShell 5.1 wraps native stderr as ErrorRecord, even for exit 0.
+    $ErrorActionPreference = 'Continue'
+    $lines = & node @NodeArguments 2>&1
+    $code = $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $previousPreference
+  }
+
+  $details = @($command, "exitCode=$code") + @($lines | ForEach-Object { [string]$_ })
+  Set-Content -LiteralPath $log -Value $details -Encoding UTF8
+  foreach ($line in @($lines)) { Write-Status ([string]$line) 'DarkGray' }
+  if ($code -ne 0) {
+    $message = "$Label failed: $command exitCode=$code log=$log"
+    $summaryLines.Add("- $message")
+    $auditRecords.Add([pscustomobject]@{
+      label = $Label
+      status = 'fail'
+      command = $command
+      exitCode = $code
+      log = $log
+    })
+    throw $message
+  }
+}
+
 function Invoke-Step {
   param(
     [string]$Label,
@@ -236,15 +268,15 @@ function Run-AuditPass {
   try {
 
   Invoke-Step "Node syntax check: app.js" {
-    node --check "$root\app.js"
+    Invoke-SteelNodeCheck -Label 'syntax-app' -NodeArguments @('--check', "$root\app.js") -RunDir $runDir
   }
 
   Invoke-Step "Node syntax check: calculator.js" {
-    node --check "$root\calculator.js"
+    Invoke-SteelNodeCheck -Label 'syntax-calculator' -NodeArguments @('--check', "$root\calculator.js") -RunDir $runDir
   }
 
   Invoke-Step "Smoke test" {
-    node "$root\calculator.smoke-test.js"
+    Invoke-SteelNodeCheck -Label 'smoke-test' -NodeArguments @("$root\calculator.smoke-test.js") -RunDir $runDir
     $summaryLines.Add("- smoke-test: pass")
     $auditRecords.Add([pscustomobject]@{
       label = "smoke-test"
@@ -253,7 +285,7 @@ function Run-AuditPass {
   }
 
   Invoke-Step "Steel formal regression test" {
-    node "$root\steel-formal.regression-test.js"
+    Invoke-SteelNodeCheck -Label 'steel-formal-regression-test' -NodeArguments @("$root\steel-formal.regression-test.js") -RunDir $runDir
     $summaryLines.Add("- steel-formal-regression-test: pass")
     $auditRecords.Add([pscustomobject]@{
       label = "steel-formal-regression-test"
@@ -262,7 +294,7 @@ function Run-AuditPass {
   }
 
   Invoke-Step "Steel traceability catalog contract" {
-    node "$root\steel-traceability.contract.test.js"
+    Invoke-SteelNodeCheck -Label 'steel-traceability-contract' -NodeArguments @("$root\steel-traceability.contract.test.js") -RunDir $runDir
     $summaryLines.Add("- steel-traceability-contract: pass")
     $auditRecords.Add([pscustomobject]@{
       label = "steel-traceability-contract"

@@ -5,7 +5,7 @@
 現況鑑定紀錄：入口 `/condition-survey`，手機現場依戶別及位置拍照、圈註、記錄現況，離線保存並以 `.csurvey` 備份，可整理照片附件與會勘簽認；版本以首頁卡片為準，隨全站正式放行發布。操作與限制見 [field-survey/README.md](field-survey/README.md)，歷次改版見 [field-survey/CHANGELOG.md](field-survey/CHANGELOG.md)。電腦可用 `啟動現況鑑定紀錄.bat`。
 
 這個資料夾目前已整理成一套分層式結構工具平台，並正式進入 `V1.6`。工具箱首頁已升級為弘一設計系統新版 `結構工具箱/index.html`（深藍 hero、構件子分頁與治理卡，依 `home.js` 單一資料源驅動）；原公文版主選單保留為 `結構工具箱/index-classic.html` 可隨時回退，本機伺服器 clean route 為 `/toolbox-home`。2026-10-03 首頁改為精簡卡片（定位一段＋標籤，「輸出／閱讀狀態」收在「詳情」或「展開卡片詳情」），平台狀態與開發路線移至工具清單下方收合區，手機版分類橫向捲動、篩選 chips、搜尋列置頂；RC 梁／柱／牆／剪力牆改由共用計算操作列鏡射摘要，並在輸入分頁計算後切到綜合結果；鋼梁／鋼柱正式頁新增本機輸入草稿自動保存，啟用 TXT 的計算書預覽另可下載 Word 文書版（10/04 起為真正 `.docx`，非正式附件）。2026-10-08 第四階段：鋼構主頁 MathJax、石材頁 PDF.js 與 DOCX 執行期改為首次使用才載入（鋼構主頁初始 JS 2.64 MB → 0.55 MB、石材頁 1.82 MB → 0.66 MB）；石材本機服務探測改為服務辨識＋埠覆寫；拉力草圖與土壓示意圖版面修正；40 個正式工具頁加入共用無障礙腳本 `tool-page-a11y.js`（axe serious／critical 0）；首頁工具卡加入搜尋別名。平台目前區分：
-第五階段開發門檻使用根目錄 `run-phase-gates.ps1`，讀取根目錄版控清單 `phase-gates.commands.json` 的 36 條命令；每個 package 完成並提交後執行，摘要保存在忽略版控的 `output/phase-gates/`，不代表正式預檢或發布。
+第五階段開發門檻使用根目錄 `run-phase-gates.ps1`，讀取根目錄版控清單 `phase-gates.commands.json` 的 37 條命令（第 37 條以 Windows PowerShell 5.1 隔離驗證鋼構稽核失敗碼）；每個 package 完成並提交後執行，摘要保存在忽略版控的 `output/phase-gates/`，不代表正式預檢或發布。
 T24 無障礙公開執行期由可讀 source 與固定 Terser 5.44.0 建置為 9,972 bytes（原 16,500），檔名與路徑不變；以 `node 結構工具箱/tools/build-tool-page-a11y.js --check` 驗證逐位元組一致，source／建置器與套件不發布至 Pages。
 Windows 與 Pages 的 JavaScript 皆以 LF 簽出。若既有目錄保留 CRLF，請另用乾淨簽出驗收，避免覆蓋本機草稿。樓板計算核心的可讀來源與重建指令見 `TOOL_BOUNDARIES.md`。
 

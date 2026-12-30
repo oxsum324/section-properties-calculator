@@ -15,7 +15,7 @@ const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 assert.equal(manifest.schemaVersion, 1, 'phase gate manifest schemaVersion must be 1');
 assert.ok(Array.isArray(manifest.commands) && manifest.commands.every((command) => typeof command === 'string' && command.trim()), 'manifest commands must be non-empty strings');
 const expectedCommands = manifest.commands;
-assert.equal(expectedCommands.length, 36, 'phase gate manifest must contain 36 commands');
+assert.equal(expectedCommands.length, 37, 'phase gate manifest must contain 37 commands');
 assert.deepEqual(expectedCommands.slice(29, 32), [
   'node 結構工具箱/tools/nav/tool-chrome-build.contract.test.js',
   'node 結構工具箱/tools/nav/family-pages.contract.test.js',
@@ -30,10 +30,11 @@ assert.deepEqual(expectedCommands.slice(26, 29), [
   'node 結構工具箱/tools/sync-home-update-dates.js --check',
   'node tool-page-a11y-build.contract.test.js',
 ], 'commands 27-29 must preserve the regulatory, homepage-date and generated a11y checks in order');
-assert.deepEqual(expectedCommands.slice(-2), [
+assert.deepEqual(expectedCommands.slice(34, 36), [
   'node 結構工具箱/tools/delivery-artifacts.contract.test.js',
   'node 結構工具箱/tools/release-readiness.contract.test.js',
-], 'the delivery-artifacts and release-readiness contracts must be appended in order');
+], 'commands 35-36 must preserve delivery-artifacts and release-readiness in order');
+assert.equal(expectedCommands[36], 'node 鋼構工具/steel-audit-exit.contract.test.js', 'command 37 must verify native steel audit exits');
 
 if (fs.existsSync(dispatchPath)) {
   const dispatch = fs.readFileSync(dispatchPath, 'utf8');
