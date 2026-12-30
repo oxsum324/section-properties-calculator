@@ -189,14 +189,21 @@
     function reportModeLabel(){return $('reportMode').value==='summary'?'簡易結果':'詳算式';}
 
     function measurementRowTemplate(item){
-      const value=Object.assign({mode:1,frequencyHz:1,note:''},item||{});
+      const value=Object.assign({mode:1,frequencyHz:'',note:''},item||{});
       return `<tr class="measurement-row"><td><input data-field="mode" type="number" min="1" step="1" value="${value.mode}"></td><td><input data-field="frequencyHz" type="number" min="0.001" step="0.001" value="${value.frequencyHz}"></td><td><input data-field="note" value="${escapeHtml(value.note||'')}"></td><td class="row-actions"><button class="btn btn-danger remove-measurement" type="button">刪除</button></td></tr>`;
     }
-    function bindMeasurementRows(){
-      Array.from(document.querySelectorAll('.measurement-row input')).forEach(input=>{input.addEventListener('input',calculateCableTensionFrequency);input.addEventListener('change',calculateCableTensionFrequency);});
-      Array.from(document.querySelectorAll('.remove-measurement')).forEach(button=>button.addEventListener('click',function(){if(document.querySelectorAll('.measurement-row').length<=1)return;button.closest('tr').remove();calculateCableTensionFrequency();}));
+    function renderMeasurementRows(rows){
+      $('measurementRows').innerHTML=(rows&&rows.length?rows:DEFAULT_MEASUREMENTS).map(measurementRowTemplate).join('');
     }
-    function renderMeasurementRows(rows){$('measurementRows').innerHTML=(rows&&rows.length?rows:DEFAULT_MEASUREMENTS).map(measurementRowTemplate).join('');bindMeasurementRows();}
+    function addMeasurement(){
+      const rows=$('measurementRows');
+      const used=new Set(Array.from(rows.querySelectorAll('[data-field="mode"]'),input=>input.valueAsNumber));
+      let mode=1;
+      while(used.has(mode))mode++;
+      rows.insertAdjacentHTML('beforeend',measurementRowTemplate({mode,frequencyHz:'',note:''}));
+      calculateCableTensionFrequency();
+      rows.lastElementChild.querySelector('[data-field="frequencyHz"]').focus();
+    }
     function gatherMeasurements(){return Array.from(document.querySelectorAll('.measurement-row')).map(row=>{const field=name=>row.querySelector(`[data-field="${name}"]`).value;return{mode:Number.parseFloat(field('mode'))||0,frequencyHz:Number.parseFloat(field('frequencyHz'))||0,note:field('note').trim()};});}
     function gatherInputs(){return{
       effectiveLengthM:num('effectiveLengthM'),massPerLengthKgM:num('massPerLengthKgM'),harmonicTolerancePct:num('harmonicTolerancePct'),
@@ -229,7 +236,7 @@
         target.innerHTML=`<p>目前輸入基準：${fmt(comparison.baselineTensionKn,3)} kN。${r.overallOk?'':'採用條件未通過，以下仍僅為情境比較。'}</p><div class="table-wrap"><table class="measure-table"><thead><tr><th>單項變動</th><th>−1% 後索力</th><th>+1% 後索力</th></tr></thead><tbody>${comparison.rows.map(row=>`<tr><th>${labels[row.parameter]}</th><td>${value(row.scenarios[0])}</td><td>${value(row.scenarios[1])}</td></tr>`).join('')}</tbody></table></div>`;
       }catch(error){target.textContent='此輸入無法完成全部敏感度情境，請檢查數值量級；未改動主計算結果。';}
     }
-    function renderCalculationFailure(message){lastResult=null;lastValidationMessage=String(message||'輸入或衍生計算不合法，已封鎖結果。');$('bannerStatus').className='banner-status fail';$('bannerStatus').textContent=lastValidationMessage;$('metricGrid').innerHTML='';$('checkList').innerHTML='';$('stepBody').innerHTML=`<div class="warning-box">${escapeHtml(lastValidationMessage)}</div>`;renderSensitivity(null);drawDiagram(null);renderReadiness(lastValidationMessage);return null;}
+    function renderCalculationFailure(message){lastResult=null;lastValidationMessage=String(message||'輸入或衍生計算不合法，已封鎖結果。');$('bannerStatus').className='banner-status fail';$('bannerStatus').textContent=lastValidationMessage;$('metricGrid').innerHTML='';$('checkList').innerHTML='';$('stepBody').innerHTML=`<div class="warning-box">${escapeHtml(lastValidationMessage)}</div>`;renderSensitivity(null);$('cableTensionDiagram').replaceChildren();renderReadiness(lastValidationMessage);return null;}
     function calculateCableTensionFrequency(){const input=gatherInputs();const errors=Core.validateInput(input);if(errors.length)return renderCalculationFailure(errors.join(' '));let result;try{result=Core.calculate(input);}catch(error){return renderCalculationFailure(`計算已封鎖：${error&&error.message?error.message:error}`);}lastResult=result;lastValidationMessage='';renderBanner(result);renderMetrics(result);renderChecks(result);renderSteps(result);renderSensitivity(result);drawDiagram(result);renderReadiness('');return result;}
     function setJsonStatus(message,isError,target){const node=target||$('jsonStatus');node.textContent=message;node.style.color=isError?'#991b1b':'';}
     // 「下載 JSON」在收合區外的 ④ 輸出卡：確認訊息寫入同卡的 role=status，收合區內的 #jsonStatus 只服務收合區內按鈕。
@@ -306,7 +313,17 @@
     function saveProjectInfo(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(gatherProjectInfo()));}catch(_) {}}
     function loadProjectInfo(){try{applyProjectInfo(JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}'));}catch(_) {}}
     function resetDefaults(){$('effectiveLengthM').value=12;$('massPerLengthKgM').value=4.8;$('harmonicTolerancePct').value=3;$('harmonicToleranceBasis').value='示例資料（請依專案覆寫）：量測計畫指定之諧波一致性容許差';$('effectiveLengthBasis').value='示例資料（請依專案覆寫）：兩端有效振動固定點間距';$('massBasis').value='示例資料（請依專案覆寫）：鋼索、護套與填充材合計質量';$('frequencyBasis').value='示例資料（請依專案覆寫）：加速度歷時 FFT 峰值，並以振型節點確認 mode n';$('targetTensionKn').value='';$('targetTolerancePct').value=5;$('targetTensionBasis').value='';$('assumptionConfirmed').checked=false;renderMeasurementRows(DEFAULT_MEASUREMENTS);calculateCableTensionFrequency();}
-    $('btnAddMeasurement').addEventListener('click',function(){const nextMode=document.querySelectorAll('.measurement-row').length+1;$('measurementRows').insertAdjacentHTML('beforeend',measurementRowTemplate({mode:nextMode,frequencyHz:(6.588*nextMode).toFixed(3),note:`第${nextMode}振型`}));bindMeasurementRows();calculateCableTensionFrequency();});
+    $('btnAddMeasurement').addEventListener('click',addMeasurement);
+    const measurementRows=$('measurementRows');
+    for(const event of ['input','change']){
+      measurementRows.addEventListener(event,calculateCableTensionFrequency);
+    }
+    measurementRows.addEventListener('click',event=>{
+      const button=event.target.closest('.remove-measurement');
+      if(!button||measurementRows.rows.length<=1)return;
+      button.closest('tr').remove();
+      calculateCableTensionFrequency();
+    });
     $('btnCalc').addEventListener('click',calculateCableTensionFrequency);$('btnPrint').addEventListener('click',openReport);$('btnJson').addEventListener('click',downloadResultJson);$('btnSaveProject').addEventListener('click',downloadProjectJson);
     $('btnImportJson').addEventListener('click',()=>$('jsonFile').click());$('jsonFile').addEventListener('change',event=>importJsonFile(event.target.files&&event.target.files[0]));
     $('btnSaveDraft').addEventListener('click',function(){const payload=buildProjectPayload();if(!payload)return;Exporter.saveDraft(PROJECT_DRAFT_KEY,payload);setJsonStatus('已暫存目前案例到此瀏覽器。',false);});$('btnLoadDraft').addEventListener('click',function(){const payload=Exporter.loadDraft(PROJECT_DRAFT_KEY);if(!payload){setJsonStatus('尚無可讀取的瀏覽器暫存。',true);return;}try{applyImportedCase(payload,'瀏覽器暫存');}catch(error){setJsonStatus(`讀取失敗：${error.message||error}`,true);}});

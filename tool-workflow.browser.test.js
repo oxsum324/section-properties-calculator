@@ -41,6 +41,7 @@ const { COLUMN_APP_RELATIVE } = require('./鋼筋混凝土/tools/column-app-sour
 const PAGE_APP_SOURCES = { '/rc-column': COLUMN_APP_RELATIVE };
 function probeSourceFile(tool) {
   if (tool.key.startsWith('/src-')) return `SRC工具/${slug(tool.key)}.js`;
+  if (tool.sourceFile === '鋼構工具/src/app.source.js') return '鋼構工具/app.js';
   if (tool.adapter === 'steel-explicit') return tool.sourceFile;
   if (PAGE_APP_SOURCES[tool.key]) return PAGE_APP_SOURCES[tool.key];
   return tool.file;
@@ -54,8 +55,16 @@ function compiledCalculationBody(source, entry, key) {
   function visit(node, owner = ast) {
     if (!node || typeof node.type !== 'string') return;
     if (node.type === 'FunctionDeclaration') declarations.push({ node, owner });
-    if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' && !node.left.computed && node.left.property.name === entry) {
-      const arrow = node.right;
+    // 鋼構由同一閉包的 install({calculate: () => update(true)}) 綁定，計數點仍在 update 本體。
+    const steelInstall = entry === 'HYToolWorkflow.install' && node.type === 'CallExpression' &&
+      source.slice(node.callee.start, node.callee.end) === 'window.HYToolWorkflow.install';
+    const assignment = node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' && !node.left.computed && node.left.property.name === entry;
+    if (steelInstall || assignment) {
+      const callbacks = steelInstall
+        ? node.arguments[0]?.properties?.filter(p => !p.computed && p.key?.name === 'calculate').map(p => p.value)
+        : [node.right];
+      if (callbacks?.length !== 1) throw Error(key + ': 計算 callback 綁定應唯一');
+      const arrow = callbacks[0];
       if (arrow.type !== 'ArrowFunctionExpression' || arrow.params.length || arrow.body.type !== 'CallExpression' || arrow.body.callee.type !== 'Identifier') throw Error(`${key}: 公開計算 callback 綁定格式不符`);
       bindings.push({ name: arrow.body.callee.name, owner });
     }
@@ -83,6 +92,13 @@ function sourceProbe(tool, relativeFile, source) {
     return { source, edits };
   }
   if (relativeFile !== probeSourceFile(tool)) return { source, edits };
+  if (relativeFile === '鋼構工具/app.js') {
+    if (!source.startsWith('/* generated from ' + tool.sourceFile + ' ')) throw Error(tool.key + ': 鋼構建置來源不符');
+    const position = compiledCalculationBody(source, 'HYToolWorkflow.install', tool.key);
+    source = source.slice(0, position) + "globalThis.__hyWorkflowBrowserProbe.hit('update');" + source.slice(position);
+    edits.push('update');
+    return { source, edits };
+  }
   if (tool.key.startsWith('/src-') && source.startsWith('/* generated from SRC工具/src/')) {
     const entry = tool.key === '/src-beam' ? 'runSrcBeamCalculation' : 'runSrcColumnCalculation';
     const position = compiledCalculationBody(source, entry, tool.key);
@@ -268,6 +284,23 @@ async function main() {
         else await page.locator(`[data-hy-workflow="${tool.key}"]`).waitFor({ state: 'visible', timeout: 10000 });
         check('probe-installed', record.probes.some(probe => probe.names.length > 0), record.probes);
         await capture('initial');
+
+        // 和正式 smoke 相同，先驗證新案缺值會擋下，再明確輸入合成案例。
+        const missing = {
+          '/seismic-appendage': ['#hostImportance', '主體建築用途', 'IV'],
+          '/seismic-misc': ['#miscT', '基本振動週期', '0'],
+        }[tool.key];
+        if (missing) {
+          const [selector, message, value] = missing;
+          const field = page.locator(selector);
+          check('new-case-needs-confirmation', await field.inputValue() === '', selector);
+          await page.locator(tool.calculateButton).click();
+          await settle(page);
+          check('missing-input-stops-calculation', !(await page.locator(tool.resultSelector).isVisible()) &&
+            (await page.locator('#inputStatus').innerText()).includes(message), message);
+          if (selector === '#hostImportance') await field.selectOption(value);
+          else await field.fill(value);
+        }
 
         // 真實輸入框保持焦點，Ctrl+Enter 必須只進入一次原計算入口。
         let input = page.locator('input:not([type]):not([readonly]):not([disabled]),input[type="text"]:not([readonly]):not([disabled]),input[type="number"]:not([readonly]):not([disabled]),textarea:not([readonly]):not([disabled])').filter({ visible: true }).first();

@@ -3874,6 +3874,45 @@ async function main() {
             assert.equal(policy.confirmedRequestOnColdOpen, false, `${label} NDT does not cold-fetch absent confirmed.json`);
           }
           if (tool.key === 'cable-tension-frequency') {
+            const added = await evaluate(client, sessionId, `(() => {
+              const rows = document.getElementById('measurementRows');
+              const original = Array.from(rows.rows, tr => Array.from(tr.querySelectorAll('input'), field => field.value));
+              const add = () => document.getElementById('btnAddMeasurement').click();
+              const remove = tr => tr.querySelector('.remove-measurement').click();
+              const input = (tr, key) => tr.querySelector('[data-field="' + key + '"]');
+              const metrics = () => document.getElementById('metricGrid').textContent;
+              const initial = metrics();
+              add();
+              const pending = rows.rows[rows.rows.length - 1];
+              const state = {
+                empty: input(pending, 'frequencyHz').value === '' && input(pending, 'note').value === '',
+                focused: document.activeElement === input(pending, 'frequencyHz'),
+                blocked: !metrics() && !document.getElementById('checkList').textContent &&
+                  !document.getElementById('cableTensionDiagram').childElementCount &&
+                  !document.querySelector('#sensitivityResult tbody tr'),
+                message: document.getElementById('bannerStatus').textContent
+              };
+              remove(pending);
+              state.restores = metrics() === initial;
+              const second = rows.rows[1];
+              const anchor = second.nextElementSibling;
+              remove(second);
+              add();
+              const replacement = rows.lastElementChild;
+              state.reused = input(replacement,'mode').value;
+              state.note = input(replacement,'note').value;
+              remove(replacement);
+              rows.insertBefore(second,anchor);
+              document.getElementById('btnCalc').click();
+              state.intact = JSON.stringify(original) === JSON.stringify(Array.from(rows.rows, tr =>
+                Array.from(tr.querySelectorAll('input'), field => field.value))) && metrics() === initial;
+              return state;
+            })()`);
+            assert.ok(added.empty && added.focused && added.blocked, label + ' pending measurement stays blank and blocks results');
+            assert.match(added.message, /第 [0-9]+ 筆.*頻率/);
+            assert.equal(added.reused, '2', label + ' reuse first missing mode');
+            assert.equal(added.note, '', label + ' never manufacture a measurement note');
+            assert.ok(added.restores && added.intact, label + ' removing pending rows restores valid inputs and results');
             const sensitivityState = await evaluate(client, sessionId, `(() => {
               const panel = document.getElementById('sensitivityResult');
               const initial = panel.textContent;

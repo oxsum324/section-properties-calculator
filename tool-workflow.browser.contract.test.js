@@ -46,6 +46,21 @@ assert.equal(context.runSrcBeamCalculation(), 7);
 assert.equal(names.at(-1), 'calculate', 'compiled SRC probe enters the actual calculation function body');
 assert.throws(() => sourceProbe(srcBeam, probeSourceFile(srcBeam), srcFixture.replace('function q(x={}){return 7}', 'function q(x={}){return 7}function q(y){return y}')), /探針應唯一/);
 assert.throws(() => sourceProbe(srcBeam, probeSourceFile(srcBeam), srcFixture.replace('a.runSrcBeamCalculation=()=>q({});', '')), /綁定應唯一/);
+for (const key of ['/steel-formal', '/steel-plate']) {
+  const tool = manifest.tools.find(t => t.key === key);
+  const file = probeSourceFile(tool);
+  assert.equal(file, '鋼構工具/app.js');
+  assert.match(fs.readFileSync(path.join(__dirname, tool.file), 'utf8'), /<script\b[^>]*src=["']\.\/app\.js(?:\?[^"']*)?["']/);
+  const fixture = '/* generated from 鋼構工具/src/app.source.js */ !function(){function q(x){return x}window.HYToolWorkflow.install({calculate:()=>q(!0)})}();';
+  const hits = [];
+  const window = { HYToolWorkflow: { install: options => { window.calculate = options.calculate; } } };
+  vm.runInNewContext(sourceProbe(tool, file, fixture).source, { window, __hyWorkflowBrowserProbe: { hit: name => hits.push(name) } });
+  assert.equal(window.calculate(), true);
+  window.calculate();
+  assert.deepEqual(hits, ['update', 'update']);
+  assert.throws(() => sourceProbe(tool, file, fixture.replace('install(', 'unused(')), /綁定應唯一/);
+  assert.throws(() => sourceProbe(tool, file, fixture.replace('function q(x)', 'function q(){}function q(x)')), /探針應唯一/);
+}
 const anchor = manifest.tools.find(tool => tool.key === '/anchor');
 const native = sourceProbe(anchor, 'anchor/assets/qa.js', 'const deps={calculateAndShowResults:()=>{return 7}};globalThis.run=deps.calculateAndShowResults;');
 assert.deepEqual(native.edits, ['calculateAndShowResults']);
