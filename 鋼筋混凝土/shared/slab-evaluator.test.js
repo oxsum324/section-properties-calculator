@@ -112,4 +112,40 @@ assert.throws(() => SlabEvaluator.minimumThickness({ stype:'one', Lx:0, Ly:500, 
   assert.equal(SlabEvaluator.slabFlexuralTransfer({ ...input, source:'' }).ok, null);
   assert.equal(SlabEvaluator.slabFlexuralTransfer({ ...input, geometry:edge }).ok, null);
 }
-console.log('slab-evaluator.test.js: PASS');
+
+const readableSlab = require('./src/slab-evaluator.source.js');
+assert.deepStrictEqual(Object.keys(SlabEvaluator).sort(), Object.keys(readableSlab).sort());
+const slabParityCases = [
+  ['stripMoment', [{ wu:1.092, spanM:3.5, coefficient:8 }]],
+  ['getCoefficients', ['simple']], ['getCoefficients', ['unknown']],
+  ['getShearFactor', ['cantilever']], ['getShearFactor', ['unknown']],
+  ...[2800, 3500, 4200, 5000, 5600, 6000].flatMap(fy =>
+    [false, true].flatMap(drop => ['interior', 'extNoBeam', 'extWithBeam', 'unknown']
+      .map(pos => ['flatThicknessRatio', [fy, drop, pos]]))),
+  ...['one', 'two', 'flat', 'flatDrop'].flatMap(stype =>
+    [0.2, 1, 2.1].flatMap(alphaFm => ['simple', 'oneEnd', 'bothEnd', 'cantilever'].map(supportX =>
+      ['minimumThickness', [{ stype, Lx:520, Ly:620, supW:20, fy:4200, alphaFm,
+        supportX, panelPos:'extWithBeam', edgeType:'discontinuous', edgeAlpha:0.79 }]]))),
+  ...['one', 'two'].flatMap(stype => ['simple', 'oneEnd', 'bothEnd', 'cantilever'].map(supportX =>
+    ['analyzeStripMoments', [{ stype, Lx:350, Ly:500, wu:1.092, supportX, supportY:'oneEnd' }]])),
+  ...[0, 10, 25, 50, NaN].map(d => ['sizeEffectLambda', [d]]),
+  ['oneWayShearNoReinf', [{ fc:280, b:100, d:40, rhoW:0.01 }]],
+  ['interiorPunchingStress', [{ c1:55, c2:45, d:23.91, netShearTf:45.8, mxTfm:30, myTfm:-20, phiVc:14.873 }]],
+  ['slabTransferGeometry', [{ c1:55, c2:45, h:28, d:23.91, xMinus:20, xPlus:200, yMinus:22, yPlus:200 }]],
+  ['temperatureRatio', [4200]],
+];
+for (const [method, args] of slabParityCases) {
+  assert.deepStrictEqual(SlabEvaluator[method](...args), readableSlab[method](...args), method);
+}
+const parityStress = readableSlab.interiorPunchingStress({
+  c1:55, c2:55, d:23.91, netShearTf:45.8, mxTfm:30, myTfm:-20, phiVc:14.873,
+});
+const parityGeometry = readableSlab.slabTransferGeometry({
+  c1:55, c2:55, h:28, d:23.91, xMinus:200, xPlus:200, yMinus:200, yPlus:200,
+});
+const parityTransfer = { stress:parityStress, geometry:parityGeometry, source:'配筋核對',
+  x:{ face:'top', available:18.122 }, y:{ face:'bottom', available:12 } };
+assert.deepStrictEqual(SlabEvaluator.slabFlexuralTransfer(parityTransfer), readableSlab.slabFlexuralTransfer(parityTransfer));
+assert.throws(() => SlabEvaluator.minimumThickness({ stype:'one', Lx:0, Ly:500, fy:4200 }), /Lx:positive-finite-required/);
+assert.throws(() => readableSlab.minimumThickness({ stype:'one', Lx:0, Ly:500, fy:4200 }), /Lx:positive-finite-required/);
+console.log('slab-evaluator.test.js: PASS, source/runtime comparisons:', slabParityCases.length + 2);

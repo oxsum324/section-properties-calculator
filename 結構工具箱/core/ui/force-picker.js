@@ -1,39 +1,8 @@
 /* core/ui/force-picker.js
- * 內力 picker — 共用模組
- *
- * 概念：上游分析工具 (連續梁分析、struct_dx、手動輸入) 把計算出的內力
- * 透過此模組「打包 → 暫存 → 跳轉到設計工具」。設計工具 (beam.html、
- * column.html) 在 <input> 上加 data-force="M|V|T|P|Mx|My|Vx|Vy" 後，
- * 配合 forces-receive.js 將資料送到目標頁的候選確認區；正式欄位必須由
- * 使用者確認後才會套用。僅標示 data-force-import-mode="auto" 的舊版頁面
- * 保留自動填入行為。
- *
- * 統一內力 schema：
- *   {
- *     meta: { source, caseName, factored, loadBasis, timestamp },
- *     forces: {
- *       P  : 軸力 (tf, 壓+)
- *       Mx : x 向彎矩 (tf·m)   ── 柱專用 (雙向)
- *       My : y 向彎矩 (tf·m)   ── 柱專用
- *       Vx : x 向剪力 (tf)     ── 柱專用
- *       Vy : y 向剪力 (tf)     ── 柱專用
- *       M  : 主彎矩 (tf·m)     ── 梁專用 (單軸)
- *       V  : 主剪力 (tf)       ── 梁專用
- *       T  : 扭矩 (tf·m)       ── 梁專用
- *     },
- *     loadComponents: LoadCombo loadcombo-components-v1 package (optional),
- *     target: 'beam' | 'column-rect' | 'column-circ' | 'steel-beam' | 'foundation-pile-cap'
- *   }
- *
- * 目標 (target) → 對應 URL：
- *   beam        → ../鋼筋混凝土/tools/beam.html?import=1
- *   column-rect → ../鋼筋混凝土/tools/column.html?import=1
- *   column-circ → ../鋼筋混凝土/tools/column.html?import=1&colType=circle
- *   steel-beam  → ../../鋼構工具/steel-beam-formal.html?import=1
- *   foundation-pile-cap → ../../鋼筋混凝土/tools/foundation.html?import=1
- *
- * 矩形與圓形柱共用 column.html；圓形目標以 colType=circle 切換柱型，
- * 不另行維護第二份柱設計頁或計算核心。
+ * 將上游內力暫存並送往設計工具。目標頁由 forces-receive.js 提供候選確認，
+ * 僅 data-force-import-mode="auto" 的舊頁面保留自動填入。
+ * meta 保留來源與組合資訊，forces 為目標輸入，loadComponents 為可選基本載重資料包。
+ * 柱型共用 column.html，圓柱由 colType=circle 切換。
  */
 (function (global) {
 
@@ -342,17 +311,11 @@
 
     if (target === 'column-rect' || target === 'column-circ') {
       const output = {};
-      const axial = finiteForceValue(source, 'P');
-      const mx = finiteForceValue(source, 'Mx') ?? finiteForceValue(source, 'M');
-      const vx = finiteForceValue(source, 'Vx') ?? finiteForceValue(source, 'V');
-      if (axial != null) output.P = axial;
-      if (mx != null) output.Mx = Math.abs(mx);
-      if (vx != null) output.Vx = Math.abs(vx);
-      if (target === 'column-rect') {
-        const my = finiteForceValue(source, 'My');
-        const vy = finiteForceValue(source, 'Vy');
-        if (my != null) output.My = Math.abs(my);
-        if (vy != null) output.Vy = Math.abs(vy);
+      const keys = target === 'column-rect' ? ['P', 'Mx', 'Vx', 'My', 'Vy'] : ['P', 'Mx', 'Vx'];
+      const aliases = { Mx: 'M', Vx: 'V' };
+      for (const key of keys) {
+        const value = finiteForceValue(source, key) ?? (aliases[key] ? finiteForceValue(source, aliases[key]) : null);
+        if (value != null) output[key] = key === 'P' ? value : Math.abs(value);
       }
       return output;
     }
@@ -361,14 +324,6 @@
   }
 
 
-  /**
-   * 送出 — 暫存後開新分頁到目標工具
-   * @param {string}  target   - 'beam' | 'column-rect' | 'column-circ'
-   * @param {object}  payload  - { meta, forces, section, material }
-   * @param {string} [urlOverride] - 可選：由呼叫者提供正確的相對路徑
-   *        （TARGET_URL 是相對於 force-picker.html 的預設值，
-   *          從其他頁面呼叫時傳入覆寫路徑即可，不必再 stash + 手動 open）
-   */
   function sendTo(target, payload, urlOverride) {
     const url = urlOverride || TARGET_URL[target];
     if (!url) throw new Error('未知 target: ' + target);

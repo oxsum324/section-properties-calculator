@@ -425,53 +425,39 @@ function buildRcAttachmentApprovalReport(options = {}) {
           }
           refreshIntegrityAlert();
         }
-        async function verifySavedContentSeal(serializedHtml) {
-          var expected = String(sealSource && sealSource.dataset.contentSha256 || '').trim().toLowerCase();
-          if (!expected) return { status:'unsealed', expected:'', actual:'' };
-          var sealedContent = canonicalSealedContent(serializedHtml || initialSerializedHtml || (document.documentElement && document.documentElement.outerHTML));
-          if (!sealedContent) {
-            setIntegrityStatus('content', 'failed', '內容完整性：異常（找不到封印範圍）');
-            return { status:'failed', expected:expected, actual:'' };
-          }
-          try {
-            var actual = await sha256Text(sealedContent);
-            var pass = actual === expected;
-            setIntegrityStatus('content', pass ? 'verified' : 'failed', pass
-              ? '內容完整性：已驗證（SHA-256 內容封印；非數位簽章）'
-              : '內容完整性：異常，計算內容已與下載時不同');
-            return { status:pass ? 'verified' : 'failed', expected:expected, actual:actual };
-          } catch (error) {
-            setIntegrityStatus('content', 'failed', '內容完整性：無法驗證（' + (error && error.message || error) + '）');
-            return { status:'failed', expected:expected, actual:'', error:String(error && error.message || error) };
-          }
-        }
-        async function verifySavedApprovalSeal(serializedHtml) {
-          var expected = String(approvalSealSource && approvalSealSource.dataset.approvalSha256 || '').trim().toLowerCase();
+        async function verifySavedSeal(kind, serializedHtml) {
+          var approval = kind === 'approval';
+          var expected = String(approval ? approvalSealSource && approvalSealSource.dataset.approvalSha256 || '' : sealSource && sealSource.dataset.contentSha256 || '').trim().toLowerCase();
+          var name = approval ? '核可完整性' : '內容完整性';
           if (!expected) {
-            setIntegrityStatus('approval', 'unsealed', '核可完整性：此預覽頁尚未封印；下載目前版本 HTML 時建立 SHA-256 核可封印');
+            if (approval) setIntegrityStatus(kind, 'unsealed', '核可完整性：此預覽頁尚未封印；下載目前版本 HTML 時建立 SHA-256 核可封印');
             return { status:'unsealed', expected:'', actual:'' };
           }
-          var payload = canonicalApprovalPayload(serializedHtml || initialSerializedHtml || (document.documentElement && document.documentElement.outerHTML));
+          var html = serializedHtml || initialSerializedHtml || document.documentElement?.outerHTML;
+          var payload = approval ? canonicalApprovalPayload(html) : canonicalSealedContent(html);
           if (!payload) {
-            setIntegrityStatus('approval', 'failed', '核可完整性：異常（核可欄位不完整）');
+            setIntegrityStatus(kind, 'failed', name + (approval ? '：異常（核可欄位不完整）' : '：異常（找不到封印範圍）'));
             return { status:'failed', expected:expected, actual:'' };
           }
           try {
             var actual = await sha256Text(payload);
             var pass = actual === expected;
-            setIntegrityStatus('approval', pass ? 'verified' : 'failed', pass
-              ? '核可完整性：已驗證（SHA-256 核可封印；非數位簽章）'
-              : '核可完整性：異常，核可狀態或文件識別已與下載時不同');
+            setIntegrityStatus(kind, pass ? 'verified' : 'failed', name + (pass
+              ? approval ? '：已驗證（SHA-256 核可封印；非數位簽章）' : '：已驗證（SHA-256 內容封印；非數位簽章）'
+              : approval ? '：異常，核可狀態或文件識別已與下載時不同' : '：異常，計算內容已與下載時不同'));
             return { status:pass ? 'verified' : 'failed', expected:expected, actual:actual };
           } catch (error) {
-            setIntegrityStatus('approval', 'failed', '核可完整性：無法驗證（' + (error && error.message || error) + '）');
-            return { status:'failed', expected:expected, actual:'', error:String(error && error.message || error) };
+            var detail = String(error && error.message || error);
+            setIntegrityStatus(kind, 'failed', name + '：無法驗證（' + detail + '）');
+            return { status:'failed', expected:expected, actual:'', error:detail };
           }
         }
+        function verifySavedContentSeal(html) { return verifySavedSeal('content', html); }
+        function verifySavedApprovalSeal(html) { return verifySavedSeal('approval', html); }
         async function serializeCurrentReportHtml() {
-          var root = document.documentElement ? document.documentElement.cloneNode(true) : null;
+          var root = document.documentElement?.cloneNode(true);
           if (!root) return '';
-          root.querySelectorAll('script[data-report-docx-runtime="true"], script[data-report-mathjax-runtime="true"]').forEach(function (node) { node.remove(); });
+          root.querySelectorAll('script[data-report-docx-runtime="true"], script[data-report-mathjax-runtime="true"], .rep-content-integrity-status, .rep-content-integrity-alert').forEach(function (node) { node.remove(); });
           var savedSource = root.querySelector('.rep-attachment-approval-source');
           if (savedSource) savedSource.removeAttribute('data-initialized');
           root.querySelectorAll('.rep-approval-control, .rep-approval-meta-control, .rep-download-control').forEach(function (node) {
@@ -484,11 +470,9 @@ function buildRcAttachmentApprovalReport(options = {}) {
             node.remove();
           });
           var savedBody = root.querySelector('body');
-          if (savedBody) savedBody.removeAttribute('data-document-class');
-          if (savedBody) savedBody.removeAttribute('data-content-integrity');
-          if (savedBody) savedBody.removeAttribute('data-approval-integrity');
-          root.querySelectorAll('.rep-content-integrity-status').forEach(function (node) { node.remove(); });
-          root.querySelectorAll('.rep-content-integrity-alert').forEach(function (node) { node.remove(); });
+          if (savedBody) ['data-document-class', 'data-content-integrity', 'data-approval-integrity'].forEach(function (name) {
+            savedBody.removeAttribute(name);
+          });
           var savedSealSource = root.querySelector('.rep-content-seal-source');
           var sealedContent = canonicalSealedContent(root.outerHTML);
           if (!savedSealSource || !sealedContent) throw new Error('無法建立 RC 計算書內容封印');
@@ -1092,16 +1076,17 @@ ${mathJaxScript}
 
 // === 為各工具提供共用 project info 欄位 (HTML 片段) ===
 function projectFieldsHTML(prefix='proj') {
+  const field = (id, label, placeholder) => `<div class="form-group"><label>${label}</label><input type="text" id="${prefix}${id}" placeholder="${placeholder}"></div>`;
   return `
   <div class="card">
     <h3>附件識別資料（選填，可由主文承接）</h3>
     <div class="form-row">
-      <div class="form-group"><label>計畫名稱</label><input type="text" id="${prefix}Name" placeholder="例：XX 大樓新建工程"></div>
-      <div class="form-group"><label>計畫編號</label><input type="text" id="${prefix}No" placeholder="例：2026-001"></div>
+      ${field('Name', '計畫名稱', '例：XX 大樓新建工程')}
+      ${field('No', '計畫編號', '例：2026-001')}
     </div>
     <div class="form-row">
-      <div class="form-group"><label>設計人員</label><input type="text" id="${prefix}Designer" placeholder="姓名"></div>
-      <div class="form-group"><label>備註</label><input type="text" id="${prefix}Note" placeholder="—"></div>
+      ${field('Designer', '設計人員', '姓名')}
+      ${field('Note', '備註', '—')}
     </div>
     <button class="btn-report" id="btnReport" type="button">📄 產生計算書</button>
   </div>`;

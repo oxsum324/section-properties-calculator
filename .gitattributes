@@ -108,3 +108,7 @@ tool-chrome.css text eol=lf
 鋼筋混凝土/shared/direct-print-boundary.css text eol=lf
 螺栓檢討/bolt-review-tool/index.html text eol=lf
 anchor/index.html text eol=lf
+
+# Serve the same script bytes as the LF Pages checkout, including the DOCX runtime.
+*.js text eol=lf
+鋼構工具/core/formal-core-manifest.json text eol=lf

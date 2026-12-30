@@ -121,6 +121,12 @@ const runtimes = [
     builder: 'build-minified-runtimes.js',
   },
   {
+    id: 'slab-evaluator',
+    source: '鋼筋混凝土/shared/src/slab-evaluator.source.js',
+    output: '鋼筋混凝土/shared/slab-evaluator.js',
+    builder: 'build-minified-runtimes.js',
+  },
+  {
     id: 'beam-evaluator',
     source: '鋼筋混凝土/shared/src/beam-evaluator.source.js',
     output: '鋼筋混凝土/shared/beam-evaluator.js',

@@ -1,6 +1,6 @@
 'use strict';
 
-// T2 定向瀏覽器回歸：45 入口、7 個 fmt 頁、7 份深測。序列執行，不自動重試。
+// T2 定向瀏覽器回歸：52 入口、7 個 fmt 頁、7 份深測。序列執行，不自動重試。
 // UI 可含同批 T3；report/utils/common/print 必須符合指定 T2 ref，且全程不可漂移。
 const fs = require('node:fs');
 const path = require('node:path');
@@ -58,8 +58,15 @@ const git = args => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 const REPORTS = ['結構工具箱/core/ui/report.js', '鋼構工具/core/ui/report.js', '鋼筋混凝土/shared/report.js'];
 const FIXED = [...REPORTS, '結構工具箱/core/ui/report-utils.js', '鋼構工具/core/ui/report-utils.js', '鋼筋混凝土/shared/report-utils.js',
   '鋼筋混凝土/shared/common.js', '結構工具箱/core/direct-print-boundary.css', '鋼筋混凝土/shared/direct-print-boundary.css'];
-// 來源：workflow manifest；其餘七頁的現有 inline calculate 入口，沒有猜測 selector。
+// 來源：workflow manifest；其餘頁面的實際計算入口，沒有猜測 selector。
 const EXTRA = {
+  '結構工具箱/tools/concrete-ndt/concrete-strength-ndt.html': { key: '/concrete-strength-ndt', calculateButton: '#btnCalc', resultSelector: '#bannerStatus' },
+  '鋼筋混凝土/tools/beam-pro.html': { key: '/rc-beam-pro', calculateFunction: 'applyPanel', calculateArgument: 'summary', resultSelector: '#bannerStatus' },
+  '鋼筋混凝土/tools/column-pro.html': { key: '/rc-column-pro', calculateFunction: 'applyPanel', calculateArgument: 'summary', resultSelector: '#bannerStatus' },
+  '鋼筋混凝土/tools/wall-pro.html': { key: '/rc-wall-pro', calculateFunction: 'applyPanel', calculateArgument: 'summary', resultSelector: '#bannerStatus' },
+  '鋼筋混凝土/tools/slab-pro.html': { key: '/rc-slab-pro', calculateFunction: 'calcSlab', resultSelector: '#bannerStatus' },
+  '鋼筋混凝土/tools/foundation-pro.html': { key: '/rc-foundation-pro', calculateFunction: 'calcFdtn', resultSelector: '#bannerStatus' },
+  '鋼筋混凝土/tools/corbel-pro.html': { key: '/rc-corbel-pro', calculateButton: '#btnCalc', resultSelector: '#cbd-mu' },
   'index.html': { key: '/section-properties', calculateFunction: 'calcHBeam', resultSelector: '#results' },
   '合成斷面性質.html': { key: '/composite-section', calculateFunction: 'calcAll', resultSelector: '#results' },
   '結構工具箱/tools/地震力/seismic-dynamic.html': { key: '/seismic-dynamic', calculateButton: '#btnCalc', resultSelector: '#banner' },
@@ -87,7 +94,7 @@ function inventory() {
     assert.ok(adapter, `需明確新增計算入口映射：${file}`);
     return { ...adapter, file, reportDependencies: refs, format: FORMAT_KEYS.includes(adapter.key), deep: DEEP_KEYS.includes(adapter.key) };
   }).filter(Boolean);
-  assert.equal(list.length, 45, 'actual report.js consumers changed; review inventory before running');
+  assert.equal(list.length, 52, 'actual report.js consumers changed; review inventory before running');
   assert.equal(list.filter(tool => tool.format).length, 7);
   assert.equal(list.filter(tool => tool.deep).length, 7);
   return list;

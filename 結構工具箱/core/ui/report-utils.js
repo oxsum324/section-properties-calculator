@@ -8,7 +8,7 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : window, function createReportUtils(runtime) {
   function escapeHtml(value, quotes = 'all') {
-    let text = (value == null ? '' : String(value)) // == null 同時涵蓋 null 與未定義值；此 factory 原始碼會內嵌進計算書 HTML，不得出現正式 smoke 禁止的字樣
+    let text = String(value ?? '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     if (quotes !== 'none') text = text.replace(/"/g, '&quot;');
     if (quotes === 'all') text = text.replace(/'/g, '&#39;');
@@ -17,16 +17,13 @@
 
   function formatTimestamp(value) {
     const date = value instanceof Date ? value : new Date(value);
-    return date.getFullYear() + '/' +
-      String(date.getMonth() + 1).padStart(2, '0') + '/' +
-      String(date.getDate()).padStart(2, '0') + ' ' +
-      String(date.getHours()).padStart(2, '0') + ':' +
-      String(date.getMinutes()).padStart(2, '0') + ':' +
-      String(date.getSeconds()).padStart(2, '0');
+    const pad = n => String(n).padStart(2, '0');
+    const day = [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())];
+    return day.join('/') + ' ' + [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join(':');
   }
 
   function normalizeFingerprintValue(value) {
-    if (value == null) return null; // == null 同時涵蓋 null 與未定義值
+    if (value == null) return null;
     if (Array.isArray(value)) return value.map(normalizeFingerprintValue);
     if (typeof value === 'object') {
       const normalized = {};
@@ -36,7 +33,6 @@
       });
       return normalized;
     }
-    if (typeof value === 'number' && !Number.isFinite(value)) return String(value);
     return String(value);
   }
 
@@ -54,18 +50,15 @@
   }
 
   function containsTexFormula(value) {
-    const text = String(value == null ? '' : value)
-      .replace(new RegExp('<scr' + 'ipt\\b[^>]*>[\\s\\S]*?<\\/' + 'scr' + 'ipt>', 'gi'), '')
-      .replace(new RegExp('<sty' + 'le\\b[^>]*>[\\s\\S]*?<\\/' + 'sty' + 'le>', 'gi'), '');
-    return text.indexOf('\\(') >= 0 || text.indexOf('\\[') >= 0;
+    const text = String(value ?? '')
+      .replace(/<[s]cript\b[^>]*>[\s\S]*?<\/script>/gi, '')
+      .replace(/<[s]tyle\b[^>]*>[\s\S]*?<\/style>/gi, '');
+    return text.includes('\\(') || text.includes('\\[');
   }
 
   function readTexCommand(text, index) {
-    let end = index + 1;
-    if (/[A-Za-z]/.test(text[end] || '')) {
-      while (/[A-Za-z]/.test(text[end] || '')) end += 1;
-    } else if (end < text.length) end += 1;
-    return { name: text.slice(index + 1, end), next: end };
+    const name = /^[A-Za-z]+|^[\s\S]/.exec(text.slice(index + 1))?.[0] || '';
+    return { name, next: index + 1 + name.length };
   }
 
   function readTexGroup(text, index) {
@@ -91,7 +84,6 @@
   }
 
   function formatTexFallback(value) {
-    const source = String(value == null ? '' : value);
     const symbols = {
       alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', theta: 'θ', lambda: 'λ', mu: 'μ',
       nu: 'ν', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
@@ -102,71 +94,47 @@
     };
 
     function convert(text) {
-      let output = '';
-      for (let index = 0; index < text.length;) {
-        const pair = text.slice(index, index + 2);
-        if (pair === '\\(' || pair === '\\)' || pair === '\\[' || pair === '\\]') { index += 2; continue; }
-        if (text[index] === '\\') {
-          const command = readTexCommand(text, index);
-          index = command.next;
-          const name = command.name;
-          if (name === 'frac') {
-            const numerator = readTexGroup(text, index); index = numerator.next;
-            const denominator = readTexGroup(text, index); index = denominator.next;
-            output += '(' + convert(numerator.value) + ') / (' + convert(denominator.value) + ')';
-          } else if (name === 'sqrt') {
-            const argument = readTexGroup(text, index); index = argument.next;
-            output += '√(' + convert(argument.value) + ')';
-          } else if (['text', 'mathrm', 'mathbf', 'mathit', 'operatorname'].includes(name)) {
-            const argument = readTexGroup(text, index); index = argument.next;
-            output += convert(argument.value);
-          } else if (['left', 'right', 'displaystyle', 'textstyle', 'limits'].includes(name)) {
-            continue;
-          } else if ([',', ';', ':', '!', 'quad', 'qquad', 'enspace', 'thinspace'].includes(name)) {
-            output += ' ';
-          } else if (name === '{' || name === '}' || name === '_' || name === '%') {
-            output += name;
-          } else if (name === '\\') {
-            output += ' ';
-          } else {
-            output += symbols[name] || name;
-          }
-          continue;
+      let output = '', index = 0;
+      function argument() {
+        const group = readTexGroup(text, index);
+        index = group.next;
+        return convert(group.value);
+      }
+      while (index < text.length) {
+        const char = text[index++];
+        if (char === '{' || char === '}') continue;
+        if (char === '_' || char === '^') {
+          output += char + '(' + argument() + ')';
+        } else if (char !== '\\') {
+          output += char;
+        } else {
+          const { name, next } = readTexCommand(text, index - 1);
+          index = next;
+          if (['(', ')', '[', ']', 'left', 'right', 'displaystyle', 'textstyle', 'limits'].includes(name)) continue;
+          if (name === 'frac') output += '(' + argument() + ') / (' + argument() + ')';
+          else if (name === 'sqrt') output += '√(' + argument() + ')';
+          else if (['text', 'mathrm', 'mathbf', 'mathit', 'operatorname'].includes(name)) output += argument();
+          else if ([',', ';', ':', '!', 'quad', 'qquad', 'enspace', 'thinspace', '\\'].includes(name)) output += ' ';
+          else output += symbols[name] || name;
         }
-        if (text[index] === '{' || text[index] === '}') { index += 1; continue; }
-        if (text[index] === '_' || text[index] === '^') {
-          const marker = text[index++];
-          const argument = readTexGroup(text, index);
-          index = argument.next;
-          output += marker + '(' + convert(argument.value) + ')';
-          continue;
-        }
-        output += text[index++];
       }
       return output;
     }
 
-    return convert(source).replace(/\s+/g, ' ').trim();
+    return cleanText(convert(String(value ?? '')));
   }
 
-  function setMathJaxFallbackState(documentRef) {
+  function mathState(documentRef, ready) {
     const doc = documentRef || runtime.document;
-    const root = doc && doc.documentElement;
-    if (!root || !root.classList) return false;
-    markAlternativeEquationFallbacks(doc);
-    root.classList.remove('mathjax-ready');
-    root.classList.add('mathjax-fallback');
+    const classes = doc?.documentElement?.classList;
+    if (!classes) return false;
+    if (!ready) markAlternativeEquationFallbacks(doc);
+    classes.remove(ready ? 'mathjax-fallback' : 'mathjax-ready');
+    classes.add(ready ? 'mathjax-ready' : 'mathjax-fallback');
     return true;
   }
-
-  function setMathJaxReadyState(documentRef) {
-    const doc = documentRef || runtime.document;
-    const root = doc && doc.documentElement;
-    if (!root || !root.classList) return false;
-    root.classList.remove('mathjax-fallback');
-    root.classList.add('mathjax-ready');
-    return true;
-  }
+  const setMathJaxFallbackState = doc => mathState(doc, false);
+  const setMathJaxReadyState = doc => mathState(doc, true);
 
   function markAlternativeEquationFallbacks(documentRef) {
     const doc = documentRef || runtime.document;
@@ -182,23 +150,26 @@
   }
 
   function prepareMathFallbackMarkup(value, documentRef) {
-    const html = String(value == null ? '' : value);
+    const html = String(value ?? '');
     const doc = documentRef || runtime.document;
     if (!containsTexFormula(html) || !doc || typeof doc.createElement !== 'function' || typeof doc.createTreeWalker !== 'function') return html;
     const template = doc.createElement('template');
     template.innerHTML = html;
     const root = template.content || template;
-    const showText = doc.defaultView?.NodeFilter?.SHOW_TEXT || 4;
-    const walker = doc.createTreeWalker(root, showText);
+    function span(kind, text) {
+      const el = doc.createElement('span');
+      el.className = kind;
+      el.textContent = text;
+      return el;
+    }
+    const walker = doc.createTreeWalker(root, doc.defaultView?.NodeFilter?.SHOW_TEXT || 4);
     const nodes = [];
-    let node = walker.nextNode();
-    while (node) { nodes.push(node); node = walker.nextNode(); }
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
     const expression = /\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g;
     nodes.forEach(function (textNode) {
       const parent = textNode.parentElement;
       if (!parent || parent.closest('script, style, noscript, textarea, .mathjax-source, .mathjax-readable-fallback')) return;
-      const equation = parent.closest('.equation-math');
-      const wrap = equation && equation.closest('.equation-math-wrap');
+      const wrap = parent.closest('.equation-math')?.closest('.equation-math-wrap');
       if (wrap && wrap.querySelector('.mono--fallback, .equation-list--fallback')) {
         wrap.classList.add('mathjax-use-text-fallback');
         return;
@@ -210,14 +181,8 @@
       const fragment = doc.createDocumentFragment();
       while ((match = expression.exec(source))) {
         if (match.index > cursor) fragment.appendChild(doc.createTextNode(source.slice(cursor, match.index)));
-        const formulaSource = doc.createElement('span');
-        formulaSource.className = 'mathjax-source';
-        formulaSource.textContent = match[0];
-        const fallback = doc.createElement('span');
-        fallback.className = 'mathjax-readable-fallback';
-        fallback.textContent = formatTexFallback(match[0]);
-        fragment.appendChild(formulaSource);
-        fragment.appendChild(fallback);
+        fragment.appendChild(span('mathjax-source', match[0]));
+        fragment.appendChild(span('mathjax-readable-fallback', formatTexFallback(match[0])));
         cursor = match.index + match[0].length;
       }
       if (cursor === 0) return;
@@ -237,50 +202,42 @@
 
   function openReportDocument(html, windowRef, features, onLoad) {
     const win = windowRef || runtime;
-    if (!win || typeof win.open !== 'function' || typeof win.Blob !== 'function' || !win.URL
-      || typeof win.URL.createObjectURL !== 'function') return null;
-    const blob = new win.Blob([String(html == null ? '' : html)], { type: 'text/html;charset=utf-8' });
+    if (typeof win?.open !== 'function' || typeof win.Blob !== 'function' || typeof win.URL?.createObjectURL !== 'function') return null;
+    const blob = new win.Blob([String(html ?? '')], { type: 'text/html;charset=utf-8' });
     const reportUrl = win.URL.createObjectURL(blob);
-    let popup;
+    let popup, closePoll, released = false, loaded = false;
+    function release() {
+      if (released) return;
+      released = true;
+      if (closePoll != null && typeof win.clearInterval === 'function') win.clearInterval(closePoll);
+      win.URL.revokeObjectURL(reportUrl);
+    }
     try {
       const mobile = win.matchMedia?.('(max-width: 720px)').matches;
       popup = win.open('about:blank', '_blank', mobile ? '' : (features || ''));
     } catch (error) {
-      win.URL.revokeObjectURL(reportUrl);
+      release();
       throw error;
     }
     if (!popup) {
-      win.URL.revokeObjectURL(reportUrl);
+      release();
       return null;
     }
-
-    let released = false;
-    let reportLoaded = false;
-    let closePoll = null;
-    const releaseUrl = function () {
-      if (released) return;
-      released = true;
-      if (closePoll !== null && typeof win.clearInterval === 'function') win.clearInterval(closePoll);
-      win.URL.revokeObjectURL(reportUrl);
-    };
-    const handleLoad = function () {
-      let currentUrl = '';
-      try { currentUrl = popup.location.href; } catch (_) {}
-      if (reportLoaded || currentUrl !== reportUrl) return;
-      reportLoaded = true;
-      releaseUrl();
+    function handleLoad() {
+      if (loaded) return;
+      try { if (popup.location.href !== reportUrl) return; } catch (_) { return; }
+      loaded = true;
+      release();
       if (typeof onLoad === 'function') onLoad(popup);
-    };
+    }
     if (typeof popup.addEventListener === 'function') popup.addEventListener('load', handleLoad);
     if (typeof win.setInterval === 'function') {
-      closePoll = win.setInterval(function () {
-        if (popup.closed) releaseUrl();
-      }, 250);
+      closePoll = win.setInterval(() => { if (popup.closed) release(); }, 250);
     }
     try {
       popup.location.replace(reportUrl);
     } catch (error) {
-      releaseUrl();
+      release();
       try { popup.close(); } catch (_) {}
       throw error;
     }
@@ -294,12 +251,16 @@
     if (!win || !doc || !doc.head || doc.documentElement?.classList?.contains('mathjax-fallback')
       || !containsTexFormula(doc.body?.innerHTML || '')) return Promise.resolve(false);
 
-    const typeset = function () {
-      if (!win.MathJax || typeof win.MathJax.typesetPromise !== 'function') return Promise.reject(new Error('MathJax 未就緒'));
-      return Promise.resolve(win.MathJax.typesetPromise([doc.body]));
-    };
-    if (win.MathJax && typeof win.MathJax.typesetPromise === 'function') {
-      return typeset().then(function () { setMathJaxReadyState(doc); return true; }, function () { applyMathJaxFallback(doc); return false; });
+    const typeset = () => typeof win.MathJax?.typesetPromise === 'function'
+      ? Promise.resolve(win.MathJax.typesetPromise([doc.body]))
+      : Promise.reject(new Error('MathJax 未就緒'));
+    function complete(ready) {
+      if (ready) setMathJaxReadyState(doc);
+      else applyMathJaxFallback(doc);
+      return ready;
+    }
+    if (typeof win.MathJax?.typesetPromise === 'function') {
+      return typeset().then(() => complete(true), () => complete(false));
     }
 
     win.MathJax = {
@@ -312,20 +273,19 @@
     script.src = 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js';
     script.async = true;
     script.setAttribute('data-report-mathjax-runtime', 'true');
-    return new Promise(function (resolve) {
-      let settled = false;
-      let timeoutId;
-      const finish = function (ready) {
+    return new Promise(resolve => {
+      let timer, settled = false;
+      function finish(ready) {
         if (settled) return;
         settled = true;
-        win.clearTimeout(timeoutId);
-        if (!ready && script.parentNode) script.parentNode.removeChild(script);
-        if (ready) { setMathJaxReadyState(doc); resolve(true); }
-        else { applyMathJaxFallback(doc); resolve(false); }
-      };
-      timeoutId = win.setTimeout(function () { finish(false); }, timeoutMs);
-      script.onload = function () { typeset().then(function () { finish(true); }, function () { finish(false); }); };
-      script.onerror = function () { finish(false); };
+        win.clearTimeout(timer);
+        if (!ready) script.parentNode?.removeChild(script);
+        resolve(complete(ready));
+      }
+      const fail = () => finish(false);
+      timer = win.setTimeout(fail, timeoutMs);
+      script.onload = () => typeset().then(() => finish(true), fail);
+      script.onerror = fail;
       doc.head.appendChild(script);
     });
   }

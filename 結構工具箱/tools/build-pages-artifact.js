@@ -22,6 +22,7 @@ const PRIVATE_FILES = new Set([
   '結構工具箱/tools/風力/src/wind-shared-profile.source.js',
   '鋼筋混凝土/shared/src/common.source.js',
   '鋼筋混凝土/shared/src/beam-evaluator.source.js',
+  '鋼筋混凝土/shared/src/slab-evaluator.source.js',
   '鋼筋混凝土/shared/src/foundation-pile.source.js',
   '鋼筋混凝土/shared/src/devlength.source.js',
   '鋼筋混凝土/shared/src/bond-confinement.source.js',

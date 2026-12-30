@@ -397,6 +397,7 @@
 - `鋼筋混凝土/shared/report-utils.js`
 - `鋼筋混凝土/shared/retaining-base-demand.js`
 - `鋼筋混凝土/shared/slab-evaluator.js`
+- `鋼筋混凝土/shared/src/slab-evaluator.source.js`（可讀來源，與建置器、Pages 私有排除及樓板等價測試一併檢查）
 - `鋼筋混凝土/shared/src/common.source.js`
 - `鋼筋混凝土/shared/src/project-storage.source.js`
 - `鋼筋混凝土/shared/wall.js`

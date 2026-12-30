@@ -14,6 +14,9 @@ const legacyEscape = {
 };
 const utils = createReportUtils({ TextEncoder });
 assert.equal(utils.containsTexFormula('plain text'), false);
+assert.equal(utils.containsTexFormula('<SCRIPT type="text/plain">\\(</SCRIPT><style>\\[</style>'), false);
+assert.equal(utils.formatTexFallback('\\[\\frac{\\sqrt{a_{i}}}{\\mathrm{b}^2}\\quad\\%\\]'), '(√(a_(i))) / (b^(2)) %');
+assert.equal(utils.formatTexFallback('\\{p\\_u\\}\\\\q'), '{p_u} q');
 assert.equal(utils.containsTexFormula('<script>var sample = "\\\\(";</script>plain text'), false);
 assert.equal(utils.containsTexFormula('<p>\\(V_u\\)</p>'), true);
 assert.equal(utils.containsTexFormula('<style>.x::after{content:"\\\\["}</style><p>plain</p>'), false);

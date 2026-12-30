@@ -10,6 +10,20 @@ const { PRIVATE_FILES, classifyPublishedPath } = require('./結構工具箱/tool
 const { runtimes, headerFor } = require('./結構工具箱/tools/build-minified-runtimes');
 
 const root = __dirname;
+// Check checkout bytes directly, before any server or text decoding can normalize CRLF.
+const budget = require('./結構工具箱/tools/tool-load-budget-baseline.json');
+const docxRuntime = decodeURIComponent(budget.docxRuntimePath).slice(1);
+const docxBytes = fs.readFileSync(path.join(root, docxRuntime));
+assert.equal(docxBytes.length, budget.docxRuntimeBytes, docxRuntime);
+assert.equal(docxBytes.includes(13), false, 'DOCX runtime must be checked out as LF');
+for (const file of ['結構工具箱/core/ui/force-picker.js', '結構工具箱/core/ui/report.js',
+  '結構工具箱/core/ui/report-utils.js', '鋼構工具/core/ui/report.js',
+  '鋼構工具/core/ui/report-utils.js', '鋼筋混凝土/shared/report.js']) {
+  const limits = budget.routes.flatMap(route => route.sharedScripts)
+    .filter(script => decodeURIComponent(script.path.split('?')[0]) === '/' + file);
+  const bytes = fs.statSync(path.join(root, file)).size;
+  assert.ok(limits.length && limits.every(limit => bytes <= limit.bytes), file + ' exceeds the recorded script budget');
+}
 const sourcePath = '結構工具箱/tools/a11y/tool-page-a11y.source.js';
 const buildPath = '結構工具箱/tools/build-tool-page-a11y.js';
 const publicPath = path.join(root, 'tool-page-a11y.js');
@@ -37,7 +51,7 @@ for (const relativePath of [...sourcePaths, canonicalPath, buildPath]) {
   assert.ok(PRIVATE_FILES.has(relativePath), `${relativePath} must be explicitly private`);
   assert.equal(classifyPublishedPath(relativePath).publish, false, `${relativePath} must not enter Pages`);
 }
-const runtimeByteLimits = { 'steel-app': 145458, 'steel-materials': 48493, 'steel-calculator': 156430, 'survey-report-ui': 26760, 'survey-signoff-ui': 22663, 'survey-sketch': 18191, 'survey-detail': 22706, 'survey-model': 62209, 'src-column-page': 74772, 'src-beam-page': 27802, 'src-beam-core': 13287, 'wind-report': 31211, 'seismic-zones': 44460, 'wind-shared-profile': 8836, 'rc-common': 10866, 'foundation-pile': 17440, 'foundation-isolated': 13075, devlength: 4249, 'bond-confinement': 7065, 'beam-evaluator': 6764, home: 78919, a11y: 10500, profile: 39000, wind: 45000, 'report-docx': 12800, 'tool-workflow': 7548, 'workflow-adapters': 6190, 'toolbox-storage': 16627, 'rc-storage': 4947, 'loadcombo': 30728 };
+const runtimeByteLimits = { 'steel-app': 145458, 'steel-materials': 48493, 'steel-calculator': 156430, 'survey-report-ui': 26760, 'survey-signoff-ui': 22663, 'survey-sketch': 18191, 'survey-detail': 22706, 'survey-model': 62209, 'src-column-page': 74772, 'src-beam-page': 27802, 'src-beam-core': 13287, 'wind-report': 31211, 'seismic-zones': 44460, 'wind-shared-profile': 8836, 'rc-common': 10866, 'foundation-pile': 17440, 'foundation-isolated': 13075, devlength: 4249, 'bond-confinement': 7065, 'beam-evaluator': 6764, 'slab-evaluator': 9213, home: 78919, a11y: 10500, profile: 39000, wind: 45000, 'report-docx': 12800, 'tool-workflow': 7548, 'workflow-adapters': 6190, 'toolbox-storage': 16627, 'rc-storage': 4947, 'loadcombo': 30728 };
 for (const runtimeDefinition of runtimes) {
   const runtimePath = path.join(root, runtimeDefinition.output);
   assert.equal(classifyPublishedPath(runtimeDefinition.output).publish, true, `${runtimeDefinition.output} stays public`);

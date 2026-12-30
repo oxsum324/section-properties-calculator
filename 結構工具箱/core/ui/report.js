@@ -613,9 +613,9 @@ function buildAttachmentApprovalReport(options = {}) {
               node.remove();
             });
             var savedBody = root.querySelector('body');
-            if (savedBody) savedBody.removeAttribute('data-document-class');
-            if (savedBody) savedBody.removeAttribute('data-content-integrity');
-            if (savedBody) savedBody.removeAttribute('data-approval-integrity');
+            if (savedBody) ['data-document-class', 'data-content-integrity', 'data-approval-integrity'].forEach(function (name) {
+              savedBody.removeAttribute(name);
+            });
             root.querySelectorAll('.rep-content-integrity-status, .rep-content-integrity-alert').forEach(function (node) { node.remove(); });
             var savedContentSealSource = root.querySelector('.rep-formal-content-seal-source');
             var sealedContent = canonicalSealedContent(root.outerHTML);
@@ -1466,16 +1466,17 @@ function openReport(cfg, presentation) {
 
 // === 為各工具提供共用 project info 欄位 (HTML 片段) ===
 function projectFieldsHTML(prefix='proj') {
+  const field = (id, label, placeholder) => `<div class="form-group"><label>${label}</label><input type="text" id="${prefix}${id}" placeholder="${placeholder}"></div>`;
   return `
   <div class="card">
     <h3>附件識別資料（選填，可由主文承接）</h3>
     <div class="form-row">
-      <div class="form-group"><label>計畫名稱</label><input type="text" id="${prefix}Name" placeholder="例：XX 大樓新建工程"></div>
-      <div class="form-group"><label>計畫編號</label><input type="text" id="${prefix}No" placeholder="例：2026-001"></div>
+      ${field('Name', '計畫名稱', '例：XX 大樓新建工程')}
+      ${field('No', '計畫編號', '例：2026-001')}
     </div>
     <div class="form-row">
-      <div class="form-group"><label>設計人員</label><input type="text" id="${prefix}Designer" placeholder="姓名"></div>
-      <div class="form-group"><label>備註</label><input type="text" id="${prefix}Note" placeholder="—"></div>
+      ${field('Designer', '設計人員', '姓名')}
+      ${field('Note', '備註', '—')}
     </div>
     <button class="btn-report" id="btnReport" type="button">📄 產生計算書</button>
   </div>`;
