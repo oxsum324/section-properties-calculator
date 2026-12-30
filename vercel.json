@@ -79,6 +79,7 @@
     { "source": "/family-local-quick", "destination": "/結構工具箱/family/local-quick", "permanent": true },
 
     { "source": "/platform", "destination": "/結構工具箱/", "permanent": true },
+    { "source": "/結構工共箱", "destination": "/結構工具箱/", "permanent": true },
     { "source": "/platform-audit", "destination": "/結構工具箱/audit-dashboard", "permanent": true },
     { "source": "/platform-status", "destination": "/結構工具箱/platform-status", "permanent": true },
     { "source": "/beam-analysis", "destination": "/連續梁分析", "permanent": true },

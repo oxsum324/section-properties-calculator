@@ -142,6 +142,10 @@ function buildPagesCleanRoutes({ siteRoot, config }) {
 
     let relativeTarget = path.relative(path.dirname(outputFile), destinationFile).replace(/\\/g, '/');
     if (!relativeTarget.startsWith('.')) relativeTarget = `./${relativeTarget}`;
+    // Keep toolbox shortcuts on the directory URL. Local file links still need index.html.
+    if (route.destination === '/結構工具箱' && path.basename(destinationFile) === 'index.html') {
+      relativeTarget = relativeTarget.slice(0, -'index.html'.length);
+    }
     relativeTarget = encodeRelativePath(relativeTarget);
 
     fs.mkdirSync(path.dirname(outputFile), { recursive: true });

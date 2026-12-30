@@ -64,6 +64,11 @@ const PUBLIC_ROUTE_SAMPLES = [
   { path: '結構工具箱/tools/earth/earth-pressure.html', needles: ['擋土土壓局部檢核', '../local-quick-tool-metadata.js', "LocalQuickToolMetadata['earth-pressure'].version", 'calculationEngine: Core.version', '計算引擎：${escapeHtml(Core.version)}', '../../core/direct-print-boundary.css', 'local-quick-output-page', '本頁不得作為附件'] }
 ];
 const CLEAN_ROUTE_SAMPLES = [
+  ...['platform/', 'toolbox-home/', 'wind/', '結構工共箱/', '結構工共箱/index.html'].map(entry => ({
+    path: entry,
+    source: '/' + entry.split('/')[0],
+    targetNeedle: 'name="pages-clean-route-target" content="../' + encodeURIComponent('結構工具箱') + '/"',
+  })),
   { path: 'rc-column/', source: '/rc-column', targetNeedle: 'column.html' },
   { path: 'rc-deep-beam-stm/', source: '/rc-deep-beam-stm', targetNeedle: 'deep-beam-stm.html' },
   { path: 'rc-foundation-deep-beam-stm/', source: '/rc-foundation-deep-beam-stm', targetNeedle: 'foundation-deep-beam-stm.html' },
@@ -305,6 +310,15 @@ async function fetchText(url, request = fetchResponse) {
   const response = await request(url, { redirect: 'manual', cache: 'no-store' });
   assert.equal(response.status, 200, `${url} expected HTTP 200, got ${response.status}`);
   return response.text();
+}
+
+// Probe both user-facing paths without the manifest inventory's cache-busting query.
+async function fetchToolboxHome(base, request = fetchResponse) {
+  const home = await fetchText(liveUrl(base, '結構工具箱/'), request);
+  const explicit = await fetchText(liveUrl(base, '結構工具箱/index.html'), request);
+  assert.ok(explicit === home, 'toolbox homepage mismatch between directory and explicit index.html');
+  assert.ok(home.includes('<title>結構工具箱</title>') && home.includes('assets/home/home.js'), 'missing toolbox homepage');
+  return home;
 }
 
 function localAssetUrls(html, pageUrl) {
@@ -598,7 +612,7 @@ async function checkStagedRoutes(siteRoot) {
     return new Response(fs.readFileSync(file));
   };
   const homeJs = await fetchText(liveUrl(base, '結構工具箱/assets/home/home.js'), stagedResponse);
-  const homeHtml = await fetchText(liveUrl(base, '結構工具箱/index.html'), stagedResponse);
+  const homeHtml = await fetchToolboxHome(base, stagedResponse);
   const routeCounts = await assertRouteCoverage(base, homeJs, homeHtml, stagedResponse);
   await assertPrivateBoundary(base, stagedResponse);
   return routeCounts;
@@ -685,7 +699,6 @@ async function main() {
   const base = baseUrl();
   const deploymentManifest = await assertDeploymentManifest(base);
   await assertPublishedArtifact(base, deploymentManifest);
-  const homeUrl = liveUrl(base, '結構工具箱/');
   const auditDashboardUrl = liveUrl(base, '結構工具箱/audit-dashboard.html');
   const homeJsUrl = liveUrl(base, '結構工具箱/assets/home/home.js');
   const platformStatusUrl = liveUrl(base, '結構工具箱/assets/status/platform-status.json');
@@ -693,7 +706,7 @@ async function main() {
   const reportReadinessStatusUrl = liveUrl(base, '結構工具箱/assets/status/report-readiness-status.json');
   const directPrintBoundaryUrl = liveUrl(base, '結構工具箱/core/direct-print-boundary.css');
 
-  const homeHtml = await fetchText(homeUrl);
+  const homeHtml = await fetchToolboxHome(base);
   assert.ok(homeHtml.includes('assets/home/home.js'), 'homepage references home.js');
   assert.ok(homeHtml.includes('href="platform-status.html"'), 'homepage compact status summary links the full status page');
   const platformStatusPageHtml = await fetchText(liveUrl(base, '結構工具箱/platform-status.html'));
@@ -1134,6 +1147,7 @@ module.exports = {
   validateDeploymentReleaseEvidence,
   validatePublishedFileContent,
   assertPublishedArtifact,
+  fetchToolboxHome,
   checkStagedRoutes,
   main,
   runCli,

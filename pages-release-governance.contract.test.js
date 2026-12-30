@@ -1281,6 +1281,30 @@ async function testStagedRoutePrecheck() {
     const siteRoot = path.join(temporary, '_site');
     stagePagesArtifact({ repoRoot, siteRoot });
     buildPagesCleanRoutes({ siteRoot, config: readJson('vercel.json') });
+    const homePath = path.join(siteRoot, '結構工具箱', 'index.html');
+    const home = fs.readFileSync(homePath, 'utf8');
+    const base = 'https://example.test/section-properties-calculator/';
+    const directory = new URL('結構工具箱/', base).href;
+    const explicit = new URL('結構工具箱/index.html', base).href;
+    const probe = (status, body = home) => async url => {
+      assert.ok(url === directory || url === explicit, 'probe only the two canonical toolbox URLs');
+      return new Response(url === explicit ? body : home, { status: url === explicit ? status : 200 });
+    };
+    assert.equal(await PagesLiveSmoke.fetchToolboxHome(base, probe(200)), home);
+    await assert.rejects(() => PagesLiveSmoke.fetchToolboxHome(base, probe(404)), /index\.html expected HTTP 200, got 404/);
+    await assert.rejects(() => PagesLiveSmoke.fetchToolboxHome(base, probe(200, '<html>not found</html>')), /toolbox homepage mismatch/);
+    for (const alias of ['platform', 'toolbox-home', 'wind', '結構工共箱']) {
+      const entry = path.join(siteRoot, alias, 'index.html');
+      const html = fs.readFileSync(entry, 'utf8');
+      const target = html.match(/<meta name="pages-clean-route-target" content="([^"]+)"/)[1];
+      assert.equal(new URL(target, new URL(alias + '/', base)).href, directory, alias);
+      assert.ok(html.includes('window.location.search + window.location.hash'), alias);
+    }
+    const aliasPath = path.join(siteRoot, '結構工共箱', 'index.html');
+    const alias = fs.readFileSync(aliasPath, 'utf8');
+    fs.writeFileSync(aliasPath, alias.replaceAll(encodeURIComponent('結構工具箱'), encodeURIComponent('結構工共箱')));
+    await assert.rejects(() => PagesLiveSmoke.checkStagedRoutes(siteRoot), /missing clean-route destination marker/);
+    fs.writeFileSync(aliasPath, alias);
     const routeCounts = await PagesLiveSmoke.checkStagedRoutes(siteRoot);
     const publishedHome = fs.readFileSync(path.join(siteRoot, '結構工具箱/assets/home/home.js'), 'utf8');
     const currentVersion = publishedHome.match(/\bversion:\s*['"](V\d+(?:\.\d+)*)['"],\s*href:\s*['"]\/rc-retrofit-section['"]/)[1];
