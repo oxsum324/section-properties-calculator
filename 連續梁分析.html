@@ -669,17 +669,27 @@ function currentPickedSection() {
   return Number.isFinite(actual) && Math.abs(actual - expected) <= 1e-7 * expected ? pickedSection : null;
 }
 
+function sectionDescription(s) {
+  const p = s.provenance;
+  const tool = [p?.tool || '斷面性質工具', p?.version].filter(Boolean).join(' ');
+  const axis = p?.axis || '未記錄';
+  const rotation = Number.isFinite(p?.thetaDeg) ? `θ = ${p.thetaDeg}°` : '';
+  const dimensions = Array.isArray(p?.dimensions) ? p.dimensions : [];
+  if (!p && s.shape === 'rect' && s.b && s.h) dimensions.push('矩形 (cm) b=' + s.b + ', h=' + s.h);
+  if (!p && s.shape === 'circle' && s.D) dimensions.push('圓形 (cm) D=' + s.D);
+  const summary = [tool, axis, rotation, s.title].filter(Boolean).join(' ｜ ');
+  return {tool, axis, rotation, dimensions, summary};
+}
+
 function renderPickedSection() {
   const panel = document.getElementById('pickedSectionPanel');
   const txt   = document.getElementById('pickedSectionText');
   if (!panel || !txt) return;
   if (!pickedSection) { panel.style.display = 'none'; return; }
   const s = pickedSection;
-  let dim = '';
-  if (s.shape === 'rect' && s.b && s.h)      dim = `矩形 b=${s.b} cm, h=${s.h} cm`;
-  else if (s.shape === 'circle' && s.D)      dim = `圓形 D=${s.D} cm`;
-  else                                        dim = s.title || '其他斷面';
-  txt.textContent = `${dim}　｜　Ix = ${s.Ix_cm4.toLocaleString()} cm⁴` + (s.title ? `　｜　${s.title}` : '');
+  const source = sectionDescription(s);
+  txt.textContent = [source.summary, ...source.dimensions,
+    'I = ' + Number(s.Ix_cm4.toPrecision(15)) + ' cm⁴', '請複核軸別與彎曲方向'].join(' ｜ ');
   panel.style.display = 'block';
 }
 
@@ -711,6 +721,7 @@ window.addEventListener('message', (ev) => {
     D:       d.section?.D ?? null,
     title:   d.title || '',
     Ix_cm4:  d.Ix_cm4,
+    provenance: d.provenance || null,
   };
   renderPickedSection();
   invalidateAnalysis();
@@ -2951,7 +2962,13 @@ function continuousBeamReportReadinessModel() {
   const reviewItems = [];
   const loadCount = model.loads.reduce((sum, arr) => sum + ((arr || []).length), 0);
   if (!loadCount) reviewItems.push('尚未輸入載重，內力圖需確認是否為空載案例');
-  if (document.getElementById('iMode')?.value === 'direct') reviewItems.push('I 值為直接輸入，需確認來源');
+  const section = currentPickedSection();
+  if (section) {
+    const axis = section.provenance?.axis;
+    const label = ['形心軸','水平形心軸','形心水平軸','底邊軸','下底軸','旋轉矩形形心軸'].includes(axis)
+      ? axis : axis ? '軸向待確認' : '軸別未記錄';
+    reviewItems.push('斷面導入（' + label + '），需複核來源、軸別與彎曲方向');
+  } else if (document.getElementById('iMode')?.value === 'direct') reviewItems.push('I 值為直接輸入，需確認來源');
   if (document.getElementById('matSelect')?.value === 'custom') reviewItems.push('材料 E 值為自訂，需確認專案依據');
   if (model.spans.some(sp => (sp.hinges || []).length)) reviewItems.push('含內絞點，需確認位置與模型假設');
   if (model.supports.some(s => s.type === 'vspring' || s.type === 'rspring' || s.type === 'guided')) {
@@ -3233,9 +3250,8 @@ async function openStationTransfer() {
 function stationAnalysisSource() {
   const u = getUnit();
   const inertia = Number(document.getElementById('globalI').value);
-  const pickedInertia = pickedSection?.Ix_cm4 * convFactor('kgf-cm', getUnitKey(), 0, 4);
-  const sectionBasis = Math.abs(inertia - pickedInertia) <= Math.abs(pickedInertia) * 1e-9
-    ? (pickedSection.title || '斷面性質工具') : '';
+  const section = currentPickedSection();
+  const sectionBasis = section ? sectionDescription(section).summary : '';
   return {
     pageVersion: CONTINUOUS_BEAM_PUBLIC_VERSION,
     engine: CONTINUOUS_BEAM_CALCULATION_ENGINE,
@@ -3398,21 +3414,41 @@ function exportPDF() {
   // 基本設定
   const matSel = document.getElementById('matSelect').value;
   const matLabel = matSel==='steel' ? '鋼材' : matSel==='concrete' ? `混凝土 (fc'=${document.getElementById('fcVal').value} ${u.stress})` : '自訂';
-  const iMode = document.getElementById('iMode').value;
+  const source = stationAnalysisSource();
+  const section = currentPickedSection();
   const basicItems = [
-    { label:'單位系統',   value: uk },
-    { label:'跨數',       value: n },
-    { label:'材料',       value: matLabel },
-    { label:'彈性模數 E', value: document.getElementById('eVal').value, unit: u.E },
-    { label:'I 值輸入',   value: iMode==='direct' ? `全梁採用 I = ${document.getElementById('globalI').value}` : '逐跨指定（見各跨設定）', unit: iMode==='direct' ? u.I : '' },
+    { label:'單位系統', value: uk },
+    { label:'跨數', value: n },
+    { label:'材料', value: matLabel },
+    { label:'彈性模數 E', value: source.elasticModulus, unit: u.E },
+    { label:'E 值來源', value: source.elasticModulusBasis || (matSel === 'custom' ? '直接輸入' : matLabel) },
+    { label:'全梁基準慣性矩 I', value: section ? Number(source.inertia.toPrecision(15)) : source.inertia, unit: u.I },
+    { label:'I 值來源', value: section ? sectionDescription(section).tool : '直接輸入' },
   ];
+  if (source.inertiaBasis) basicItems.push({ label:'I 值依據', value: source.inertiaBasis });
+  if (section) {
+    const { axis, rotation, dimensions } = sectionDescription(section);
+    basicItems.push(
+      { label:'導入斷面', value: section.title || '未記錄' },
+      { label:'計算軸別', value: axis },
+      { label:'原始導入值', value: Number(section.Ix_cm4.toPrecision(15)), unit:'cm⁴' },
+    );
+    if (rotation) basicItems.push({ label:'旋轉角度', value: rotation });
+    for (const value of dimensions) basicItems.push({ label:'斷面輸入', value });
+  }
 
-  // 各跨 L / I
-  const spanItems = model.spans.map((s,i) => ({
-    label: `跨 ${i+1}`,
-    value: `L = ${s.L}${s.I!==undefined?`，I = ${s.I}`:''}`,
-    unit: u.length,
-  }));
+  // 同一跨的各內鉸分段採相同 EI，從實際求解元素取值。
+  const spanItems = model.spans.flatMap((sp, i) => {
+    const span = `跨 ${i+1}`;
+    const ei = solution.topo.elems.find(el => el.spanIdx === i).EI;
+    const items = [
+      { label:`${span} 長度 L`, value: sp.L, unit: u.length },
+      { label:`${span} EI 倍率`, value: sp.eiMul, unit:'無因次' },
+      { label:`${span} 有效 EI`, value: Number(ei.toPrecision(12)), unit:`${u.force}·${u.length}²` },
+    ];
+    if (sp.hinges?.length) items.push({ label:`${span} 內鉸位置`, value:`距跨左端 ${sp.hinges.join('、')}`, unit:u.length });
+    return items;
+  });
 
   // 支承條件
   const supportItems = model.supports.map((s,i) => {

@@ -247,6 +247,25 @@ function extractSection() {
   return { shape:'other' };
 }
 
+function sectionInertiaSource(resultLabel) {
+  const geometry = currentTab === 'geo' ? document.getElementById('geo-type').value : currentTab;
+  const axis = ({
+    'solid-rect':'形心水平軸', 'rect-c':'形心水平軸', 'rect-e':'底邊軸',
+    'rect-rot':'旋轉矩形形心軸', 'triangle':'形心水平軸', 'triangle-e':'底邊軸',
+    'trapezoid-c':'形心水平軸', 'trapezoid-e':'下底軸',
+  })[geometry] || resultLabel.match(/[(](水平形心軸|形心軸)[)]/)?.[1] || `${resultLabel}（方向待複核）`;
+  const dimensions = [...document.querySelectorAll('#input-panel input[type=number][id]')]
+    .filter(el => el.id !== 'g-theta' && el.value !== '')
+    .map(el => `${el.closest('.form-group')?.querySelector('label')?.textContent.trim() || el.id} = ${el.value}`);
+  collectSectionInputs().custom.forEach(({b,h,yc}, i) => {
+    dimensions.push(`矩形 ${i+1} (mm) b=${b}, h=${h}, yc=${yc}`);
+  });
+  return {
+    tool:'斷面性質計算工具', version:SECTION_TOOL_VERSION, geometry, resultLabel, axis, dimensions,
+    thetaDeg: geometry === 'rect-rot' ? val('g-theta') : null,
+  };
+}
+
 function sendIxToOpener() {
   if (!window.opener || window.opener.closed) { setStatus('找不到連續梁工具視窗，請重新從該工具開啟', 'error'); return; }
   const ix = extractIx();
@@ -256,6 +275,7 @@ function sendIxToOpener() {
     window.opener.postMessage({
       source:'sectionTool',
       Ix_cm4: ix.value,
+      provenance: sectionInertiaSource(ix.label),
       title: lastTitle,
       section,           // {shape, b, h, D} (cm)
     }, '*');
