@@ -879,8 +879,18 @@ function main() {
   ctx.model.loads[0] = [{ type: 'udl', w: 10 }];
   ctx.renderLoadInputs();
   ctx.document.getElementById('iMode').value = 'section';
+  ctx.onIModeChange();
+  ctx.runAnalysis();
+  const lastReport = ctx.__lastReportConfig;
+  ctx.exportPDF();
+  assert(!ctx.solution && !ctx.diagrams && ctx.__lastReportConfig === lastReport,
+    'pending section selection blocks hidden inertia and a new report', 'no active solution');
+  ctx.__dispatch('message', { data:{ source:'sectionTool', title:'Rect Beam',
+    Ix_cm4: 540000, section:{ shape:'rect', b:30, h:60 } } });
   ctx.runAnalysis();
   ctx.exportPDF();
+  assert(ctx.solution && ctx.__lastReportConfig !== lastReport,
+    'completed section selection produces a fresh report', 'selection confirmed');
   assert(ctx.__lastReportConfig.documentState?.label === '內部審閱', 'every newly generated continuous beam report starts as internal review', JSON.stringify(ctx.__lastReportConfig.documentState));
   const readyReportHtml = renderSharedReportPayload(ctx.__lastReportConfig);
   assert(readyReportHtml.includes('文件狀態：內部審閱'), 'complete continuous beam runtime report remains printable before approval', '文件狀態：內部審閱');

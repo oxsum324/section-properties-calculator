@@ -241,11 +241,11 @@
       </div>
       <div class="form-group" id="fcGroup" style="display:none;">
         <label>fc' (<span class="unit-stress">kgf/cm²</span>)</label>
-        <input type="number" id="fcVal" step="any" onchange="calcEc()">
+        <input type="number" id="fcVal" step="any" oninput="calcEc()">
       </div>
       <div class="form-group">
         <label>E (<span class="unit-E"></span>)</label>
-        <input type="number" id="eVal" value="" step="any" onchange="invalidateAnalysis()">
+        <input type="number" id="eVal" value="" step="any" oninput="invalidateAnalysis()">
       </div>
       <div class="form-group">
         <label>I 值輸入方式</label>
@@ -256,7 +256,7 @@
       </div>
       <div class="form-group" id="globalIGroup">
         <label>I (<span class="unit-I"></span>)</label>
-        <input type="number" id="globalI" value="0.0003" step="any" onchange="invalidateAnalysis()">
+        <input type="number" id="globalI" value="0.0003" step="any" oninput="clearPickedSection()">
       </div>
       <div id="sectionSelectGroup" style="display:none;">
         <button class="link-btn" onclick="openSectionTool()">開啟斷面性質工具</button>
@@ -274,10 +274,10 @@
       <div class="details-body">
         <div class="form-group form-row">
           <label>E 採用依據（選填）
-            <input id="elasticModulusBasis" maxlength="160" oninput="updateBasisDetailsSummary()" onchange="invalidateAnalysis()" placeholder="例如材料規格或試驗紀錄">
+            <input id="elasticModulusBasis" maxlength="160" oninput="updateBasisDetailsSummary(); invalidateAnalysis()" placeholder="例如材料規格或試驗紀錄">
           </label>
           <label>I 採用依據（選填）
-            <input id="inertiaBasis" maxlength="160" oninput="updateBasisDetailsSummary()" onchange="invalidateAnalysis()" placeholder="例如斷面型號、圖號或計算書">
+            <input id="inertiaBasis" maxlength="160" oninput="updateBasisDetailsSummary(); invalidateAnalysis()" placeholder="例如斷面型號、圖號或計算書">
           </label>
         </div>
       </div>
@@ -346,7 +346,7 @@
             </div>
             <div class="form-group">
               <label id="ilParamLabel">支承編號</label>
-              <input type="number" id="ilParam" value="0" step="any" onchange="invalidateInfluenceLine()">
+              <input type="number" id="ilParam" value="0" step="any" oninput="invalidateInfluenceLine()">
             </div>
           </div>
           <p class="hint">反力: 輸入支承編號(0起); 剪力/彎矩: 輸入距左端距離</p>
@@ -365,7 +365,7 @@
               </div>
               <div class="form-group">
                 <label>軸列設定（軸重 <span class="unit-force">kN</span> @ 距首軸距離 <span class="unit-length">m</span>，逗號分隔）</label>
-                <input type="text" id="vehicleAxlesInput" value="35@0, 142@4.3, 142@8.6" placeholder="例: 35@0, 142@4.3, 142@8.6" oninput="onVehicleAxlesManualInput()" onchange="invalidateInfluenceLine()">
+                <input type="text" id="vehicleAxlesInput" value="35@0, 142@4.3, 142@8.6" placeholder="例: 35@0, 142@4.3, 142@8.6" oninput="onVehicleAxlesManualInput()">
               </div>
               <div class="form-group">
                 <label class="toggle-chip"><input type="checkbox" id="vehicleBidirectional" checked onchange="invalidateInfluenceLine()"> 雙向行駛檢核（含車頭調頭反向）</label>
@@ -519,6 +519,13 @@ function onUnitChange() {
   const converting = Boolean(prev && prev !== uk);
   // 先做數值換算 (若有前一組單位且不同)
   if (converting) {
+    // 無效草稿不可在換算時變成 0。保留原單位，讓使用者先完成編輯。
+    const error = validateBeamGeometry(model, UNITS[prev]);
+    if (error) {
+      document.getElementById('unitSystem').value = prev;
+      showError(error);
+      return;
+    }
     const fL  = convFactor(prev, uk, 0, 1);   // 長度
     const fI  = convFactor(prev, uk, 0, 4);   // 慣性矩
     const fF  = convFactor(prev, uk, 1, 0);   // 力
@@ -639,7 +646,11 @@ function onIModeChange() {
   const mode = document.getElementById('iMode').value;
   document.getElementById('globalIGroup').style.display = mode === 'direct' ? 'block' : 'none';
   document.getElementById('sectionSelectGroup').style.display = mode === 'section' ? 'block' : 'none';
-  invalidateAnalysis();
+  if (mode === 'section') {
+    clearPickedSection();
+    showError('請先選定並導入斷面，或切回直接輸入 I。');
+    renderContinuousBeamReadiness();
+  } else invalidateAnalysis();
 }
 
 let _sectionWin = null;
@@ -649,6 +660,14 @@ function openSectionTool() {
 
 // 已選定斷面 (來自斷面性質工具) — 持久保留以便傳遞至下游 RC 設計工具
 let pickedSection = null;  // { shape, b, h, D, title, Ix_cm4 }
+
+// 換單位時 I 依既有規則保留 8 位有效數字。手動編輯則立即解除來源。
+function currentPickedSection() {
+  if (!pickedSection || !(pickedSection.Ix_cm4 > 0) || !Number.isFinite(pickedSection.Ix_cm4)) return null;
+  const expected = pickedSection.Ix_cm4 * convFactor('kgf-cm', getUnitKey(), 0, 4);
+  const actual = Number(document.getElementById('globalI').value);
+  return Number.isFinite(actual) && Math.abs(actual - expected) <= 1e-7 * expected ? pickedSection : null;
+}
 
 function renderPickedSection() {
   const panel = document.getElementById('pickedSectionPanel');
@@ -660,19 +679,20 @@ function renderPickedSection() {
   if (s.shape === 'rect' && s.b && s.h)      dim = `矩形 b=${s.b} cm, h=${s.h} cm`;
   else if (s.shape === 'circle' && s.D)      dim = `圓形 D=${s.D} cm`;
   else                                        dim = s.title || '其他斷面';
-  txt.innerHTML = `${dim}　｜　Ix = ${s.Ix_cm4.toLocaleString()} cm⁴` + (s.title ? `　｜　${s.title}` : '');
+  txt.textContent = `${dim}　｜　Ix = ${s.Ix_cm4.toLocaleString()} cm⁴` + (s.title ? `　｜　${s.title}` : '');
   panel.style.display = 'block';
 }
 
 function clearPickedSection() {
   pickedSection = null;
   renderPickedSection();
+  invalidateAnalysis();
 }
 
 // 接收來自斷面性質工具回傳的 I 值
 window.addEventListener('message', (ev) => {
   const d = ev.data;
-  if (!d || d.source !== 'sectionTool' || typeof d.Ix_cm4 !== 'number') return;
+  if (!d || d.source !== 'sectionTool' || !Number.isFinite(d.Ix_cm4) || d.Ix_cm4 <= 0) return;
   // 依目前單位系統換算: index.html 回傳以 cm⁴ 為單位的 Ix
   const uk = getUnitKey();
   let Iout;
@@ -716,6 +736,12 @@ function hideAnalysisCards() {
   if (toolbar) toolbar.hidden = true;
   const inspector = document.getElementById('stationInspectorBar');
   if (inspector) inspector.hidden = true;
+  const transfer = document.getElementById('stationTransfer');
+  if (transfer) {
+    transfer.open = false;
+    transfer.hidden = true;
+    document.getElementById('stationTransferBody').textContent = '';
+  }
   const emptyCard = document.getElementById('emptyAnalysisCard');
   if (emptyCard) emptyCard.hidden = false;
 }
@@ -758,7 +784,7 @@ function hasAdvancedSpanConfig() {
 }
 
 function syncAdvSpanUI(forceAutoCheck = false) {
-  if (forceAutoCheck && hasAdvancedSpanConfig()) _advSpanExpanded = true;
+  if (forceAutoCheck && (hasAdvancedSpanConfig() || model.spans.some(sp => !(sp.eiMul > 0)))) _advSpanExpanded = true;
   const toggle = document.getElementById('showAdvSpanToggle');
   if (toggle) toggle.checked = _advSpanExpanded;
   const container = document.getElementById('spanInputs');
@@ -776,7 +802,7 @@ function toggleAdvSpanSettings(checked) {
 function applyFirstSpanLengthToAll() {
   if (!model.spans || !model.spans.length) return;
   const firstL = model.spans[0].L;
-  if (!isFinite(firstL) || firstL <= 0) return;
+  if (!Number.isFinite(firstL) || firstL <= 0) { showError('跨1長度 L 必須大於 0 ' + getUnit().length); return; }
   const affected = model.spans.slice(1).filter(span => span.L !== firstL).length;
   if (!affected) return;
   if (model.spans.slice(1).some(span => span.hinges?.some(x => x >= firstL))) {
@@ -924,9 +950,10 @@ function invalidateAnalysis(opts = {}) {
   solution = null;
   diagrams = null;
   influenceLineState = null;
+  renderMovingLoadResultPanel();
   hideAnalysisCards();
-  renderContinuousBeamReadiness();
   if (!opts.keepError) showError('');
+  renderContinuousBeamReadiness();
 }
 
 function initModel(n) {
@@ -958,49 +985,39 @@ function defaultSupportSpringStiffness(type, unitKey) {
 function setSupportType(i, value) {
   const sup = model.supports[i];
   sup.type = value;
-  if (value === 'vspring' && !(sup.kv > 0)) sup.kv = defaultSupportSpringStiffness('vspring');
-  if (value === 'rspring' && !(sup.kr > 0)) sup.kr = defaultSupportSpringStiffness('rspring');
+  if (value === 'vspring' && sup.kv === undefined) sup.kv = defaultSupportSpringStiffness('vspring');
+  if (value === 'rspring' && sup.kr === undefined) sup.kr = defaultSupportSpringStiffness('rspring');
   invalidateAnalysis();
   renderSpanInputs();
   drawSchematic();
 }
 
+// input 事件發生時即更新草稿模型，不等失焦。空欄與尚未完成的數字不代表零。
+function beamInputValue(input) {
+  return Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : null;
+}
+
 function setSupportStiffness(i, key, input) {
-  const v = parseFloat(input.value);
-  model.supports[i][key] = isFinite(v) ? v : 0;
+  model.supports[i][key] = beamInputValue(input);
   invalidateAnalysis();
   drawSchematic();
 }
 
 function setSpanLength(i, input) {
-  const v = parseFloat(input.value);
-  model.spans[i].L = (isFinite(v) && v > 0) ? v : 1;
+  model.spans[i].L = beamInputValue(input);
   invalidateAnalysis();
   renderLoadInputs();
   drawSchematic();
 }
 
 function setSpanEiMultiplier(i, input) {
-  const v = parseFloat(input.value);
-  model.spans[i].eiMul = (isFinite(v) && v > 0) ? v : 1;
-  invalidateAnalysis();
-}
-
-function setLoadField(si, li, key, input) {
-  const v = parseFloat(input.value);
-  model.loads[si][li][key] = isFinite(v) ? v : 0;
+  model.spans[i].eiMul = beamInputValue(input);
   invalidateAnalysis();
   drawSchematic();
 }
 
-function clampLoadPosition(si, li, input) {
-  const L = Math.max(model.spans[si]?.L || 0, 0);
-  let a = parseFloat(input.value);
-  if (!isFinite(a)) a = 0;
-  a = Math.min(Math.max(a, 0), L);
-  const out = +a.toPrecision(8);
-  model.loads[si][li].a = out;
-  input.value = out;
+function setLoadField(si, li, key, input) {
+  model.loads[si][li][key] = beamInputValue(input);
   invalidateAnalysis();
   drawSchematic();
 }
@@ -1041,11 +1058,11 @@ function renderSpanInputs() {
     if (st === 'vspring') {
       const kvVal = Number.isFinite(sup.kv) ? sup.kv : '';
       html += `<div class="form-group support-spring-field"><label>kv (${u.dist})</label>
-        <input type="number" value="${kvVal}" min="0" step="any" onchange="setSupportStiffness(${i},'kv',this)"></div>`;
+        <input type="number" value="${kvVal}" min="0" step="any" oninput="setSupportStiffness(${i},'kv',this)"></div>`;
     } else if (st === 'rspring') {
       const krVal = Number.isFinite(sup.kr) ? sup.kr : '';
       html += `<div class="form-group support-spring-field"><label>kr (${u.moment}/rad)</label>
-        <input type="number" value="${krVal}" min="0" step="any" onchange="setSupportStiffness(${i},'kr',this)"></div>`;
+        <input type="number" value="${krVal}" min="0" step="any" oninput="setSupportStiffness(${i},'kr',this)"></div>`;
     }
     html += `</div>
     </div>`;
@@ -1055,15 +1072,21 @@ function renderSpanInputs() {
       html += `<div class="span-row${i === activeSi ? ' active-span' : ''}" data-span-index="${i}">
         <span>跨${i+1}${hasAdv ? '<small class="span-adv-badge">EI/絞</small>' : ''}</span>
         <div class="form-group"><label>L (${u.length})</label>
-          <input type="number" value="${sp.L}" step="any" onchange="setSpanLength(${i},this)"></div>
+          <input type="number" value="${sp.L ?? ''}" step="any" oninput="setSpanLength(${i},this)"></div>
         <div class="form-group span-adv-field"><label>EI 倍率</label>
-          <input type="number" value="${sp.eiMul}" step="any" onchange="setSpanEiMultiplier(${i},this)"></div>
+          <input type="number" value="${sp.eiMul ?? ''}" step="any" oninput="setSpanEiMultiplier(${i},this)"></div>
         <div class="form-group span-adv-field"><label>內絞點位置 (${u.length}, 逗號分隔)</label>
-          <input type="text" value="${(sp.hinges||[]).join(',')}" placeholder="例: 2,4" onchange="updateHinges(${i},this.value)"></div>
+          <input type="text" value="${(sp.hinges||[]).join(',')}" placeholder="例: 2,4" oninput="updateHinges(${i},this.value)"></div>
       </div>`;
     }
   }
   div.innerHTML = html;
+  model.spans.forEach((sp, i) => {
+    if (typeof sp.hingeDraft === 'string') {
+      const input = div.querySelector?.(`[data-span-index="${i}"] input[type="text"]`);
+      if (input) input.value = sp.hingeDraft;
+    }
+  });
   syncAdvSpanUI(true);
 }
 
@@ -1097,22 +1120,22 @@ function renderLoadInputs() {
         </select></div>`;
     if (ld.type === 'udl') {
       html += `<div class="form-group"><label>w (${u.dist})</label>
-        <input type="number" value="${ld.w||0}" step="any" onchange="setLoadField(${si},${li},'w',this)"></div>`;
+        <input type="number" value="${ld.w ?? ''}" step="any" oninput="setLoadField(${si},${li},'w',this)"></div>`;
     } else if (ld.type === 'trapezoid') {
       html += `<div class="form-row"><div class="form-group"><label>w1 左 (${u.dist})</label>
-        <input type="number" value="${ld.w1||0}" step="any" onchange="setLoadField(${si},${li},'w1',this)"></div>
+        <input type="number" value="${ld.w1 ?? ''}" step="any" oninput="setLoadField(${si},${li},'w1',this)"></div>
         <div class="form-group"><label>w2 右 (${u.dist})</label>
-        <input type="number" value="${ld.w2||0}" step="any" onchange="setLoadField(${si},${li},'w2',this)"></div></div>`;
+        <input type="number" value="${ld.w2 ?? ''}" step="any" oninput="setLoadField(${si},${li},'w2',this)"></div></div>`;
     } else if (ld.type === 'point') {
       html += `<div class="form-row"><div class="form-group"><label>P (${u.force})</label>
-        <input type="number" value="${ld.P||0}" step="any" onchange="setLoadField(${si},${li},'P',this)"></div>
+        <input type="number" value="${ld.P ?? ''}" step="any" oninput="setLoadField(${si},${li},'P',this)"></div>
         <div class="form-group"><label>a (${u.length})</label>
-        <input type="number" value="${ld.a||0}" step="any" min="0" max="${model.spans[si].L}" onchange="clampLoadPosition(${si},${li},this)"></div></div>`;
+        <input type="number" value="${ld.a ?? ''}" step="any" min="0" max="${model.spans[si].L ?? ''}" oninput="setLoadField(${si},${li},'a',this)"></div></div>`;
     } else if (ld.type === 'moment') {
       html += `<div class="form-row"><div class="form-group"><label>M (${u.moment})</label>
-        <input type="number" value="${ld.M||0}" step="any" onchange="setLoadField(${si},${li},'M',this)"></div>
+        <input type="number" value="${ld.M ?? ''}" step="any" oninput="setLoadField(${si},${li},'M',this)"></div>
         <div class="form-group"><label>a (${u.length})</label>
-        <input type="number" value="${ld.a||0}" step="any" min="0" max="${model.spans[si].L}" onchange="clampLoadPosition(${si},${li},this)"></div></div>`;
+        <input type="number" value="${ld.a ?? ''}" step="any" min="0" max="${model.spans[si].L ?? ''}" oninput="setLoadField(${si},${li},'a',this)"></div></div>`;
     }
     html += '</div>';
   });
@@ -1120,9 +1143,10 @@ function renderLoadInputs() {
 }
 
 function updateHinges(si, str) {
-  const L = model.spans[si].L;
-  const arr = String(str||'').split(/[,，\s]+/).map(s=>parseFloat(s)).filter(v=>!isNaN(v) && v>1e-6 && v<L-1e-6).sort((a,b)=>a-b);
+  const arr = String(str || '').split(/[,，\s]+/).filter(Boolean).map(Number).sort((a,b)=>a-b);
   model.spans[si].hinges = arr;
+  if (arr.some(x => !Number.isFinite(x))) model.spans[si].hingeDraft = str;
+  else delete model.spans[si].hingeDraft;
   invalidateAnalysis();
   drawSchematic();
 }
@@ -1142,11 +1166,8 @@ function removeLoad(si, li) {
   drawSchematic();
 }
 function invalidateInfluenceLine() {
-  influenceLineState = null;
-  const card = document.getElementById('ilCard');
-  if (card) card.style.display = 'none';
-  const mlPanel = document.getElementById('movingLoadResultPanel');
-  if (mlPanel) { mlPanel.hidden = true; mlPanel.innerHTML = ''; }
+  // 影響線與車位是同一份分析的輸出。編輯後須重新計算才能匯出或套用。
+  invalidateAnalysis();
 }
 function changeLoadType(si, li, t) {
   const L = model.spans[si].L;
@@ -1207,6 +1228,7 @@ function onVehiclePresetChange() {
 function onVehicleAxlesManualInput() {
   const sel = document.getElementById('vehiclePreset');
   if (sel) sel.value = 'custom';
+  invalidateInfluenceLine();
 }
 
 function parseVehicleAxlesString(str) {
@@ -1507,8 +1529,8 @@ function fixedEndForces(load, L, legacyTrapezoid = false) {
 }
 
 function getEI() {
-  const E = parseFloat(document.getElementById('eVal').value) || 1;
-  const I = parseFloat(document.getElementById('globalI').value) || 1;
+  const E = parseFloat(document.getElementById('eVal').value);
+  const I = parseFloat(document.getElementById('globalI').value);
   return E * I;
 }
 
@@ -1569,7 +1591,7 @@ function buildTopology(mdl) {
       const rightThetaForElem = nodes[rightNodeIdx].leftThetaDof;
       elems.push({
         spanIdx: i, x1, x2, L: subL,
-        EI: baseEI * (mdl.spans[i].eiMul || 1),
+        EI: baseEI * mdl.spans[i].eiMul,
         dofs: [nodes[prevNodeIdx].vDof, prevThetaDof, nodes[rightNodeIdx].vDof, rightThetaForElem]
       });
 
@@ -1582,7 +1604,7 @@ function buildTopology(mdl) {
 
 function solve(mdl, eiOverride, legacyTrapezoid = false) {
   const topo = buildTopology(mdl);
-  if (eiOverride) { for (const e of topo.elems) { const sp = mdl.spans[e.spanIdx]; e.EI = eiOverride * (sp.eiMul||1); } }
+  if (eiOverride) { for (const e of topo.elems) { const sp = mdl.spans[e.spanIdx]; e.EI = eiOverride * sp.eiMul; } }
   const nDof = topo.nDof;
   const K = zeros(nDof), F = zerosVec(nDof);
 
@@ -1925,7 +1947,7 @@ function drawSchematic(forExport = false) {
   const {ctx,w,h} = setupCanvas('schematicCanvas');
   const u = getUnit();
   const totalL = model.spans.reduce((s,sp)=>s+sp.L,0);
-  if (totalL<=0) { _schematicSpanHitRegions = []; return; }
+  if (totalL<=0 || validateBeamGeometry(model, u)) { _schematicSpanHitRegions = []; return; }
   const margin={left:58,right:26,top:40,bottom:66};
   // 固定梁軸線距畫布底緣 74px，將動態擴充之畫布空間全數留給梁上方複合載重分層排布
   const sx = getScale(totalL,w,margin), beamY=Math.round(h - 74);
@@ -2997,16 +3019,33 @@ function validateModelInputs(mdl) {
     if (!Number.isFinite(fc) || fc <= 0) return `混凝土強度 fc′ 必須大於 0 ${u.stress}`;
   }
   if (!isFinite(E) || E <= 0) return `材料 E 值必須大於 0`;
-  if (document.getElementById('iMode').value === 'direct' && (!isFinite(I) || I <= 0)) return `I 值必須大於 0`;
+  if (document.getElementById('iMode').value === 'section') return '請先選定並導入斷面，或切回直接輸入 I。';
+  if (!Number.isFinite(I) || I <= 0) return 'I 值必須大於 0 ' + u.I;
+  return validateBeamGeometry(mdl, u);
+}
+
+function beamLoadFields(type) {
+  const fields = { udl:['w'], trapezoid:['w1','w2'], point:['P'], moment:['M'] };
+  return Object.hasOwn(fields, type) ? fields[type] : null;
+}
+
+function validateBeamGeometry(mdl, u) {
   for (let i=0;i<mdl.numSpans;i++) {
     const sp = mdl.spans[i];
-    if (!isFinite(sp.L) || sp.L <= 0) return `跨${i+1}長度必須大於 0`;
-    if (!isFinite(sp.eiMul) || sp.eiMul <= 0) return `跨${i+1}的 EI 倍率必須大於 0`;
+    if (!Number.isFinite(sp.L) || sp.L <= 0) return `跨${i+1}長度 L 必須大於 0 ${u.length}`;
+    if (!Number.isFinite(sp.eiMul) || sp.eiMul <= 0) return `跨${i+1}的 EI 倍率必須大於 0（無因次）`;
+    if (sp.hingeDraft || sp.hinges?.some((x, j) => !Number.isFinite(x) || x <= 1e-6 || x >= sp.L - 1e-6 || (j > 0 && x === sp.hinges[j-1]))) return `跨${i+1}內鉸位置必須在跨內（${u.length}）`;
     const loads = mdl.loads[i] || [];
     for (let j=0;j<loads.length;j++) {
       const ld = loads[j];
+      const fields = beamLoadFields(ld.type);
+      if (!fields) return `跨${i+1}載重${j+1}類型無效`;
+      for (const field of fields) {
+        const unit = field === 'P' ? u.force : field === 'M' ? u.moment : u.dist;
+        if (!Number.isFinite(ld[field])) return `跨${i+1}載重${j+1}的 ${field} 必須為數值（${unit}）`;
+      }
       if (ld.type === 'point' || ld.type === 'moment') {
-        if (!isFinite(ld.a)) return `跨${i+1}載重${j+1}的位置 a 必須為數值`;
+        if (!Number.isFinite(ld.a)) return `跨${i+1}載重${j+1}的位置 a 必須為數值（${u.length}）`;
         if (ld.a < -1e-9 || ld.a > sp.L + 1e-9) {
           return `跨${i+1}載重${j+1}的位置 a 必須介於 0 與 ${fmtVal(sp.L)} ${u.length} 之間`;
         }
@@ -3239,7 +3278,7 @@ function _materialAndSection() {
   const fc  = parseFloat(document.getElementById('fcVal')?.value);
   const mat = { fc: isFinite(fc) ? fc : null, fy: 4200 };
   let section = null;
-  if (pickedSection) {
+  if (currentPickedSection()) {
     section = {
       shape: pickedSection.shape,
       b: pickedSection.b,
@@ -3956,8 +3995,9 @@ function collectSaveData() {
   return {
     analysisVersion: { pageVersion: CONTINUOUS_BEAM_PUBLIC_VERSION, calculationEngine: CONTINUOUS_BEAM_CALCULATION_ENGINE },
     ...(deflectionReviewSource && { deflectionReviewSource }),
+    ...(validateBeamGeometry(window.model, getUnit()) && { inputDraft: true }),
     model: JSON.parse(JSON.stringify(window.model)),
-    pickedSection: pickedSection ? JSON.parse(JSON.stringify(pickedSection)) : null,
+    pickedSection: currentPickedSection() ? JSON.parse(JSON.stringify(pickedSection)) : null,
     unitSystem: document.getElementById('unitSystem').value,
     matSelect: document.getElementById('matSelect').value,
     eVal: document.getElementById('eVal').value,
@@ -4059,13 +4099,30 @@ function validateContinuousBeamSaveData(d) {
     throw new Error('案例載重資料與跨數不一致。');
   }
   savedModel.spans.forEach((span, index) => {
-    if (!span || !Number.isFinite(Number(span.L)) || Number(span.L) <= 0) throw new Error('跨 ' + (index + 1) + ' 長度必須大於 0。');
+    const draftLength = d.inputDraft === true && (span?.L === null || Number.isFinite(span?.L));
+    if (!span || (!draftLength && (!Number.isFinite(Number(span.L)) || Number(span.L) <= 0))) throw new Error('跨 ' + (index + 1) + ' 長度必須大於 0。');
+  });
+  // 只允許數值欄為數字或未完成草稿的空欄，避免外部值進入重繪與運算。
+  function checkNumber(value, label) {
+    if (value === null && d.inputDraft === true) return;
+    if (!Number.isFinite(value)) throw new Error(label + ' 必須為有限數值。');
+  }
+  savedModel.spans.forEach((span, i) => {
+    if (span.eiMul !== undefined) checkNumber(span.eiMul, '跨 ' + (i + 1) + ' EI 倍率');
+    if (Array.isArray(span.hinges)) span.hinges.forEach(x => checkNumber(x, '內鉸位置'));
+    for (const ld of savedModel.loads[i]) {
+      const fields = beamLoadFields(ld?.type);
+      if (!fields) throw new Error('載重類型無效。');
+      for (const field of fields) checkNumber(ld[field], '載重 ' + field);
+      if (ld.type === 'point' || ld.type === 'moment') checkNumber(ld.a, '載重位置');
+    }
   });
   const supportedTypes = new Set(['pin', 'roller', 'fixed', 'free', 'guided', 'vspring', 'rspring']);
   savedModel.supports.forEach((support, index) => {
     if (!support || !supportedTypes.has(support.type)) throw new Error('支承 ' + index + ' 類型不受支援。');
     const stiffness = support.type === 'vspring' ? 'kv' : support.type === 'rspring' ? 'kr' : null;
-    if (stiffness && (!Number.isFinite(support[stiffness]) || support[stiffness] <= 0)) {
+    const draftStiffness = d.inputDraft === true && (support[stiffness] === null || Number.isFinite(support[stiffness]));
+    if (stiffness && !draftStiffness && (!Number.isFinite(support[stiffness]) || support[stiffness] <= 0)) {
       throw new Error(`支承 ${index} 的彈簧勁度 ${stiffness} 必須大於 0。`);
     }
   });
@@ -4082,7 +4139,7 @@ function restoreFromData(d, sourceTool) {
   Object.keys(window.model).forEach(k => delete window.model[k]);
   Object.assign(window.model, {
     numSpans: Number(savedModel.numSpans),
-    spans: savedModel.spans.map(span => ({ ...span, hinges: Array.isArray(span.hinges) ? [...span.hinges] : [] })),
+    spans: savedModel.spans.map(span => ({ ...span, L: span.L === null ? null : Number(span.L), eiMul: span.eiMul === undefined ? 1 : span.eiMul, hinges: Array.isArray(span.hinges) ? [...span.hinges] : [] })),
     supports: savedModel.supports.map(support => ({ ...support })),
     loads: savedModel.loads.map(loads => loads.map(load => ({ ...load }))),
   });
@@ -4116,6 +4173,11 @@ function restoreFromData(d, sourceTool) {
   if (typeof window.updateBasisDetailsSummary === 'function') window.updateBasisDetailsSummary(true);
   if (typeof window.updateProjectDetailsSummary === 'function') window.updateProjectDetailsSummary(true);
   pickedSection = d.pickedSection || null;
+  pickedSection = currentPickedSection();
+  if (pickedSection && document.getElementById('iMode').value === 'section') {
+    document.getElementById('iMode').value = 'direct';
+    window.onIModeChange();
+  }
   renderPickedSection();
   const u = window.getUnit();
   document.querySelectorAll('.unit-force').forEach(el => el.textContent = u.force);
@@ -4129,6 +4191,7 @@ function restoreFromData(d, sourceTool) {
   window.renderLoadSpanSelect();
   window.renderLoadInputs();
   window.drawSchematic();
+  showError(validateModelInputs(window.model));
   window.invalidateAnalysis({ keepError: true });
   const source = d.deflectionReviewSource ?? sourceTool ?? d.analysisVersion;
   deflectionReviewSource = {
