@@ -595,6 +595,10 @@
       .conclusion__meta{margin-top:6px;padding-top:6px;border-top:1px dashed ${r.overallOk ? '#8fc7a9' : '#f09c9c'};font-family:"JetBrains Mono",Consolas,"Microsoft JhengHei",monospace;font-size:.82rem;color:#2a2e36;font-variant-numeric:tabular-nums;}
       .note{margin-top:14px;padding:9px 12px;border:1px solid #e5d29c;border-left:4px solid #b8860b;background:#fbf2db;color:#7a5700;font-size:.84rem;line-height:1.6;break-inside:avoid-page;page-break-inside:avoid;}
       tr{break-inside:avoid-page;page-break-inside:avoid}thead{display:table-header-group}
+      @media screen and (max-width:720px){
+        .rpt-step>.check-table{display:block;overflow-x:auto}
+        .rpt-step>.check-table th,.rpt-step>.check-table .num{white-space:nowrap}
+      }
       @media print{
         .toolbar{display:none!important}
         .paper{box-shadow:none;border:none;margin:0;padding:0;max-width:none}

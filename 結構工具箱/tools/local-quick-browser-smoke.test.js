@@ -113,6 +113,42 @@ async function waitForDownloadedArtifact(filePath, timeoutMs = 10000) {
   throw new Error(`timed out waiting for downloaded artifact: ${filePath}`);
 }
 
+async function assertFloorSlabPreview(client, sessionId, label) {
+  // This target already contains the detailed report. Keep the main tool viewport untouched.
+  for (const width of [375, 320, 390]) {
+    await client.send('Emulation.setDeviceMetricsOverride', {
+      width, height: 844, deviceScaleFactor: 1, mobile: false,
+    }, sessionId);
+    const layout = await evaluate(client, sessionId, `(async () => {
+      await document.fonts.ready;
+      const table = document.querySelector('.paper .rpt-step .check-table');
+      const last = table.rows[0].cells[5];
+      table.scrollLeft = table.scrollWidth;
+      const edge = last.getBoundingClientRect();
+      const box = table.getBoundingClientRect();
+      table.scrollLeft = 0;
+      return {
+        viewport: innerWidth,
+        available: document.documentElement.clientWidth,
+        page: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+        lastHeading: last.textContent.trim(),
+        reachable: edge.left >= box.left - 1 && edge.right <= box.right + 1 && box.right <= document.documentElement.clientWidth + 1,
+      };
+    })()`);
+    assert.equal(layout.viewport, width, `${label} preview viewport`);
+    // A vertical scrollbar can reduce clientWidth without causing horizontal overflow.
+    assert.ok(layout.available > 0 && layout.available <= width, `${label} preview content width`);
+    assert.equal(layout.page, layout.available, `${label} detailed preview fits ${width}px`);
+    assert.equal(layout.lastHeading, '影響係數依據', `${label} retains the sixth column`);
+    assert.ok(layout.reachable, `${label} can reveal the last column at ${width}px`);
+  }
+  await setMedia(client, sessionId, 'print');
+  const display = await evaluate(client, sessionId,
+    `getComputedStyle(document.querySelector('.paper .rpt-step .check-table')).display`);
+  assert.equal(display, 'table', `${label} prints the full load group table`);
+}
+
+
 async function verifyGovernedTextExport(client, options) {
   const outputDir = path.resolve(options.outputDir);
   fs.mkdirSync(outputDir, { recursive: true });
@@ -223,6 +259,7 @@ async function verifyGovernedTextExport(client, options) {
     const packageIssueCodes = packageReport.issues.map(issue => issue.code);
     assert.equal(packageReport.status, 'blocked', `${options.label} TXT cannot enter a formal attachment package`);
     assert.ok(packageIssueCodes.includes('non-formal-reference-text'), `${options.label} TXT is classified as non-formal reference text`);
+    if (options.tool.key === 'floor-slab-westergaard') await assertFloorSlabPreview(client, sessionId, options.label);
     return {
       key: options.tool.key,
       artifact: path.basename(filePath),
