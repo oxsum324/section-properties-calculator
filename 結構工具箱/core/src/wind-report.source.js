@@ -678,7 +678,8 @@ function closeReportWindow() {
     if (/規範示意圖/.test(title || '')) {
       const shotTitle = textFrom(body.querySelector('#refShotTitle, .ref-panel h3:last-of-type')) || '規範圖面';
       const shot = body.querySelector('#refShot, .ref-shot');
-      const shotHtml = shot ? shot.outerHTML.replace('class="ref-shot"', 'class="rep-visual-shot"') : '';
+      if (shot) shot.className = 'rep-visual-shot';
+      const shotHtml = shot?.outerHTML || '';
       return `
         <section class="rep-block rep-visual-compact">
           <h3>${esc(title || titleFrom(card))}</h3>
@@ -746,6 +747,22 @@ function closeReportWindow() {
       .map(card => buildWindCardSection(card))
       .filter(Boolean);
   }
+
+  const reportBodyStyles = `.rep-text { border:1px solid #888; border-top:none; padding:10px 12px; font-size:12px; line-height:1.8; }
+.rep-text strong { color:#0f3d62; }
+.rep-visual-compact .rep-text { text-align:center; }
+.rep-visual-title { font-weight:700; color:#0f3d62; margin-bottom:8px; text-align:left; }
+.rep-visual-shot { display:block; width:100%; max-width:320px; height:auto; margin:0 auto; border:1px solid #888; border-radius:4px; }
+.rep-note { margin-top:6px; font-size:11px; color:#555; line-height:1.7; }
+.rep-step { margin:10px 0 14px; page-break-inside: avoid; }
+.rep-step h4 { margin:0 0 4px; padding:3px 8px; font-size:12px; background:#ede9fe; color:#5b21b6; border-left:3px solid #7c3aed; }
+.rep-step-body { white-space:pre-wrap; word-break:break-word; font-family:"Consolas","Cascadia Code",monospace; font-size:11px; line-height:1.55; background:#faf5ff; border:1px solid #e9d5ff; border-radius:4px; padding:8px 10px; margin:0; color:#3b0764; }
+.rep-notes { padding-left:20px; font-size:12px; }
+.rep-notes li { margin:3px 0; }
+.rep-toolbar { max-width:980px; margin:0 auto 12px; text-align:right; }
+.rep-toolbar button { background:#1a3d5c; color:#fff; border:0; padding:8px 18px; font-size:13px; border-radius:4px; cursor:pointer; margin-left:6px; }
+.rep-toolbar button:hover { background:#27567c; }
+.rep-window-status { display:block; margin-top:8px; color:#7c2d12; font-size:12px; line-height:1.45; min-height:18px; }`;
 
   const reportHeaderStyles = `@page { size: A4 portrait; margin: 18mm 14mm 18mm; }
 * { box-sizing: border-box; }
@@ -815,22 +832,8 @@ table { width:100%; border-collapse:collapse; font-size:12px; }
 .rep-table td { text-align:right; }
 .rep-table td:first-child { text-align:left; font-weight:600; }
 .rep-table td.idx { text-align:center; font-weight:700; }
-.rep-text { border:1px solid #888; border-top:none; padding:10px 12px; font-size:12px; line-height:1.8; }
-.rep-text strong { color:#0f3d62; }
-.rep-visual-compact .rep-text { text-align:center; }
-.rep-visual-title { font-weight:700; color:#0f3d62; margin-bottom:8px; text-align:left; }
-.rep-visual-shot { display:block; width:100%; max-width:320px; height:auto; margin:0 auto; border:1px solid #888; border-radius:4px; }
-.rep-note { margin-top:6px; font-size:11px; color:#555; line-height:1.7; }
-.rep-step { margin:10px 0 14px; page-break-inside: avoid; }
-.rep-step h4 { margin:0 0 4px; padding:3px 8px; font-size:12px; background:#ede9fe; color:#5b21b6; border-left:3px solid #7c3aed; }
-.rep-step-body { white-space:pre-wrap; word-break:break-word; font-family:"Consolas","Cascadia Code",monospace; font-size:11px; line-height:1.55; background:#faf5ff; border:1px solid #e9d5ff; border-radius:4px; padding:8px 10px; margin:0; color:#3b0764; }
-.rep-notes { padding-left:20px; font-size:12px; }
-.rep-notes li { margin:3px 0; }
-.rep-toolbar { max-width:980px; margin:0 auto 12px; text-align:right; }
-.rep-toolbar button { background:#1a3d5c; color:#fff; border:0; padding:8px 18px; font-size:13px; border-radius:4px; cursor:pointer; margin-left:6px; }
-.rep-toolbar button:hover { background:#27567c; }
-.rep-window-status { display:block; margin-top:8px; color:#7c2d12; font-size:12px; line-height:1.45; min-height:18px; }
-.rep-footer { position:fixed; right:14mm; bottom:8mm; font-size:10px; color:#666; text-align:right; }
+${reportBodyStyles}
+.rep-footer { margin-top:4mm; font-size:10px; color:#666; text-align:right; }
 @media print {
   body { background:#fff; padding:0; }
   .rep-toolbar { display:none; }
@@ -896,7 +899,7 @@ ${reportWindowScriptHtml()}
     w.document.close();
   }
 
-  function openWindGenericReport() {
+  async function openWindGenericReport() {
     const calcResult = typeof global.calc === 'function' ? global.calc() : true;
     if (calcResult === false) {
       showWindReportIssue('輸入條件尚未通過，無法產生計算書。');
@@ -944,22 +947,8 @@ table { width:100%; border-collapse:collapse; font-size:12px; }
 .rep-table td { text-align:right; }
 .rep-table td:first-child { text-align:left; font-weight:600; }
 .rep-input .unit { color:#666; font-size:11px; margin-left:4px; }
-.rep-text { border:1px solid #888; border-top:none; padding:10px 12px; font-size:12px; line-height:1.8; }
-.rep-text strong { color:#0f3d62; }
-.rep-visual-compact .rep-text { text-align:center; }
-.rep-visual-title { font-weight:700; color:#0f3d62; margin-bottom:8px; text-align:left; }
-.rep-visual-shot { display:block; width:100%; max-width:320px; height:auto; margin:0 auto; border:1px solid #888; border-radius:4px; }
-.rep-note { margin-top:6px; font-size:11px; color:#555; line-height:1.7; }
-.rep-step { margin:10px 0 14px; page-break-inside: avoid; }
-.rep-step h4 { margin:0 0 4px; padding:3px 8px; font-size:12px; background:#ede9fe; color:#5b21b6; border-left:3px solid #7c3aed; }
-.rep-step-body { white-space:pre-wrap; word-break:break-word; font-family:"Consolas","Cascadia Code",monospace; font-size:11px; line-height:1.55; background:#faf5ff; border:1px solid #e9d5ff; border-radius:4px; padding:8px 10px; margin:0; color:#3b0764; }
-.rep-notes { padding-left:20px; font-size:12px; }
-.rep-notes li { margin:3px 0; }
-.rep-toolbar { max-width:980px; margin:0 auto 12px; text-align:right; }
-.rep-toolbar button { background:#1a3d5c; color:#fff; border:0; padding:8px 18px; font-size:13px; border-radius:4px; cursor:pointer; margin-left:6px; }
-.rep-toolbar button:hover { background:#27567c; }
-.rep-window-status { display:block; margin-top:8px; color:#7c2d12; font-size:12px; line-height:1.45; min-height:18px; }
-.rep-footer { position:fixed; right:14mm; bottom:8mm; font-size:10px; color:#666; text-align:right; }
+${reportBodyStyles}
+.rep-footer { margin-top:4mm; font-size:10px; color:#666; text-align:right; }
 @media print {
   body { background:#fff; padding:0; }
   .rep-toolbar { display:none; }
@@ -1007,8 +996,33 @@ ${reportToolbarHtml()}
 ${reportWindowScriptHtml()}
 </body>
 </html>`;
+    // 先固定本次計算書，再讀同一張規範圖原檔，避免等待時混入下一次輸入。
+    let output = html;
+    const shot = document.getElementById('refShot');
+    if (shot && html.includes('class="rep-visual-shot"')) {
+      const source = shot.getAttribute('src');
+      try {
+        const response = await fetch(shot.src, { mode: 'same-origin', signal: AbortSignal.timeout(12000) });
+        if (!response.ok) throw Error();
+        const blob = await response.blob();
+        if (blob.type !== 'image/png') throw Error();
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = reject;
+          reader.onload = () => resolve(reader.result);
+          reader.readAsDataURL(blob);
+        });
+        output = html.replace('src="' + source + '"', 'src="' + data + '"');
+        if (output === html) throw Error();
+      } catch {
+        w.close();
+        showWindReportIssue('規範圖未能內嵌，請重新產生計算書。');
+        return;
+      }
+    }
+    if (w.closed) return;
     w.document.open();
-    w.document.write(html);
+    w.document.write(output);
     w.document.close();
   }
 

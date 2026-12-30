@@ -1,52 +1,52 @@
 ﻿{
-    "generatedAt":  "2026-12-30T02:54:44Z",
+    "generatedAt":  "2026-12-30T14:54:07Z",
     "mode":  "sync",
-    "toolRoot":  "C:\\Users\\USER\\Desktop\\AI\\小工具製作\\_tmp\\dispatch\\t53-load-20261230\\fix\\鋼構工具",
-    "targetRoot":  "C:\\Users\\USER\\Desktop\\AI\\小工具製作\\_tmp\\dispatch\\t53-load-20261230\\fix\\鋼構工具\\core",
+    "toolRoot":  "C:\\Users\\USER\\R19A-1230\\master\\鋼構工具",
+    "targetRoot":  "C:\\Users\\USER\\R19A-1230\\master\\鋼構工具\\core",
     "manifestVersion":  1,
     "files":  [
                   {
                       "label":  "steel core",
-                      "source":  "C:\\Users\\USER\\Desktop\\AI\\小工具製作\\_tmp\\dispatch\\t53-load-20261230\\fix\\結構工具箱\\core\\materials\\steel.js",
-                      "target":  "C:\\Users\\USER\\Desktop\\AI\\小工具製作\\_tmp\\dispatch\\t53-load-20261230\\fix\\鋼構工具\\core\\materials\\steel.js",
+                      "source":  "C:\\Users\\USER\\R19A-1230\\master\\結構工具箱\\core\\materials\\steel.js",
+                      "target":  "C:\\Users\\USER\\R19A-1230\\master\\鋼構工具\\core\\materials\\steel.js",
                       "sourceHash":  "3657FB2C7400596853C572B881D99B4C91E9B4109DF807A1A2DB57465148EDA0",
                       "targetHash":  "3657FB2C7400596853C572B881D99B4C91E9B4109DF807A1A2DB57465148EDA0",
-                      "sourceLastWriteUtc":  "2026-12-30T02:40:51Z",
-                      "targetLastWriteUtc":  "2026-12-30T02:40:52Z",
+                      "sourceLastWriteUtc":  "2026-12-30T14:22:28Z",
+                      "targetLastWriteUtc":  "2026-12-30T14:22:29Z",
                       "inSync":  true
                   },
                   {
                       "label":  "report core",
-                      "source":  "C:\\Users\\USER\\Desktop\\AI\\小工具製作\\_tmp\\dispatch\\t53-load-20261230\\fix\\結構工具箱\\core\\ui\\report.js",
-                      "target":  "C:\\Users\\USER\\Desktop\\AI\\小工具製作\\_tmp\\dispatch\\t53-load-20261230\\fix\\鋼構工具\\core\\ui\\report.js",
-                      "sourceHash":  "821CF921179FA41C7EFD02B96AB1949630D9B826546A8D675088920073DB872A",
-                      "targetHash":  "821CF921179FA41C7EFD02B96AB1949630D9B826546A8D675088920073DB872A",
-                      "sourceLastWriteUtc":  "2026-12-30T02:47:19Z",
-                      "targetLastWriteUtc":  "2026-12-30T02:47:19Z",
+                      "source":  "C:\\Users\\USER\\R19A-1230\\master\\結構工具箱\\core\\ui\\report.js",
+                      "target":  "C:\\Users\\USER\\R19A-1230\\master\\鋼構工具\\core\\ui\\report.js",
+                      "sourceHash":  "4942F549A73E39C8C3598BFC70F68E21BB2CDC498AE9EAD91E7FAD10EBDAD032",
+                      "targetHash":  "4942F549A73E39C8C3598BFC70F68E21BB2CDC498AE9EAD91E7FAD10EBDAD032",
+                      "sourceLastWriteUtc":  "2026-12-30T14:54:07Z",
+                      "targetLastWriteUtc":  "2026-12-30T14:54:07Z",
                       "inSync":  true
                   },
                   {
                       "label":  "report utilities",
-                      "source":  "C:\\Users\\USER\\Desktop\\AI\\小工具製作\\_tmp\\dispatch\\t53-load-20261230\\fix\\結構工具箱\\core\\ui\\report-utils.js",
-                      "target":  "C:\\Users\\USER\\Desktop\\AI\\小工具製作\\_tmp\\dispatch\\t53-load-20261230\\fix\\鋼構工具\\core\\ui\\report-utils.js",
+                      "source":  "C:\\Users\\USER\\R19A-1230\\master\\結構工具箱\\core\\ui\\report-utils.js",
+                      "target":  "C:\\Users\\USER\\R19A-1230\\master\\鋼構工具\\core\\ui\\report-utils.js",
                       "sourceHash":  "9480E960968DBB6E49FF98869625A6CC6BCC1778C729B1F17F160FF493B16FE8",
                       "targetHash":  "9480E960968DBB6E49FF98869625A6CC6BCC1778C729B1F17F160FF493B16FE8",
-                      "sourceLastWriteUtc":  "2026-12-30T02:54:27Z",
-                      "targetLastWriteUtc":  "2026-12-30T02:54:27Z",
+                      "sourceLastWriteUtc":  "2026-12-30T14:22:28Z",
+                      "targetLastWriteUtc":  "2026-12-30T14:22:29Z",
                       "inSync":  true
                   },
                   {
                       "label":  "direct print boundary",
-                      "source":  "C:\\Users\\USER\\Desktop\\AI\\小工具製作\\_tmp\\dispatch\\t53-load-20261230\\fix\\結構工具箱\\core\\direct-print-boundary.css",
-                      "target":  "C:\\Users\\USER\\Desktop\\AI\\小工具製作\\_tmp\\dispatch\\t53-load-20261230\\fix\\鋼筋混凝土\\shared\\direct-print-boundary.css",
+                      "source":  "C:\\Users\\USER\\R19A-1230\\master\\結構工具箱\\core\\direct-print-boundary.css",
+                      "target":  "C:\\Users\\USER\\R19A-1230\\master\\鋼筋混凝土\\shared\\direct-print-boundary.css",
                       "sourceHash":  "65046A3B81ADCBE6AE81DABB58F311B8C7DE5605AC77EF874717E7DB195CB2F7",
                       "targetHash":  "65046A3B81ADCBE6AE81DABB58F311B8C7DE5605AC77EF874717E7DB195CB2F7",
-                      "sourceLastWriteUtc":  "2026-12-30T02:40:51Z",
-                      "targetLastWriteUtc":  "2026-12-30T02:40:52Z",
+                      "sourceLastWriteUtc":  "2026-12-30T14:22:28Z",
+                      "targetLastWriteUtc":  "2026-12-30T14:22:29Z",
                       "inSync":  true
                   }
               ],
     "syncedLabels":  [
-                         "report utilities"
+                         "report core"
                      ]
 }

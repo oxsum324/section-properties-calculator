@@ -1376,7 +1376,7 @@ table { width:100%; border-collapse:collapse; font-size:12px; }
                       font-size:13px; border-radius:4px; cursor:pointer; margin-left:6px; }
 .rep-toolbar button:hover { background:#27567c; }
 .rep-window-status { display:block; margin-top:8px; color:#7c2d12; font-size:12px; line-height:1.45; min-height:18px; }
-.rep-footer { position:fixed; right:14mm; bottom:8mm;
+.rep-footer { margin-top:4mm;
               font-size:10px; color:#666; text-align:right; }
 @media screen and (max-width: 600px) {
   .rep-paper { padding: 16px; }

@@ -177,6 +177,73 @@ async function reportState(report) {
     title: document.querySelector('h1')?.textContent || '',
   }));
 }
+function inspectFooter({ target, copyright = true } = {}) {
+  const paper = document.querySelector('.rep-paper, .paper');
+  const footer = document.querySelector('.rep-footer');
+  const status = document.querySelector('.rep-document-status-line');
+  const issues = [];
+  if (!paper || !footer || document.querySelectorAll('.rep-footer').length !== 1) return { issues: ['footer'] };
+  const visible = el => el && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && el.getClientRects().length;
+  if (!visible(status) || document.querySelectorAll('.rep-document-status-line').length !== 1 || !status.innerText.trim()) issues.push('status');
+  if (!visible(footer) || !footer.innerText.trim() || (copyright && (footer.innerText.match(/版權所有/g) || []).length !== 1)) issues.push('copyright');
+  function lines(root, body) {
+    const list = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walk.nextNode())) {
+      if (!node.data.trim() || (body && footer.contains(node)) || node.parentElement.closest('script,style,svg,template') || !visible(node.parentElement)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) if (rect.width > 1 && rect.height > 1) list.push({ rect, text: node.data.trim().slice(0, 42) });
+    }
+    return list;
+  }
+  const initial = scrollY, limit = Math.max(0, document.documentElement.scrollHeight - innerHeight), samples = [];
+  try {
+    for (const y of [0, limit / 4, limit / 2, 3 * limit / 4, limit, target ?? limit]) {
+      scrollTo({ top: y, behavior: 'instant' });
+      const foot = lines(footer, false);
+      const body = lines(paper, true);
+      for (const e of paper.querySelectorAll('tr,img,svg,canvas')) {
+        if (!footer.contains(e) && visible(e)) body.push({ rect: e.getBoundingClientRect(), text: e.tagName });
+      }
+      const collisions = [], kinds = { text: 0, rows: 0, images: 0 };
+      for (const a of foot) for (const b of body) {
+        const w = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+        const h = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+        if (w <= 1 || h <= 1) continue;
+        kinds[b.text === 'TR' ? 'rows' : /^(IMG|svg|CANVAS)$/.test(b.text) ? 'images' : 'text']++;
+        if (collisions.length < 2) collisions.push([a.text, b.text, w, h]);
+      }
+      if (collisions.length) issues.push('overlap');
+      if (!foot.length || foot.some(a => a.rect.left < -1 || a.rect.right > innerWidth + 1 || a.rect.top + scrollY < -1 || a.rect.bottom > limit - scrollY + innerHeight + 1)) issues.push('unreadable');
+      samples.push({ y: scrollY, ...kinds, collisions, top: footer.getBoundingClientRect().top, bottom: footer.getBoundingClientRect().bottom });
+    }
+  } finally {
+    scrollTo({ top: initial, behavior: 'instant' });
+  }
+  return { width: innerWidth, height: innerHeight, dpr: devicePixelRatio, limit, position: getComputedStyle(footer).position, issues: [...new Set(issues)], samples };
+}
+async function verifyFooterFixtures(browser) {
+  const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+  try {
+    const fixture = async (position, status, text) => {
+      await page.setContent('<main class="rep-paper" style="line-height:20px">' +
+        '<div style="height:1000px"></div><div style="height:20px">' + text + '</div><div style="height:600px"></div>' +
+        '<div class="rep-footer" style="' + position + '"><span class="rep-document-status-line" style="' + status +
+        '">文件狀態：內部審閱</span>版權所有</div></main>');
+      return page.evaluate(inspectFooter, {});
+    };
+    assert.deepEqual((await fixture('', '', '正文')).issues, []);
+    const middle = await fixture('position:fixed;top:492px', '', '表格數值');
+    assert.ok(!middle.samples[0].text && middle.samples[2].text && !middle.samples[4].text, '只在中段壓字也必須攔截');
+    assert.ok((await fixture('', 'display:none', '正文')).issues.includes('status'));
+    const copyright = await fixture('position:fixed;top:492px;left:8px', 'position:absolute;left:420px', 'OK');
+    assert.ok(copyright.samples[2].collisions.some(([a, b]) => a.includes('版權所有') && b === 'OK'));
+  } finally {
+    await page.close();
+  }
+}
+
 async function printBoundary(page, report, tool, record, output) {
   await page.emulateMedia({ media: 'print' });
   const work = await page.evaluate(() => {
@@ -278,6 +345,8 @@ async function main() {
     const edge = process.env.EDGE_PATH || ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'].find(file => fs.existsSync(file));
     browser = await chromium.launch({ headless: true, ...(edge ? { executablePath: edge } : {}), args: ['--no-first-run', '--disable-popup-blocking'] });
     summary.browserExecuted = true;
+    await verifyFooterFixtures(browser);
+    summary.footerFixtures = ['normal', 'middle-overlap', 'hidden-status', 'copyright-over-OK'];
     for (const tool of selected) {
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
       await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
@@ -295,6 +364,32 @@ async function main() {
         await page.waitForFunction(rc => typeof window.StructReportUtils?.sha256Text === 'function' && (!rc || typeof window.RCReportUtils?.sha256Text === 'function'), tool.reportDependencies.includes('鋼筋混凝土/shared/report.js'));
         record.calculation = await calculate(page, tool);
         await page.screenshot({ path: path.join(output, record.slug + '-calculated.png') });
+        if (phase === 'all' && ['/wind-cc', '/wind-parapet'].includes(tool.key)) {
+          const [popup] = await Promise.all([page.waitForEvent('popup'), page.locator('.mode-bar__report').click()]);
+          await popup.locator('#repDownloadCurrentHtml').waitFor();
+          const image = await popup.locator('img.rep-visual-shot').getAttribute('src');
+          assert.match(image, /^data:image\/png;base64,/);
+          const source = await page.locator('#refShot').getAttribute('src');
+          const expected = fs.readFileSync(path.resolve(ROOT, path.dirname(tool.file), source));
+          assert.deepEqual(Buffer.from(image.split(',')[1], 'base64'), expected, '規範圖原檔必須原樣內嵌');
+          const [download] = await Promise.all([popup.waitForEvent('download'), popup.locator('#repDownloadCurrentHtml').click()]);
+          const file = path.join(output, record.slug + '.html');
+          await download.saveAs(file);
+          const html = fs.readFileSync(file, 'utf8');
+          assert.equal(checker.verifyFormalHtmlContentSeal(html).status, 'verified');
+          assert.equal(checker.verifyFormalHtmlApprovalSeal(html).status, 'verified');
+          const offline = await browser.newContext({ offline: true });
+          try {
+            const saved = await offline.newPage();
+            await saved.goto(require('node:url').pathToFileURL(file).href);
+            assert.ok(await saved.locator('img.rep-visual-shot').evaluate(img => img.complete && img.naturalWidth && img.naturalHeight));
+            assert.equal(await saved.locator('img.rep-visual-shot').getAttribute('src'), image);
+            record.offlineImage = { source, bytes: expected.length, sha256: hash(expected) };
+          } finally {
+            await offline.close();
+            await popup.close();
+          }
+        }
         const needsReport = phase !== 'load' && (tool.format || (tool.deep && phase !== 'fmt'));
         if (needsReport) {
           if (tool.format) await instrumentReport(page);
@@ -306,6 +401,19 @@ async function main() {
           ]);
           await report.waitForLoadState('load');
           const state = await reportState(report);
+          if (['/rc-beam', '/wind-object-solid', '/steel-beam-formal'].includes(tool.key)) {
+            const initial = report.viewportSize();
+            record.footerGeometry = [];
+            for (const [width, height] of [[375, 812], [721, 800], [1024, 800], [1280, 800]]) {
+              await report.setViewportSize({ width, height });
+              await report.evaluate(() => document.fonts.ready);
+              await settle(report);
+              const geometry = await report.evaluate(inspectFooter, {});
+              record.footerGeometry.push(geometry);
+              assert.deepEqual(geometry.issues, [], tool.key + ' ' + width + 'px ' + JSON.stringify(geometry));
+            }
+            await report.setViewportSize(initial);
+          }
           assert.match(state.fingerprint, /^CF-[A-F0-9]{16}$/);
           if (tool.format) {
             const captured = await page.evaluate(() => window.__t2CapturedReport);
