@@ -44,7 +44,7 @@ const PAGES = [
     firstEngineeringInput: 'seismicMode',
     collapsedIds: ['btnSaveBeamProject', 'btnLoadBeamProject', 'btnSaveBeamDraft', 'btnLoadBeamDraft', 'beamProjectFile', 'beamProjectStatus'],
     ids: `bondPlaneData beamLapAreaRatio beamLapPercent beamLapClassAEvidence beamResults flangeMode flangeProjectionGroup flangeLeft flangeSpacingGroup flangeSwLeftGroup flangeSwLeft flangeSwRight flangeStatus simpleDeflLoad sustainedDeflLabel sustainedDeflPercent simpleDeflPointGroup simpleDeflPointX MaNeg MaPos MuNeg MuPos Pu Tu TuWrap Ve VeWrap Vu anchorageLeft anchorageRight autoD autoMa bannerKey bannerStatus barShMin
-      beamAttachmentReadiness beamAttachmentReadinessCard beamDevLeftType beamDevRightType beamForceCandidateApply beamForceCandidateCard
+     beamAttachmentReadiness beamAttachmentReadinessCard beamDevLeftType beamDevRightType beamEnvelopeBasis beamEnvelopeBasisGroup beamForceCandidateApply beamForceCandidateCard
       beamForceCandidateConfirm beamForceCandidateDiscard beamForceCandidateList beamForceCandidateSummary beamJointCard beamJointMprFactor
       beamJointSendStatus beamJointTarget beamLapClass beamLapEnd beamLapLength beamLapStart beamPreset beamProjectFile beamProjectStatus
       beamRebarDesignCandidates beamRebarFeasibleRanges bf botBar1N botBar1No botBar2N botBar2No botBar3N botBar3No botLayerCount
@@ -69,7 +69,7 @@ const PAGES = [
       beamDevLeftType beamDevRightType anchorageLeft anchorageRight beamLapStart beamLapEnd beamLapLength beamLapClass beamLapAreaRatio beamLapPercent bondPlaneData botBar1No
       botBar1N botBar2No botBar2N botBar3No botBar3N topBar1No topBar1N topBar2No topBar2N topBar3No topBar3N skinNo nSkin stirrup legs
       stirS MuPos MuNeg Vu Pu Tu Ve torsionDesignStatus torsionAtPerS torsionAl sensitive enableExactDefl simpleDeflLoad sustainedDeflPercent simpleDeflPointX MaPos MaNeg autoMa xiTime
-      deflLimit colW smrfMnMin firstHoopDist beamJointTarget beamJointMprFactor beamForceCandidateConfirm`,
+     deflLimit colW smrfMnMin firstHoopDist beamJointTarget beamJointMprFactor beamForceCandidateConfirm beamEnvelopeBasis`,
     classes: `active badge-seismic banner-key banner-status big btn-calc btn-secondary canvas-wrap card checkbox-row combo container
       deep-beam-notice force-candidate-actions force-candidate-card force-candidate-confirm force-candidate-list force-candidate-summary
       form-group form-row form-row3 hint label lbl line main-layout mode-bar mode-bar__action mode-bar__actions mode-bar__btn
@@ -354,6 +354,14 @@ for (const page of PAGES) {
   assert.equal(tabs.attrs.role, 'group', 'beam: section tabs are a static role=group');
   assert.ok(tabs.attrs['aria-label'], 'beam: section tab group has an accessible name');
   assert.ok(tabs.children.length > 1 && tabs.children.every(node => node.tag === 'button' && !node.attrs.role && !('aria-selected' in node.attrs)), 'beam: static tab buttons claim no partial tab semantics');
+  const basisGroup = byId(beam, 'beamEnvelopeBasisGroup')[0];
+  const basis = byId(beam, 'beamEnvelopeBasis')[0];
+  const candidateCard = byId(beam, 'beamForceCandidateCard')[0];
+  const confirm = byId(beam, 'beamForceCandidateConfirm')[0];
+  const apply = byId(beam, 'beamForceCandidateApply')[0];
+  assert.ok(basisGroup && basisGroup.tag === 'label' && 'hidden' in basisGroup.attrs && within(basisGroup, candidateCard), 'beam: envelope basis label starts hidden in the candidate card');
+  assert.ok(basis && basis.tag === 'input' && basis.parent === basisGroup && basis.attrs.type === 'text' && basis.attrs.maxlength === '160' && !('value' in basis.attrs), 'beam: envelope basis is an initially empty text input limited to 160 characters');
+  assert.ok(confirm.order < basisGroup.order && basis.order < apply.order && 'disabled' in apply.attrs, 'beam: confirmation precedes basis and disabled apply follows it');
 }
 {
   const kztHtml = read('結構工具箱/tools/風力/wind-kzt.html');

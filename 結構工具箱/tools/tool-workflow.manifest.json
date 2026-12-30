@@ -397,7 +397,7 @@
       "state": "assist",
       "adapter": "button",
       "calculateButton": "#btnCalc",
-      "resultSelector": "#bannerStatus",
+      "resultSelector": "#ndtInputErrors:not([hidden]), #bannerStatus",
       "pageOnly": true
     },
     {

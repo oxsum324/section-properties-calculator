@@ -236,6 +236,29 @@ assert.ok(src.home.includes('.tool-card--temporary { border-top-color: var(--hy-
 assert.ok(src.home.includes('.tool-card--temporary .tool-card__icon { color: var(--hy-slate-700); }'), 'home temporary icon uses --hy-slate-700');
 assert.equal(/\.tool-card--seismic[^{]*\{[^}]*--hy-red/.test(src.home), false, 'home seismic no longer uses brand red');
 
+/* 連續梁圖線及移動載重配色保留原值與各狀態效果 */
+const beamColors = [
+  ['--beam-shear-color', '#2563eb'], ['--beam-moment-color', '#dc2626'],
+  ['--beam-deflection-color', '#059669'], ['--beam-moving-load-accent', '#7c3aed'],
+  ['--beam-positive-load-color', '#b91c1c'], ['--beam-negative-load-color', '#1d4ed8'],
+];
+for (const [name, value] of beamColors) assert.equal(tokenVars.get(name), value, name);
+function beamRule(selector) {
+  const rule = stripComments(src.cb).split('}').find(part => part.trim().startsWith(selector + ' {'));
+  assert.ok(rule, 'continuous beam rule ' + selector);
+  return rule.slice(rule.indexOf('{') + 1).replace(/\s+/g, ' ').trim();
+}
+for (const [selector, declaration] of [
+  ['.inspector-badge.sfd', 'border-left-color: var(--beam-shear-color);'],
+  ['.inspector-badge.bmd', 'border-left-color: var(--beam-moment-color);'],
+  ['.inspector-badge.defl', 'border-left-color: var(--beam-deflection-color);'],
+  ['.moving-load-result-panel', 'border-left: 4px solid var(--beam-moving-load-accent);'],
+  ['.moving-load-box.active', 'border-color: var(--beam-moving-load-accent);'],
+  ['.moving-load-box.active', 'background: color-mix(in srgb, var(--beam-moving-load-accent) 6%, var(--hy-paper));'],
+  ['.moving-load-box.pos .ml-box-val', 'color: var(--beam-positive-load-color);'],
+  ['.moving-load-box.neg .ml-box-val', 'color: var(--beam-negative-load-color);'],
+]) assert.ok(beamRule(selector).includes(declaration), selector + ': ' + declaration);
+
 console.log('design-tokens.contract.test.js passed');
 console.log(`  family-theme via rc @import + ${linkingPages.length} linking pages; hardcoded hex core=${coreHex.length} rc=${rcHex.length}`);
 console.log(`  family contrast: ${contrastReport.join('; ')}`);

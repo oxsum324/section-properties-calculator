@@ -21,6 +21,15 @@ for (const tool of manifest.tools.filter(tool => tool.adapter !== 'native-react'
   verified++;
 }
 assert.equal(verified, 41, '40 existing probes plus the new NDT calculation entrypoint');
+const ndt = manifest.tools.find(tool => tool.key === '/concrete-strength-ndt');
+const ndtHtml = fs.readFileSync(path.join(__dirname, ndt.file), 'utf8');
+const ndtSelector = '#ndtInputErrors:not([hidden]), #bannerStatus';
+assert.equal(ndt.resultSelector, ndtSelector, 'NDT locator prefers visible input errors and falls back to status');
+assert.ok(ndtHtml.includes(`data-workflow-result="${ndtSelector}"`), 'NDT page and manifest use the same locator');
+const ndtErrorsIndex = ndtHtml.search(/<section\b[^>]*\bid="ndtInputErrors"[^>]*\bhidden\b/);
+const ndtStatusIndex = ndtHtml.search(/<div\b[^>]*\bid="bannerStatus"/);
+assert.ok(ndtErrorsIndex >= 0 && ndtStatusIndex > ndtErrorsIndex, 'hidden-by-default error summary precedes status in DOM query order');
+assert.match(ndtHtml, /summary\.hidden\s*=\s*result\.ok/, 'successful calculation hides the error summary');
 const beam = manifest.tools.find(tool => tool.key === '/rc-beam');
 assert.throws(() => sourceProbe(beam, beam.file, '<script>/* missing */</script>'), /探針應唯一/);
 assert.throws(() => sourceProbe(beam, beam.file, 'function calcBeam() { }\nfunction calcBeam() { }'), /探針應唯一/);

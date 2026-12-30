@@ -51,6 +51,14 @@
   --hy-info:            var(--hy-navy-500);
   --hy-info-100:        var(--hy-navy-100);
 
+  /* Continuous beam diagram and moving-load colors */
+  --beam-shear-color: #2563eb;
+  --beam-moment-color: #dc2626;
+  --beam-deflection-color: #059669;
+  --beam-moving-load-accent: #7c3aed;
+  --beam-positive-load-color: #b91c1c;
+  --beam-negative-load-color: #1d4ed8;
+
   /* Foreground / background semantic tokens */
   --fg-1:               var(--hy-ink);
   --fg-2:               var(--hy-slate-700);

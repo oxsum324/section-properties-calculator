@@ -3,6 +3,18 @@ import { clickSurvey } from './ui-click.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+async function checkDownload(page, selector, expectedName) {
+  const [file] = await Promise.all([page.waitForEvent('download'), clickSurvey(page, selector)]);
+  assert.equal(file.suggestedFilename(), expectedName);
+  const bytes = await fs.readFile(await file.path());
+  if (expectedName.endsWith('.png')) {
+    assert.deepEqual(bytes.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  } else {
+    assert.match(bytes.toString('utf8'), /<html[ >]/i);
+    assert.doesNotMatch(bytes.toString('utf8'), /他戶機密紀錄不可外洩/);
+  }
+}
+
 async function openAdvancedSignoff(page) {
   await page.evaluate(() => { const d = document.querySelector('#signoffAdvancedDetails'); if (d) d.open = true; });
 }
@@ -77,6 +89,15 @@ export async function verifyV030(browser, base, out) {
       return [...new Uint8Array(await (await s.getMedia(p.signoffs[0].signers[0].mediaId)).blob.arrayBuffer())];
     });
     assert.deepEqual(file, Buffer.from(stored));
+    for (const [selector, suffix] of [['#exportSignoff', ''], ['#blankSignoff', '-空白']]) {
+      await clickSurvey(page, selector);
+      await page.waitForFunction(() => document.querySelector('#signoffPreview')?.contentDocument?.querySelector('.sheet'));
+      const name = 'SIGNOFF-TEST-A101-會勘簽認' + suffix;
+      await checkDownload(page, '#downloadSignoff', name + '.html');
+      await checkDownload(page, '#downloadSignoffPng', name + '.png');
+      await clickSurvey(page, '#closeModal');
+      await clickSurvey(page, '#unitSignoff');
+    }
     const result = await page.evaluate(async () => {
       const m = await import('./model.js'), s = await import('./store.js'), b = await import('./bundle.js'), r = await import('./report.js'), signoff = await import('./signoff.js');
       const p = (await s.allProjects())[0], x = p.signoffs[0]; m.validateProject(p);
@@ -259,6 +280,7 @@ export async function verifyV030(browser, base, out) {
       };
     });
     assert.equal(residentCopyCheck.pngPages, residentCopyCheck.expectedPngPages);
+    await checkDownload(page, '#downloadResidentHtml', 'SIGNOFF-TEST-A101-住戶會勘留存參考.html');
     for (const key of ['hasBanner', 'hasWatermark', 'hasShortCode', 'hasOwnRecord', 'noOtherUnit', 'residentsOnly', 'noInternalArchive', 'pngValid']) {
       assert.equal(residentCopyCheck[key], true, `residentCopyCheck.${key}`);
     }
@@ -289,6 +311,19 @@ export async function verifyV030(browser, base, out) {
       };
     });
     assert.deepEqual(rosterCheck, { hasColumns: true, hasUnit1Sig: true, hasUnit2Row: true, hasRocDate: true, pngCount: 1, pngValid: true });
+    await checkDownload(page, '#downloadBulkSignoffs', 'SIGNOFF-TEST-附件三-住戶簽名名冊-2戶.html');
+    await checkDownload(page, '#downloadBulkPng', 'SIGNOFF-TEST-附件三-住戶簽名名冊-2戶-第1頁.png');
+    await clickSurvey(page, '#closeModal');
+    await clickSurvey(page, '#bulkSignoffs');
+    await clickSurvey(page, '#clearAllSignoffs');
+    assert.equal(await page.locator('#bulkSignoffUnits input:checked').count(), 0);
+    await clickSurvey(page, '#selectAllSignoffs');
+    await clickSurvey(page, '#makeBulkSignoffs');
+    await page.waitForFunction(() => document.querySelector('#signoffPreview')?.contentDocument?.querySelectorAll('.sheet').length >= 2);
+    const text = await page.frameLocator('#signoffPreview').locator('body').innerText();
+    assert.match(text, /A101/);
+    assert.match(text, /B202/);
+    await checkDownload(page, '#downloadBulkSignoffs', 'SIGNOFF-TEST-所選2戶-會勘紀錄表.html');
     await clickSurvey(page, '#closeModal');
 
     // Legacy case without p.visits ("尚未指定批次") must auto-initialize first visit and sign cleanly
