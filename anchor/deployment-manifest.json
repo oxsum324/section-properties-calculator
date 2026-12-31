@@ -1,7 +1,7 @@
 ﻿{
-    "generatedAt":  "2026-12-31T12:14:50",
+    "generatedAt":  "2026-12-31T13:40:05",
     "basePath":  "./",
-    "sourceFingerprint":  "a38128adcdf2798731793afda6b6ce839b61fb3e57f6f97fe9d0b0d61fe69b61",
+    "sourceFingerprint":  "cf523c186f02b43dd87892f5a879a1c29f13bc4cacaf776a8207f79921d5ebf7",
     "sourceRoots":  [
                         "螺栓檢討\\bolt-review-tool\\src",
                         "螺栓檢討\\bolt-review-tool\\public",
@@ -14,12 +14,12 @@
                         "螺栓檢討\\bolt-review-tool\\eslint.config.js"
                     ],
     "referencedAssets":  [
-                             "appMeta-CNZpl3rU.js",
+                             "appMeta-CwQTDViv.js",
                              "basePlateStressState-wYduPT6T.js",
                              "chunk-62oNxeRG.js",
-                             "defaults-gbfvgDnB.js",
+                             "defaults-hFFgjTDt.js",
                              "index-BHsGg1gh.css",
-                             "index-mIvNVYfl.js",
+                             "index-CA7XaAiq.js",
                              "loadCasePresetInput-CpGAIu5j.js",
                              "units-m4ngsLPL.js"
                          ]

@@ -522,7 +522,8 @@ export function mergeWorkspaceBackup(
   currentFiles: StoredDocumentFile[],
   backup: WorkspaceBackup,
 ) {
-  const usedProductIds = new Set(currentProducts.map((item) => item.id))
+  const existingProductIds = new Set(currentProducts.map((item) => item.id))
+  const usedProductIds = new Set(existingProductIds)
   const usedProjectIds = new Set(currentProjects.map((item) => item.id))
   const usedProjectNames = new Set(currentProjects.map((item) => item.name))
   const productIdMap = new Map<string, string>()
@@ -552,14 +553,21 @@ export function mergeWorkspaceBackup(
     fileIdMap.set(sourceId, nextUniqueId(sourceId, usedFileIds))
   })
 
+  // Resolve source IDs before the first render. A new import ID is not a local fallback.
+  const resolveProductId = (id: string) =>
+    productIdMap.get(id) ?? (existingProductIds.has(id) ? id : undefined)
+
   const importedProjects = backup.projects.map((item) => {
     const nextId = nextUniqueId(item.id || 'imported-project', usedProjectIds)
     projectIdMap.set(item.id || 'imported-project', nextId)
-    const selectedProductId =
-      productIdMap.get(item.selectedProductId) ??
-      (usedProductIds.has(item.selectedProductId)
-        ? item.selectedProductId
-        : fallbackProductId)
+    const selectedProductId = resolveProductId(item.selectedProductId) ?? fallbackProductId
+    const candidates = new Set<string>()
+    for (const id of item.candidateProductIds ?? []) {
+      const resolved = resolveProductId(id)
+      if (resolved) candidates.add(resolved)
+    }
+    const candidateProductIds = [...candidates]
+    if (!candidates.has(selectedProductId)) candidateProductIds.unshift(selectedProductId)
 
     const invalidatedAuditEntries = item.auditTrail?.length ?? 0
     return {
@@ -567,6 +575,7 @@ export function mergeWorkspaceBackup(
       id: nextId,
       name: nextUniqueProjectName(item.name || '匯入案例', usedProjectNames),
       selectedProductId,
+      candidateProductIds,
       updatedAt: new Date().toISOString(),
       auditTrail: [],
       documents: (item.documents ?? []).map((document) => ({

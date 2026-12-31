@@ -166,6 +166,52 @@ describe('workspace backup helpers', () => {
     expect(merged.invalidatedAuditEntries).toBe(1)
   })
 
+  it('remaps candidate products before the first preview and keeps their order on re-export', async () => {
+    const [selected, second, local] = defaultProducts
+    const candidates = [second.id, selected.id, second.id, local.id, 'missing']
+    const source = await buildWorkspaceBackup(
+      [selected, second],
+      [{ ...defaultProject, selectedProductId: selected.id, candidateProductIds: candidates }],
+      [],
+    )
+    const parsed = parseWorkspaceBackup(JSON.stringify(source))
+    await expect(verifyWorkspaceBackupReplay(parsed)).resolves.toMatchObject({ verifiedProjects: 1 })
+    const merged = mergeWorkspaceBackup(defaultProducts, [defaultProject], [], parsed)
+    const [newSelected, newSecond] = merged.products.slice(defaultProducts.length)
+    const imported = merged.projects[1]
+    expect(imported.selectedProductId).toBe(newSelected.id)
+    expect(imported.candidateProductIds).toEqual([newSecond.id, newSelected.id, local.id])
+    expect(merged.projects[0].candidateProductIds).toEqual(defaultProject.candidateProductIds)
+    expect(parsed.projects[0].candidateProductIds).toEqual(candidates)
+
+    const exported = await buildWorkspaceBackup(merged.products, [imported], [])
+    const roundTrip = parseWorkspaceBackup(JSON.stringify(exported))
+    expect(roundTrip.projects[0].candidateProductIds).toEqual(imported.candidateProductIds)
+    await expect(verifyWorkspaceBackupReplay(roundTrip)).resolves.toMatchObject({ verifiedProjects: 1 })
+    roundTrip.projects[0].candidateProductIds = [selected.id]
+    await expect(verifyWorkspaceBackupReplay(roundTrip)).rejects.toThrow(/重新計算後指紋不符/)
+  })
+
+  it('adds a missing selection once and never interprets an unknown ID as a newly allocated ID', async () => {
+    const [selected, second] = defaultProducts
+    const source = await buildWorkspaceBackup(
+      [selected, second],
+      [{
+        ...defaultProject,
+        selectedProductId: selected.id,
+        candidateProductIds: [second.id, selected.id + '-import-1', second.id],
+      }],
+      [],
+    )
+    const backup = parseWorkspaceBackup(JSON.stringify(source))
+    await expect(verifyWorkspaceBackupReplay(backup)).resolves.toMatchObject({ verifiedProjects: 1 })
+    const occupied = [...defaultProducts, { ...second, id: second.id + '-import-1' }]
+    const merged = mergeWorkspaceBackup(occupied, [], [], backup)
+    const [newSelected, newSecond] = merged.products.slice(occupied.length)
+    expect(merged.projects[0].candidateProductIds).toEqual([newSelected.id, newSecond.id])
+    expect(mergeWorkspaceBackup([], [], [], backup).projects[0].candidateProductIds).toEqual([selected.id, second.id])
+  })
+
   it('rejects backup with wrong schema marker', () => {
     const payload = JSON.stringify({
       schema: 'other-tool-backup',
@@ -293,6 +339,15 @@ describe('workspace backup helpers', () => {
       verifiedProjects: 0,
       legacyProjects: 1,
     })
+    const legacyWithoutCandidates = parseWorkspaceBackup(JSON.stringify({
+      schema: 'bolt-review-tool-backup',
+      version: 1,
+      products: defaultProducts,
+      projects: [{ ...legacyProject, candidateProductIds: undefined }],
+    }))
+    const imported = mergeWorkspaceBackup(defaultProducts, [], [], legacyWithoutCandidates).projects[0]
+    expect(imported.candidateProductIds).toEqual([imported.selectedProductId])
+    expect(imported.calcEngineVersion).toBe(LEGACY_UNVERIFIED_CALC_VERSION)
   })
 
   it('rejects backup missing required fields per project', () => {
