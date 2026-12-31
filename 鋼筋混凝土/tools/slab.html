@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="../shared/tool-page.css">
 <link rel="stylesheet" href="../shared/direct-print-boundary.css">
 <style>
+  #spanError { grid-column: 1/-1; color: var(--danger); }
+  #spanError:empty { display: none; }
   .moment-table { width:100%; border-collapse:collapse; font-size: var(--fs-sm); margin-top:8px; }
   .moment-table th, .moment-table td { border:1px solid var(--border-strong); padding:6px 8px; text-align:center; }
   .moment-table th { background:var(--hy-navy); color:var(--bg-surface); font-weight:600; font-size: var(--fs-sm); }
@@ -145,8 +147,9 @@
           </div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label>短向跨距 Lx (cm)</label><input type="number" id="Lx" value="350"></div>
-          <div class="form-group"><label>長向跨距 Ly (cm)</label><input type="number" id="Ly" value="500"></div>
+          <div class="form-group"><label for="Lx">短向跨距 Lx (cm)</label><input type="number" id="Lx" aria-describedby="spanError" value="350"></div>
+          <div class="form-group"><label for="Ly">長向跨距 Ly (cm)</label><input type="number" id="Ly" aria-describedby="spanError" value="500"></div>
+          <span id="spanError" role="status"></span>
         </div>
         <div class="form-row">
           <div class="form-group"><label>板厚 h (cm)</label><input type="number" id="h" value="15"></div>
@@ -784,6 +787,7 @@
 
   function collectSlabProjectData() {
     if (typeof calcSlab === 'function') calcSlab();
+    if (!window.slabLast) return null;
     const fields = slabProjectStorage.collectFields();
     if ($('slabType').value !== 'two' || !$('slabEdgeType').value) delete fields.slabEdgeType;
     if (fields.slabEdgeType?.value !== 'discontinuous' || !$('slabEdgeAlpha').value) delete fields.slabEdgeAlpha;
@@ -818,6 +822,7 @@
   function downloadSlabProjectFile() {
     try {
       const payload = collectSlabProjectData();
+      if (!payload) return null;
       const filename = slabProjectStorage.downloadJson(payload);
       showSlabProjectStatus(`已下載板專案檔：${filename}`);
       return payload;
@@ -850,9 +855,7 @@
     PUNCH_TRANSFER_FIELDS.forEach(id => { $(id).value = ''; });
     $('punchTransferInputs').open = false;
   }
-  function applySlabProjectData(raw, options = {}) {
-    const payload = normalizeSlabProjectPayload(raw);
-    const previous = options.skipReplayCheck ? null : collectSlabProjectData();
+  function restoreSlabFields(payload) {
     setSlabMode(payload.mode, { recalculate: false });
     if (payload.loadMode) setLoadMode(payload.loadMode);
     let applied = 0;
@@ -870,16 +873,27 @@
     syncDetailHelp();
     syncAdvancedCaseTools();
     if (typeof calcSlab === 'function') calcSlab();
+    return applied;
+  }
+  function applySlabProjectData(raw, options = {}) {
+    const payload = normalizeSlabProjectPayload(raw);
+    const previous = options.skipReplayCheck ? null : collectSlabProjectData();
+    // 未完成的表單沒有計算指紋，僅保留在記憶體供還原，不能作為匯出來源。
+    const pending = !previous && !options.skipReplayCheck
+      ? { mode: currentMode, loadMode, fields: slabProjectStorage.collectFields() } : null;
+    const applied = restoreSlabFields(payload);
     let replay = null;
     if (!options.skipReplayCheck) {
       try {
+        if (!window.slabLast) throw new Error($('spanError').textContent);
         // 舊版逐欄重現輸入並揭露重算結果差異。
         replay = window.RCProjectReplay.reconcileProjectCalculationReplay(payload, collectSlabProjectData(), {
           legacyVersions: LEGACY_REPLAY_VERSIONS,
           sourceKey: 'fields'
         });
       } catch (error) {
-        applySlabProjectData(previous, { silent: true, skipReplayCheck: true });
+        if (pending) restoreSlabFields(pending);
+        else applySlabProjectData(previous, { silent: true, skipReplayCheck: true });
         throw error;
       }
     }
@@ -909,6 +923,7 @@
   function saveSlabProjectDraft() {
     try {
       const payload = collectSlabProjectData();
+      if (!payload) return null;
       slabProjectStorage.writeDraft(payload);
       const name = slabProjectStorage.projectDisplayName(payload);
       showSlabProjectStatus(`已暫存到此瀏覽器：${name}`);
@@ -1041,7 +1056,8 @@
   }
   function collectSlabCasePayload() {
     calcSlab();
-    const snap = window.slabLast || {};
+    const snap = window.slabLast;
+    if (!snap) return null;
     return {
       schema: 'slab-case-v1',
       exportedAt: new Date().toISOString(),
@@ -1087,6 +1103,7 @@
   }
   function exportCurrentSlabCase() {
     const payload = collectSlabCasePayload();
+    if (!payload) return null;
     $('caseJson').value = JSON.stringify(payload, null, 2);
     $('testCaseHint').textContent = '已將目前設定匯出為 JSON，可直接保存或分享。';
   }
@@ -1099,6 +1116,11 @@
     try {
       const data = JSON.parse(raw);
       if (data.schema !== 'slab-case-v1' || !data.values) throw new Error('schema mismatch');
+      if (['Lx', 'Ly'].some(id => Object.hasOwn(data.values, id) &&
+        !validSlabSpan(Number(data.values[id])))) {
+        $('testCaseHint').textContent = '匯入失敗：案例的跨距必須大於 0。';
+        return;
+      }
       clearSlabEdgeInputs();
       clearPunchSectionInputs();
       Object.entries(data.values).forEach(([id, value]) => {
@@ -1189,6 +1211,7 @@
   }
   function buildSlabBaselineReport() {
     const payload = collectSlabCasePayload();
+    if (!payload) return null;
     const s = payload.snapshot || {};
     const lines = [];
     lines.push('RC Slab Baseline Report');
@@ -1658,10 +1681,52 @@
   }
 
   // ─── 主計算 ────────────────────────────────────
+  function validSlabSpan(value) {
+    return Number.isFinite(value) && value > 0;
+  }
+  function validateSlabSpans() {
+    const invalid = ['Lx', 'Ly'].filter(id => {
+      const input = $(id);
+      const valid = validSlabSpan(input.valueAsNumber);
+      input.setAttribute('aria-invalid', String(!valid));
+      return !valid;
+    });
+    for (const id of ['btnReport', 'btnPrintReport', 'btnSaveSlabProject', 'btnSaveSlabDraft', 'btnExportCase', 'btnExportBaseline']) {
+      $(id).disabled = invalid.length > 0;
+    }
+    SPACING_IDS.forEach(id => { $(id).hidden = invalid.length > 0 && currentMode === 'design'; });
+    if (!invalid.length) {
+      $('spanError').textContent = '';
+      return true;
+    }
+
+    window.slabLast = null;
+    window.__slab_hmin = window.__slab_m = window.__slab_alphaX = window.__slab_alphaY = null;
+    document.querySelectorAll('.result-item').forEach(el => {
+      el.classList.remove('ok', 'warn', 'fail');
+      el.querySelector('.value').textContent = '—';
+    });
+    document.querySelectorAll('#momentTable tbody, #flexTable tbody').forEach(el => el.replaceChildren());
+    for (const id of ['bannerKey', 'sectionSVG', 'supportModelSketch', 'supportModelText', 'analysisDesc',
+      'methodBannerDist', 'shearDesc', 'punchSectionResult', 'punchTransferResult', 'slabEdgeNote',
+      'wuSourceSummary', 'dlllSummary']) $(id).replaceChildren();
+    $('shearTitle').textContent = '5. 剪力與衝剪';
+    $('ratioTag').className = 'ratio-tag';
+    $('ratioTag').textContent = $('analysisName').textContent = $('methodBannerName').textContent = '—';
+    $('ratioInfo').textContent = 'Ly/Lx = —';
+    $('bannerStatus').className = 'banner-status warn';
+    const message = '請輸入大於 0 的跨距 ' + invalid.join('、') + '（cm）。';
+    $('spanError').textContent = message;
+    $('bannerStatus').textContent = '尚未計算。' + message;
+    updateSlabAttachmentReadiness(null);
+    return false;
+  }
+
   function calcSlab() {
     markAllResultsPending();
     $('punchSectionResult').hidden = true;
     $('punchTransferResult').hidden = true;
+    if (!validateSlabSpans()) return;
     updateSelfWt();
 
     // — A. 幾何
@@ -2471,6 +2536,7 @@
 
   function buildSlabReport(options = {}) {
     const projectSnapshot = collectSlabProjectData();
+    if (!projectSnapshot) return null;
     const r = window.slabLast;
     const proj = {
       name: window.RCUI.normalizeProjectFieldValue($('projName').value),
@@ -2855,9 +2921,17 @@
   LoadCombo.bind(lcSlabCfg);
 
   // ─── 事件綁定 ──────────────────────────────────
+  function handleSlabInput(event) {
+    const field = event.target;
+    if ((field.id === 'Lx' || field.id === 'Ly') && !validSlabSpan(field.valueAsNumber)) {
+      runSlabWorkflowCalculation();
+      return;
+    }
+    scheduleCalc();
+  }
   document.querySelectorAll('input, select').forEach(el => {
-    el.addEventListener('input', scheduleCalc);
-    el.addEventListener('change', scheduleCalc);
+    el.addEventListener('input', handleSlabInput);
+    el.addEventListener('change', handleSlabInput);
   });
   $('btnReport').addEventListener('click', buildSlabReport);
   $('btnPrintReport').addEventListener('click', () => buildSlabReport({ autoPrint:true }));

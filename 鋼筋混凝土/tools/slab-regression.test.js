@@ -389,6 +389,63 @@ async function exerciseSlabLegacyResultFlip(page) {
   assert(currentGuard.projectName === '匯入前' && currentGuard.Lx === '111', 'slab keeps current inputs after V3.5 mismatch rejection', JSON.stringify(currentGuard));
 }
 
+async function exerciseInvalidSpans(page) {
+  const saved = await page.evaluate(() => window.saveSlabProjectDraft());
+  const draft = await page.evaluate(() => localStorage.getItem('rc.slab.project.draft'));
+  assert(saved.calculationFingerprint && draft, 'valid initial slab draft', saved.calculationFingerprint);
+  const ids = ['btnReport', 'btnPrintReport', 'btnSaveSlabProject', 'btnSaveSlabDraft', 'btnExportCase', 'btnExportBaseline'];
+  for (const fields of [{Lx:''}, {Ly:''}, {Lx:'', Ly:''}, {Lx:'0'}, {Ly:'-10'}]) {
+    for (const [id, value] of Object.entries(fields)) await page.fill('#' + id, value);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+    const invalid = await page.evaluate(({fields, ids}) => {
+      const el = id => document.getElementById(id);
+      return {
+        message: el('bannerStatus').textContent,
+        prompt: Object.keys(fields).every(id => el(id).getAttribute('aria-invalid') === 'true' && el('bannerStatus').textContent.includes(id)),
+        blocked: ids.every(id => el(id).disabled),
+        stale: !!(window.slabLast || window.__slab_hmin || window.__slab_m || window.__slab_alphaX || window.__slab_alphaY ||
+          document.querySelector('#momentTable tbody tr, #flexTable tbody tr, #sectionSVG svg, #supportModelSketch svg') ||
+          el('bannerKey').textContent || [...document.querySelectorAll('.result-item .value')].some(v => v.textContent !== '—')),
+      };
+    }, {fields, ids});
+    assert(invalid.prompt && invalid.blocked && !invalid.stale, 'clear prior slab results for ' + JSON.stringify(fields), JSON.stringify(invalid));
+    const blocked = await page.evaluate(() => {
+      const previous = ['caseJson', 'baselineReport'].map(id => document.getElementById(id).value);
+      window.exportCurrentSlabCase();
+      window.buildSlabBaselineReport();
+      return window.collectSlabProjectData() === null && window.collectSlabCasePayload() === null &&
+        window.buildSlabReport() === null && window.buildSlabReport({autoPrint:true}) === null &&
+        window.downloadSlabProjectFile() === null && window.saveSlabProjectDraft() === null &&
+        ['caseJson', 'baselineReport'].every((id, i) => document.getElementById(id).value === previous[i]) &&
+        localStorage.getItem('rc.slab.project.draft');
+    });
+    assert(blocked === draft, 'invalid spans do not create output or overwrite a saved draft', invalid.message);
+    if (Object.keys(fields).length === 2) {
+      const retained = await page.evaluate(payload => {
+        payload.fields.Lx.value = '0';
+        const invalidProject = window.RCReportFingerprint.withProjectCalculationFingerprint(payload);
+        try {
+          window.applySlabProjectData(invalidProject);
+          return false;
+        } catch (err) {
+          return err.message.includes('跨距') && !window.slabLast &&
+            ['Lx', 'Ly'].every(id => document.getElementById(id).value === '');
+        }
+      }, saved);
+      assert(retained, 'reject invalid replay and restore incomplete slab inputs', 'both spans still blank');
+      await page.evaluate(() => window.loadSlabProjectDraft());
+    } else {
+      for (const id of Object.keys(fields)) await page.fill('#' + id, saved.fields[id].value);
+    }
+    const restored = await page.evaluate(ids => {
+      const project = window.collectSlabProjectData();
+      return ids.every(id => !document.getElementById(id).disabled) && document.querySelector('#momentTable tbody tr') &&
+        document.querySelector('#sectionSVG svg') && project.calculationFingerprint;
+    }, ids);
+    assert(restored === saved.calculationFingerprint, 'recover original slab fingerprint', String(restored));
+  }
+}
+
 async function exerciseSlabReportOutputActions(page) {
   await page.evaluate(installReportPopupFixture);
   const state = await page.evaluate(async () => {
@@ -667,6 +724,7 @@ async function main() {
     await wait(250);
     assert(pageErrors.length === 0, 'slab page boot', 'no page errors during initial load');
     assert(failedResponses.length === 0, 'slab page resources', 'no missing static resources during initial load');
+    await exerciseInvalidSpans(page);
     await exerciseSlabReportOutputActions(page);
     await exerciseSlabProjectStorage(page);
     await exerciseSlabLegacyResultFlip(page);
