@@ -97,55 +97,12 @@ function Get-FileMtimeIso {
   return $file.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
 }
 
-function Get-NewerSourceFiles {
-  param(
-    [string[]]$Roots,
-    [datetime]$AuditTime,
-    [string[]]$Extensions,
-    [string[]]$ExcludePatterns,
-    [string[]]$ExtraFiles = @()
-  )
-
-  $items = @()
-  foreach ($rootPath in $Roots) {
-    if (-not (Test-Path -LiteralPath $rootPath)) { continue }
-    $items += Get-ChildItem -LiteralPath $rootPath -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
-      $full = $_.FullName
-      $excluded = $false
-      foreach ($pattern in $ExcludePatterns) {
-        if ($full -match $pattern) {
-          $excluded = $true
-          break
-        }
-      }
-      -not $excluded -and
-        $Extensions -contains $_.Extension.ToLowerInvariant() -and
-        $_.LastWriteTime -gt $AuditTime.AddSeconds(2)
-    }
-  }
-
-  foreach ($filePath in $ExtraFiles) {
-    if (-not (Test-Path -LiteralPath $filePath)) { continue }
-    $file = Get-Item -LiteralPath $filePath
-    if ($file.LastWriteTime -gt $AuditTime.AddSeconds(2)) {
-      $items += $file
-    }
-  }
-
-  return @($items | Sort-Object LastWriteTime -Descending)
-}
+$auditAllScript = Join-Path $root 'audit-all.ps1'
+. $auditAllScript -Quiet:$Quiet
 
 function Test-ComponentStatusFresh {
-  param(
-    [string]$Key,
-    [string]$Label,
-    [string]$StatusPath,
-    [string[]]$SourceRoots,
-    [string[]]$SourceExtensions,
-    [string[]]$ExcludePatterns,
-    [string[]]$ExtraFiles = @()
-  )
-
+  param([string]$Key, [string]$Label, [string]$Workdir)
+  $StatusPath = Join-Path $Workdir 'output\audit\audit-status.json'
   if (-not (Test-Path -LiteralPath $StatusPath)) {
     return [pscustomobject]@{
       key = $Key
@@ -170,31 +127,36 @@ function Test-ComponentStatusFresh {
   }
 
   $statusFile = Get-Item -LiteralPath $StatusPath
-  $status = Read-Json -Path $StatusPath
-  $failureCount = if ($null -ne $status.failureCount) { [int]$status.failureCount } else { 1 }
-  $statusPass = [bool]$status.pass -and $failureCount -eq 0
-  $summaryPath = [string]$status.lastSummary
-  $historySummaryPath = [string]$status.lastHistorySummary
-
-  $summaryPaths = @($summaryPath, $historySummaryPath)
-  $missingSummaries = @($summaryPaths | Where-Object { -not $_ -or -not (Test-Path -LiteralPath $_) })
-  $newer = Get-NewerSourceFiles `
-    -Roots $SourceRoots `
-    -AuditTime $statusFile.LastWriteTime `
-    -Extensions $SourceExtensions `
-    -ExcludePatterns $ExcludePatterns `
-    -ExtraFiles $ExtraFiles
-
   $reasonParts = New-Object System.Collections.Generic.List[string]
-  if (-not $statusPass) { $reasonParts.Add('status did not pass') }
-  if ($missingSummaries.Count -gt 0) { $reasonParts.Add('missing referenced summary') }
-  if ($newer.Count -gt 0) { $reasonParts.Add('source newer than status') }
+  $status = $null
+  try {
+    $status = Read-Json -Path $StatusPath
+    Assert-ComponentEvidence $status $Workdir
+  } catch { $reasonParts.Add($_.Exception.Message) }
+  $statusPass = $reasonParts.Count -eq 0
+  $failureCount = if ($null -ne $status.failureCount) { $status.failureCount } else { 1 }
+  $summaryPath = ''
+  $historySummaryPath = ''
+  $newer = @()
+  $sourceHash = ''
+  if ($statusPass) {
+    $summaryPath = [string]$status.lastSummary
+    $historySummaryPath = [string]$status.lastHistorySummary
+    $sourceHash = Get-TextHash (Get-ComponentSourceHashes @{ key = $Key; workdir = $Workdir })
+    $historyTime = (Get-Item -LiteralPath $historySummaryPath).LastWriteTime
+    $auditTime = if ($historyTime -lt $statusFile.LastWriteTime) { $historyTime } else { $statusFile.LastWriteTime }
+    $newer = @(Get-ComponentSources $Key $Workdir | Where-Object {
+      $_.LastWriteTime -gt $auditTime
+    } | Sort-Object LastWriteTime -Descending)
+    if ($newer.Count) { $reasonParts.Add('source newer than status') }
+  }
 
   return [pscustomobject]@{
     key = $Key
     label = $Label
     pass = $statusPass
-    fresh = ($statusPass -and $missingSummaries.Count -eq 0 -and $newer.Count -eq 0)
+    sourceHash = $sourceHash
+    fresh = ($reasonParts.Count -eq 0)
     statusPath = $StatusPath
     statusHash = Get-FileHashSha256 -Path $StatusPath
     statusMtime = Get-FileMtimeIso -Path $StatusPath
@@ -257,79 +219,71 @@ $coreDir = Resolve-RequiredDirectory -Key 'core' -Predicate {
 }
 
 function Get-PlatformComponentResults {
-  $steelResult = Test-ComponentStatusFresh `
-    -Key 'steel' `
-    -Label 'Steel formal audit' `
-    -StatusPath (Join-Path $steelDir 'output\audit\audit-status.json') `
-    -SourceRoots @($steelDir) `
-    -SourceExtensions @('.html', '.js', '.json', '.ps1', '.bat', '.md', '.css') `
-    -ExcludePatterns @('\\output\\audit\\', '\\node_modules\\')
-
-  $rcResult = Test-ComponentStatusFresh `
-    -Key 'rc' `
-    -Label 'RC audit' `
-    -StatusPath (Join-Path $rcDir 'output\audit\audit-status.json') `
-    -SourceRoots @($rcDir) `
-    -SourceExtensions @('.html', '.js', '.json', '.ps1', '.bat', '.md') `
-    -ExcludePatterns @('\\output\\audit\\', '\\tools\\\.[^\\]+-testdeps\\', '\\node_modules\\')
-
-  $coreResult = Test-ComponentStatusFresh `
-    -Key 'core' `
-    -Label 'Structural core audit' `
-    -StatusPath (Join-Path $coreDir 'output\audit\audit-status.json') `
-    -SourceRoots @((Join-Path $coreDir 'core'), (Join-Path $coreDir 'tests')) `
-    -SourceExtensions @('.html', '.js', '.json', '.ps1', '.bat', '.md', '.css') `
-    -ExcludePatterns @('\\output\\audit\\', '\\node_modules\\') `
-    -ExtraFiles @((Join-Path $coreDir 'audit-core.ps1'))
-
-  return @($steelResult, $rcResult, $coreResult)
+  Test-ComponentStatusFresh 'steel' 'Steel formal audit' $steelDir
+  Test-ComponentStatusFresh 'rc' 'RC audit' $rcDir
+  Test-ComponentStatusFresh 'core' 'Structural core audit' $coreDir
 }
 
-$componentResults = Get-PlatformComponentResults
-$allFresh = @($componentResults | Where-Object { -not $_.fresh }).Count -eq 0
+function Assert-PlatformResults {
+  param($Components, $Previous, [switch]$Reuse)
+  $summary = Read-Json (Join-Path $root 'output\audit\platform-summary.json')
+  if (!$summary.pass -or $summary.failureCount -ne 0) { throw 'platform audit failed' }
+  foreach ($item in $Components) {
+    $key = $item.key
+    if (!$item.fresh) { throw "$($key): $($item.reason)" }
+    $prior = $Previous | Where-Object key -eq $key
+    $row = @($summary.records | Where-Object key -eq $key)
+    if ($row.Count -ne 1 -or !$row[0].pass -or $row[0].runId -ne $item.runId) { throw "$($key): platform record mismatch" }
+    if ($Reuse) {
+      if ($prior.sourceHash -ne $item.sourceHash -or $prior.statusHash -ne $item.statusHash -or $prior.summaryHash -ne $item.summaryHash) {
+        throw "$($key): component changed during refresh"
+      }
+    } elseif ($prior.runId -eq $item.runId) { throw "$($key): component did not produce a new run" }
+  }
+}
+
 $refreshScript = Join-Path $root 'refresh-platform-status.ps1'
-$auditAllScript = Join-Path $root 'audit-all.ps1'
-
-if ($allFresh -and -not $Force) {
-  Write-Status 'Reusing fresh component audit statuses.' 'Green'
-  & $refreshScript -Quiet
-  $componentResults = Get-PlatformComponentResults
-  $decision = [ordered]@{
-    generatedAt = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-    root = $root
-    mode = 'reuse-status'
-    reused = $true
-    force = [bool]$Force
-    decisionPath = $decisionPath
-    sourceTrace = Get-DecisionSourceTrace -Components $componentResults
-    components = @($componentResults)
-  }
-  Write-Decision -Decision $decision
-  Write-Output "platform audit preflight mode=reuse-status reused=True force=$([bool]$Force)"
-  foreach ($component in $componentResults) {
-    $statusHashShort = if ($component.statusHash) { $component.statusHash.Substring(0, [Math]::Min(12, $component.statusHash.Length)) } else { '-' }
-    Write-Output "component $($component.key): fresh=$($component.fresh), runId=$($component.runId), generatedAt=$($component.generatedAt), statusHash=$statusHashShort"
-  }
-  Write-Output "decision=$decisionLogPath"
-  exit 0
-}
-
-$reasons = @($componentResults | Where-Object { -not $_.fresh } | ForEach-Object {
-  "$($_.key): $($_.reason)"
-})
-if ($Force) {
-  $reasons = @('force requested') + $reasons
-}
-
-Write-Status 'Running full platform audit.' 'Yellow'
+$componentResults = @()
+$reasons = @()
+$reuse = $false
 try {
-  & $auditAllScript -Quiet
   $componentResults = Get-PlatformComponentResults
+  $previousResults = $componentResults
+  $reasons = @($componentResults | Where-Object { -not $_.fresh } | ForEach-Object {
+    "$($_.key): $($_.reason)"
+  })
+  if ($Force) { $reasons = @('force requested') + $reasons }
+
+  # Older component receipts remain usable. Where we have a source snapshot for
+  # this exact run, also reject changed content with preserved file timestamps.
+  if (!$reasons.Count -and (Test-Path -LiteralPath $decisionPath)) {
+    $last = Read-Json $decisionPath
+    if ($last.error) { $reasons += 'previous platform attempt failed' }
+    foreach ($item in $componentResults) {
+      $prior = $last.components | Where-Object { $_.key -eq $item.key -and $_.runId -eq $item.runId }
+      if ($prior.sourceHash -and $prior.sourceHash -ne $item.sourceHash) {
+        $reasons += "$($item.key): source hash changed"
+      }
+    }
+  }
+
+  $reuse = !$reasons.Count
+  if ($reuse) {
+    Write-Status 'Reusing fresh component audit statuses.' 'Green'
+    & $refreshScript -Quiet
+    if (!$?) { throw 'platform refresh failed' }
+  } else {
+    Write-Status 'Running full platform audit.' 'Yellow'
+    & $auditAllScript -Quiet
+    if (!$?) { throw 'platform audit did not complete' }
+  }
+  $componentResults = Get-PlatformComponentResults
+  Assert-PlatformResults $componentResults $previousResults -Reuse:$reuse
   $decision = [ordered]@{
     generatedAt = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
     root = $root
-    mode = 'run-audit-all'
-    reused = $false
+    mode = if ($reuse) { 'reuse-status' } else { 'run-audit-all' }
+    reused = $reuse
     force = [bool]$Force
     decisionPath = $decisionPath
     reasons = @($reasons)
@@ -337,26 +291,37 @@ try {
     components = @($componentResults)
   }
   Write-Decision -Decision $decision
-  Write-Output "platform audit preflight mode=run-audit-all reused=False force=$([bool]$Force)"
+  if ($reuse) {
+    Write-Output "platform audit preflight mode=reuse-status reused=True force=$([bool]$Force)"
+    foreach ($component in $componentResults) {
+      $statusHashShort = $component.statusHash.Substring(0, 12)
+      Write-Output "component $($component.key): fresh=$($component.fresh), runId=$($component.runId), generatedAt=$($component.generatedAt), statusHash=$statusHashShort"
+    }
+  } else {
+    Write-Output "platform audit preflight mode=run-audit-all reused=False force=$([bool]$Force)"
+  }
   foreach ($reason in $reasons) {
     Write-Output "reason=$reason"
   }
   Write-Output "decision=$decisionLogPath"
   exit 0
 } catch {
+  $failure = $_.Exception.Message
+  try { $componentResults = Get-PlatformComponentResults }
+  catch { $failure += " (status read failed: $($_.Exception.Message))" }
   $decision = [ordered]@{
     generatedAt = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
     root = $root
-    mode = 'run-audit-all'
+    mode = if ($reuse) { 'reuse-status' } else { 'run-audit-all' }
     reused = $false
     force = [bool]$Force
     decisionPath = $decisionPath
     reasons = @($reasons)
-    error = $_.Exception.Message
+    error = $failure
     sourceTrace = Get-DecisionSourceTrace -Components $componentResults
     components = @($componentResults)
   }
   Write-Decision -Decision $decision
-  Write-Error $_.Exception.Message
+  Write-Error $failure
   exit 1
 }

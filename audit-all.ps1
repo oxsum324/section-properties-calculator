@@ -5,6 +5,88 @@
   [int]$MaxRuns = 0
 )
 
+# Shared with the cache check. History belongs to one component, not to the platform run.
+function Assert-ComponentEvidence {
+  param($Status, [string]$Workdir, [string[]]$PreviousIds = @())
+
+  $id = [string]$Status.runId
+  if ($id -notmatch '^[0-9]{8}-[0-9]{6}$') { throw 'missing or invalid runId' }
+  if ($PreviousIds -contains $id) { throw "runId already existed before this attempt: $id" }
+  if ($Status.pass -isnot [bool] -or !$Status.pass -or $Status.failureCount -ne 0 -or
+      ($Status.failureCount -isnot [int] -and $Status.failureCount -isnot [long])) { throw 'invalid pass or failureCount' }
+
+  $current = Join-Path $Workdir 'output\audit'
+  $history = Join-Path $current "history\$id"
+  if ($Status.root -ne $Workdir -or $Status.lastSummary -ne (Join-Path $current 'audit-summary.md') -or
+      $Status.lastHistorySummary -ne (Join-Path $history 'audit-summary.md')) { throw 'unexpected component root or summary path' }
+  foreach ($file in @('audit-summary.md', 'audit-summary.json')) {
+    $latest = Join-Path $current $file
+    $archived = Join-Path $history $file
+    if (!(Test-Path -LiteralPath $latest -PathType Leaf) -or !(Test-Path -LiteralPath $archived -PathType Leaf)) {
+      throw "missing $file for $id"
+    }
+    if ((Get-FileHash -LiteralPath $latest).Hash -ne (Get-FileHash -LiteralPath $archived).Hash) {
+      throw "history mismatch for $file"
+    }
+  }
+  $lines = Get-Content -LiteralPath $Status.lastSummary -Encoding UTF8
+  $report = Get-Content -LiteralPath (Join-Path $current 'audit-summary.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  if ($lines -notcontains "- runId: $id" -or $lines -notcontains "- root: $Workdir" -or
+      $report.runId -ne $id -or $report.root -ne $Workdir) { throw 'summary runId or root mismatch' }
+  if ($report.failures -isnot [array] -or $report.failures.Count -ne 0 -or
+      $report.records -isnot [array] -or !$report.records.Count) { throw 'failed or incomplete summary' }
+  foreach ($item in $report.records) {
+    if (!$item.label -or ($null -ne $item.exitCode -and $item.exitCode -ne 0) -or
+        ($item.status -and $item.status -ne 'pass')) { throw 'invalid or failed summary record' }
+  }
+}
+
+function Get-ComponentSources {
+  param([string]$Key, [string]$Workdir)
+  $roots = @($Workdir)
+  $extensions = @('.html', '.js', '.json', '.ps1', '.bat', '.md')
+  $excluded = '\\output\\audit\\|\\node_modules\\'
+  if ($Key -eq 'rc') { $excluded += '|\\tools\\\.[^\\]+-testdeps\\' }
+  else { $extensions += '.css' }
+  if ($Key -eq 'core') {
+    $roots = @((Join-Path $Workdir 'core'), (Join-Path $Workdir 'tests'))
+    Get-Item -LiteralPath (Join-Path $Workdir 'audit-core.ps1')
+  }
+  foreach ($dir in $roots) {
+    if (Test-Path -LiteralPath $dir) {
+      Get-ChildItem -LiteralPath $dir -Recurse -File | Where-Object {
+        $_.FullName -notmatch $excluded -and $extensions -contains $_.Extension
+      }
+    }
+  }
+}
+
+function Get-ComponentSnapshot {
+  param($Job)
+  # A retry must not consume even a successful receipt left by its failed predecessor.
+  $ids = @()
+  $history = Join-Path $Job.workdir 'output\audit\history'
+  if (Test-Path -LiteralPath $history) {
+    $ids = @(Get-ChildItem -LiteralPath $history -Force -Directory -Name)
+  }
+  if (Test-Path -LiteralPath $Job.statusPath) {
+    $raw = Get-Content -LiteralPath $Job.statusPath -Raw -Encoding UTF8
+    try { $ids += [string]($raw | ConvertFrom-Json).runId }
+    catch { throw "unreadable previous status for $($Job.key)" }
+  }
+  $sources = Get-ComponentSourceHashes $Job
+  return @{ ids = $ids; sources = $sources }
+}
+
+function Get-ComponentSourceHashes {
+  param($Job)
+  return (Get-ComponentSources $Job.key $Job.workdir | Sort-Object FullName | ForEach-Object {
+    "$($_.FullName)=$((Get-FileHash -LiteralPath $_.FullName).Hash)"
+  }) -join "`n"
+}
+
+if ($MyInvocation.InvocationName -eq '.') { return }
+
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -120,7 +202,8 @@ function Invoke-Audit {
     '$env:FORCE_COLOR = "0"',
     '$env:CI = "1"',
     "Set-Location -LiteralPath '$escapedWorkdir'",
-    $Command
+    $Command,
+    'if (!$?) { if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1 }'
   )
   [System.IO.File]::WriteAllText($scriptPath, ($scriptLines -join [Environment]::NewLine) + [Environment]::NewLine, [System.Text.Encoding]::Unicode)
 
@@ -283,6 +366,7 @@ function Run-PlatformAuditPass {
       Start-Sleep -Seconds 8
     }
     $jobTimeoutSeconds = if ($job.ContainsKey('timeoutSeconds')) { [int]$job.timeoutSeconds } else { 300 }
+    $before = Get-ComponentSnapshot $job
     $record = Invoke-Audit -Label $job.label -Workdir $job.workdir -Command $job.command -RunDir $runDir -TimeoutSeconds $jobTimeoutSeconds
     $auditRetryCount = 0
     while ($record.exitCode -ne 0 -and $auditRetryCount -lt 2 -and (Test-AuditTransientRuntimeFailure -LogPath ([string]$record.log))) {
@@ -290,23 +374,38 @@ function Run-PlatformAuditPass {
       Clear-AuditRuntimeProcesses -CheckKey $job.key -Reason "transient failure in $($job.key)"
       Write-Status "Retrying $($job.key) audit after transient runtime failure ($auditRetryCount/2)..." "DarkGray"
       Start-Sleep -Seconds 60
+      $before = Get-ComponentSnapshot $job
       $record = Invoke-Audit -Label $job.label -Workdir $job.workdir -Command $job.command -RunDir $runDir -TimeoutSeconds $jobTimeoutSeconds
     }
+    $reason = 'missing or failed status'
     $status = $null
     if (Test-Path $job.statusPath) {
-      $status = Get-Content -Encoding UTF8 -Path $job.statusPath -Raw | ConvertFrom-Json
+      try { $status = Get-Content -Encoding UTF8 -LiteralPath $job.statusPath -Raw | ConvertFrom-Json }
+      catch { $reason = 'unreadable status' }
     }
     $pass = [bool]($record.exitCode -eq 0 -and $status -and $status.pass)
+    if ($record.exitCode -ne 0) { $reason = 'child process failed' }
+    if ($pass) {
+      try {
+        Assert-ComponentEvidence $status $job.workdir $before.ids
+        if ($before.sources -cne (Get-ComponentSourceHashes $job)) { throw 'source changed during audit' }
+        $reason = 'fresh'
+      } catch {
+        $pass = $false
+        $reason = $_.Exception.Message
+      }
+    }
     $statusRunId = if ($status) { $status.runId } else { "" }
     $statusFailureCount = if ($status) { $status.failureCount } else { -1 }
     if (-not $pass) {
-      $failures.Add("$($job.key): exitCode=$($record.exitCode)")
+      $failures.Add("$($job.key): exitCode=$($record.exitCode), $reason")
     }
     $records.Add([pscustomobject]@{
       key = $job.key
       label = $job.label
       exitCode = $record.exitCode
       pass = $pass
+      reason = $reason
       log = $record.log
       statusPath = $job.statusPath
       summaryPath = $job.summaryPath
