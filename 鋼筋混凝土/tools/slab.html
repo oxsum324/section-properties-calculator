@@ -447,15 +447,17 @@
 
       <!-- 3. 內力分析 -->
       <div class="card">
-        <h2>3. 內力分析 (各方向、各位置)</h2>
+        <h2 id="momentHeading">3. 內力分析 (各方向、各位置)</h2>
         <div id="methodBanner">
           <b>採用方法：</b><span id="methodBannerName">—</span>
           <div id="methodBannerDist">—</div>
         </div>
-        <table class="moment-table" id="momentTable">
-          <thead><tr><th>方向 / 位置</th><th>係數</th><th>Mu (tf·m/m)</th><th>Vu (tf/m)</th></tr></thead>
-          <tbody><tr class="info"><td colspan="4">輸入後自動計算</td></tr></tbody>
-        </table>
+        <div class="table-wrap" role="region" aria-labelledby="momentHeading" tabindex="0">
+          <table class="moment-table" id="momentTable">
+            <thead><tr><th>方向 / 位置</th><th>係數</th><th>Mu (tf·m/m)</th><th>Vu (tf/m)</th></tr></thead>
+            <tbody><tr class="info"><td colspan="4">輸入後自動計算</td></tr></tbody>
+          </table>
+        </div>
       </div>
 
       <!-- 4. 撓曲鋼筋檢核 -->
