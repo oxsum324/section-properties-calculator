@@ -67,13 +67,24 @@ export interface ReportArtifactParams {
   reportGeneratedAt?: string
 }
 
-function escapeHtml(value: string) {
+function escapeMarkup(value: string) {
   return value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
+}
+
+// Match browser serialization in sealed text nodes, without changing the v1 approval metadata.
+function escapeHtml(value: string) {
+  return escapeMarkup(value).replaceAll('\u00a0', '&nbsp;')
+}
+
+function escapeSealedAttribute(value: string) {
+  return escapeHtml(value).replaceAll('"', '&quot;')
+}
+
+function escapeAttribute(value: string) {
+  return escapeMarkup(value).replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 }
 
 function formatNumber(value: number) {
@@ -357,31 +368,16 @@ function buildGeometrySketchSvg(review: ReviewResult, units: UnitPreferences) {
     )
     .join('')
 
+  // Keep SVG attributes in DOM serialization order and spacing for the v1 content seal.
   const bearingOverlay = basePlateBearingOverlay
     ? `<g>
-        <rect
-          x="${basePlateBearingOverlay.loadedArea.x1}"
-          y="${basePlateBearingOverlay.loadedArea.y1}"
-          width="${basePlateBearingOverlay.loadedArea.x2 - basePlateBearingOverlay.loadedArea.x1}"
-          height="${basePlateBearingOverlay.loadedArea.y2 - basePlateBearingOverlay.loadedArea.y1}"
-          class="bearing-zone"
-        />
+        <rect x="${basePlateBearingOverlay.loadedArea.x1}" y="${basePlateBearingOverlay.loadedArea.y1}" width="${basePlateBearingOverlay.loadedArea.x2 - basePlateBearingOverlay.loadedArea.x1}" height="${basePlateBearingOverlay.loadedArea.y2 - basePlateBearingOverlay.loadedArea.y1}" class="bearing-zone" />
         ${
           basePlateBearingOverlay.contactArea
-            ? `<rect
-                x="${basePlateBearingOverlay.contactArea.x1}"
-                y="${basePlateBearingOverlay.contactArea.y1}"
-                width="${basePlateBearingOverlay.contactArea.x2 - basePlateBearingOverlay.contactArea.x1}"
-                height="${basePlateBearingOverlay.contactArea.y2 - basePlateBearingOverlay.contactArea.y1}"
-                class="bearing-contact-zone bearing-contact-zone-${basePlateBearingOverlay.mode}"
-              />`
+            ? `<rect x="${basePlateBearingOverlay.contactArea.x1}" y="${basePlateBearingOverlay.contactArea.y1}" width="${basePlateBearingOverlay.contactArea.x2 - basePlateBearingOverlay.contactArea.x1}" height="${basePlateBearingOverlay.contactArea.y2 - basePlateBearingOverlay.contactArea.y1}" class="bearing-contact-zone bearing-contact-zone-${basePlateBearingOverlay.mode}" />`
             : ''
         }
-        <text
-          x="${basePlateBearingOverlay.labelX}"
-          y="${basePlateBearingOverlay.labelY}"
-          class="bearing-overlay-label"
-        >${escapeHtml(basePlateBearingOverlay.label)}</text>
+        <text x="${basePlateBearingOverlay.labelX}" y="${basePlateBearingOverlay.labelY}" class="bearing-overlay-label">${escapeHtml(basePlateBearingOverlay.label)}</text>
       </g>`
     : ''
 
@@ -425,32 +421,10 @@ function buildGeometrySketchSvg(review: ReviewResult, units: UnitPreferences) {
 
   const reinforcementOverlay = anchorReinforcementOverlay
     ? `<g>
-        <rect
-          x="${anchorReinforcementOverlay.x1}"
-          y="${anchorReinforcementOverlay.y1}"
-          width="${anchorReinforcementOverlay.x2 - anchorReinforcementOverlay.x1}"
-          height="${anchorReinforcementOverlay.y2 - anchorReinforcementOverlay.y1}"
-          class="reinforcement-zone"
-        />
-        <line
-          x1="${anchorReinforcementOverlay.x1}"
-          y1="${anchorReinforcementOverlay.y1}"
-          x2="${anchorReinforcementOverlay.x2}"
-          y2="${anchorReinforcementOverlay.y2}"
-          class="reinforcement-line"
-        />
-        <line
-          x1="${anchorReinforcementOverlay.x2}"
-          y1="${anchorReinforcementOverlay.y1}"
-          x2="${anchorReinforcementOverlay.x1}"
-          y2="${anchorReinforcementOverlay.y2}"
-          class="reinforcement-line"
-        />
-        <text
-          x="${anchorReinforcementOverlay.labelX}"
-          y="${anchorReinforcementOverlay.labelY}"
-          class="reinforcement-label"
-        >${escapeHtml(anchorReinforcementOverlay.label)}</text>
+        <rect x="${anchorReinforcementOverlay.x1}" y="${anchorReinforcementOverlay.y1}" width="${anchorReinforcementOverlay.x2 - anchorReinforcementOverlay.x1}" height="${anchorReinforcementOverlay.y2 - anchorReinforcementOverlay.y1}" class="reinforcement-zone" />
+        <line x1="${anchorReinforcementOverlay.x1}" y1="${anchorReinforcementOverlay.y1}" x2="${anchorReinforcementOverlay.x2}" y2="${anchorReinforcementOverlay.y2}" class="reinforcement-line" />
+        <line x1="${anchorReinforcementOverlay.x2}" y1="${anchorReinforcementOverlay.y1}" x2="${anchorReinforcementOverlay.x1}" y2="${anchorReinforcementOverlay.y2}" class="reinforcement-line" />
+        <text x="${anchorReinforcementOverlay.labelX}" y="${anchorReinforcementOverlay.labelY}" class="reinforcement-label">${escapeHtml(anchorReinforcementOverlay.label)}</text>
       </g>`
     : ''
 
@@ -680,7 +654,7 @@ export function buildStandaloneReportHtml(params: ReportArtifactParams) {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(review.project.name)} - 錨栓檢討報告</title>
+    <title>${escapeAttribute(review.project.name)} - 錨栓檢討報告</title>
     <style>
       @page {
         size: A4;
@@ -807,10 +781,10 @@ export function buildStandaloneReportHtml(params: ReportArtifactParams) {
       class="anchor-seal-source anchor-approval-seal-source"
       data-approval-seal-scope="${ANCHOR_APPROVAL_SEAL_SCOPE}"
       data-approval-sha256=""
-      data-report-title="${escapeHtml(review.project.name)}"
-      data-calculation-fingerprint="${escapeHtml(calculationFingerprint)}"
+      data-report-title="${escapeAttribute(review.project.name)}"
+      data-calculation-fingerprint="${escapeAttribute(calculationFingerprint)}"
       data-approved="${documentState.status === 'formal-attachment' ? 'true' : 'false'}"
-      data-approved-at="${escapeHtml(reportSettings.documentApprovedAt || '')}"
+      data-approved-at="${escapeAttribute(reportSettings.documentApprovedAt || '')}"
       aria-hidden="true"
     ></span>
     <main>
@@ -819,7 +793,7 @@ export function buildStandaloneReportHtml(params: ReportArtifactParams) {
       <section class="hero">
         ${
           reportSettings.companyLogoDataUrl
-            ? `<img src="${escapeHtml(reportSettings.companyLogoDataUrl)}" alt="${escapeHtml(reportSettings.companyName || '公司 LOGO')}" class="hero-logo" />`
+            ? `<img src="${escapeSealedAttribute(reportSettings.companyLogoDataUrl)}" alt="${escapeSealedAttribute(reportSettings.companyName || '公司 LOGO')}" class="hero-logo" />`
             : ''
         }
         <p class="meta">${escapeHtml(reportSettings.companyName || '工程報表')}</p>
@@ -1221,8 +1195,8 @@ export function buildStandaloneReportHtml(params: ReportArtifactParams) {
         id="reportDocumentStatus"
         class="document-footer-status"
         data-document-state="${documentState.status}"
-        data-approved-at="${escapeHtml(reportSettings.documentApprovedAt || '')}"
-        data-calculation-fingerprint="${escapeHtml(calculationFingerprint)}"
+        data-approved-at="${escapeAttribute(reportSettings.documentApprovedAt || '')}"
+        data-calculation-fingerprint="${escapeAttribute(calculationFingerprint)}"
       >文件狀態：${escapeHtml(documentState.label)}${documentState.reason ? `｜${escapeHtml(documentState.reason)}` : ''}${calculationFingerprint ? `｜計算指紋：${escapeHtml(calculationFingerprint)}` : ''}</footer>
     </main>
     <script>

@@ -53,6 +53,26 @@ async function openStandaloneReportHtml(html: string) {
   return dom
 }
 
+async function checkSealedOverlay(html: string, selector: string) {
+  const verified = { content: { status: 'verified' }, approval: { status: 'verified' } }
+  expect(verifyAnchorReportHtmlSeals(html)).toMatchObject(verified)
+  const dom = await openStandaloneReportHtml(html)
+  try {
+    const { document } = dom.window
+    const verify = () => dom.window.__verifyAnchorReportSeals()
+    expect(verify()).toMatchObject(verified)
+    const zone = document.querySelector(selector)!
+    const width = zone.getAttribute('width')!
+    expect(Number(width)).toBeGreaterThan(0)
+    zone.setAttribute('width', String(Number(width) + 1))
+    expect(verify()).toMatchObject({ content: { status: 'failed' }, approval: { status: 'verified' } })
+    zone.setAttribute('width', width)
+    expect(verify()).toMatchObject(verified)
+  } finally {
+    dom.window.close()
+  }
+}
+
 describe('buildStandaloneReportHtml', () => {
   it('renders a standalone HTML report with core sections', async () => {
     const product = defaultProducts.find(
@@ -362,7 +382,7 @@ describe('buildStandaloneReportHtml', () => {
     expect(html).toContain('readiness')
   })
 
-  it('includes anchor reinforcement overlay labels in standalone reports when enabled', () => {
+  it('includes anchor reinforcement overlay labels in standalone reports when enabled', async () => {
     const product = defaultProducts.find(
       (item) => item.id === defaultProject.selectedProductId,
     )
@@ -370,6 +390,7 @@ describe('buildStandaloneReportHtml', () => {
 
     const project = {
       ...defaultProject,
+      name: 'A "B" & C\'s <試算>\u00a0圖',
       layout: {
         ...defaultProject.layout,
         anchorReinforcementEnabled: true,
@@ -391,6 +412,7 @@ describe('buildStandaloneReportHtml', () => {
 
     expect(html).toContain('補強鋼筋 As=4000 fy=420')
     expect(html).toContain('綠 = 錨栓補強鋼筋')
+    await checkSealedOverlay(html, '.reinforcement-zone')
   })
 
   it('shows the effective bearing area in standalone reports when A1 is derived from b1 × h1', () => {
@@ -427,7 +449,7 @@ describe('buildStandaloneReportHtml', () => {
     expect(html).toContain('矩形承壓區之 Sx / Sy 假設')
   })
 
-  it('renders base-plate bearing overlay layers in standalone reports', () => {
+  it('renders base-plate bearing overlay layers in standalone reports', async () => {
     const product = defaultProducts.find(
       (item) => item.id === defaultProject.selectedProductId,
     )
@@ -478,6 +500,7 @@ describe('buildStandaloneReportHtml', () => {
     expect(html).toContain('bearing-zone')
     expect(html).toContain('bearing-contact-zone')
     expect(html).toContain('A1 / 接觸承壓區')
+    await checkSealedOverlay(html, '.bearing-zone')
   })
 
   it('shows custom section modulus metadata in standalone reports', () => {
