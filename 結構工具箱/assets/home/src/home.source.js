@@ -222,7 +222,7 @@
       '/seismic-dynamic': '2026-12-30',
       '/seismic-appendage': '2026-12-30',
       '/seismic-misc': '2026-12-30',
-      '/anchor': '2026-11-21',
+      '/anchor': '2026-12-31',
       '/stone-fixing': '2026-11-20',
       '/foundation-local': '2026-12-30',
       '/equipment-load': '2026-12-30',

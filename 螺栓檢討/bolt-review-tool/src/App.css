@@ -2049,6 +2049,25 @@ button:disabled {
   }
 }
 
+@media screen and (max-width: 720px) {
+  .template-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .template-card,
+  .resource-back-active-case,
+  .landing-card-cases .landing-list-title,
+  .case-count,
+  .case-card-top {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .template-card-top {
+    flex-wrap: wrap;
+  }
+}
+
 @media print {
   @page {
     size: A4;
